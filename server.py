@@ -3545,6 +3545,13 @@ class DRPRequestHandler(http.server.SimpleHTTPRequestHandler):
             pedidos = body.get("pedidos", [])
             from services.jt_automacao_service import JtAutomacaoService
             res = JtAutomacaoService.preparar_lote_xmls(pedidos)
+            if res.get("sucesso") and res.get("dir_job") and os.path.isdir(res["dir_job"]):
+                import glob
+                xmls_payload = []
+                for xp in sorted(glob.glob(os.path.join(res["dir_job"], "*.xml"))):
+                    with open(xp, "r", encoding="utf-8") as f_x:
+                        xmls_payload.append({"nome": os.path.basename(xp), "conteudo": f_x.read()})
+                res["xmls"] = xmls_payload
             self._send_json(res)
         except Exception as e:
             print(f"[API JT XMLS] Erro: {e}")

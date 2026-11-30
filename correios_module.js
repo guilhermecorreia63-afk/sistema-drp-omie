@@ -1219,7 +1219,7 @@ async function executarFluxoAutomaticoJT() {
       const resAgente = await fetch("http://127.0.0.1:8899/executar_lote", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ job_id: jobId })
+        body: JSON.stringify({ job_id: jobId, xmls: dataXml.xmls || [] })
       });
       const dataAg = await resAgente.json().catch(() => ({}));
       if (resAgente.ok) {

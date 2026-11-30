@@ -2001,6 +2001,17 @@ class JtAgentHttpHandler(BaseHTTPRequestHandler):
                 self.wfile.write(json.dumps({"sucesso": False, "erro": "job_id não informado"}, ensure_ascii=False).encode("utf-8"))
                 return
 
+            xmls_recebidos = body.get("xmls") or []
+            if isinstance(xmls_recebidos, list) and len(xmls_recebidos) > 0:
+                dir_local_job = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "temp_xmls_jt", str(job_id))
+                os.makedirs(dir_local_job, exist_ok=True)
+                for x_item in xmls_recebidos:
+                    nome_x = os.path.basename(str(x_item.get("nome") or ""))
+                    cont_x = str(x_item.get("conteudo") or "")
+                    if nome_x.endswith(".xml") and cont_x:
+                        with open(os.path.join(dir_local_job, nome_x), "w", encoding="utf-8") as f_x:
+                            f_x.write(cont_x)
+
             with ESTADO_LOCK:
                 if ESTADO_AGENTE["status"] == "OCUPADO" and ESTADO_AGENTE["navegador_aberto"]:
                     self.send_response(409)
