@@ -2668,14 +2668,18 @@ async function consultarPortalPostalIndependente() {
       if (dFim) params.append("data_fim", dFim);
     }
 
-    const res = await fetch(`/.netlify/functions/portalpostal-rastreio?${params.toString()}`);
-    const data = await safeFetchJson(res);
-
-    if (!data.sucesso) {
-      throw new Error(data.erro || data.error || "Erro ao consultar Portal Postal");
+    let registrosUnificados = [];
+    try {
+      const res = await fetch(`/.netlify/functions/portalpostal-rastreio?${params.toString()}`);
+      const data = await safeFetchJson(res);
+      if (data && data.sucesso && Array.isArray(data.registros)) {
+        registrosUnificados = data.registros;
+      } else {
+        console.warn("Portal Postal indisponível no momento:", data?.erro || data?.error);
+      }
+    } catch (ePortal) {
+      console.warn("Timeout/erro ao consultar Portal Postal (seguindo com base local/Turso):", ePortal);
     }
-
-    let registrosUnificados = data.registros || [];
 
     // Mesclar rastreios e fretes das outras transportadoras (Total Express & J&T Express) gravados no banco
     try {
@@ -6831,3 +6835,32 @@ async function puxarPedidoEspecificoOmie() {
   }
 }
 window.puxarPedidoEspecificoOmie = puxarPedidoEspecificoOmie;
+
+function salvarApenasAlteracaoModal() {
+  if (typeof itemModalAtual !== "undefined" && itemModalAtual) {
+    const transpSel = document.getElementById("modalDetTransp")?.value;
+    if (transpSel) {
+      itemModalAtual.transportadora_normalizada = transpSel;
+      itemModalAtual.transportadora = transpSel;
+    }
+    const nome = document.getElementById("modalDetNome")?.value;
+    if (nome) itemModalAtual.cliente_nome = nome;
+    const cep = document.getElementById("modalDetCep")?.value;
+    if (cep) itemModalAtual.cep = cep;
+    const log = document.getElementById("modalDetLogradouro")?.value;
+    if (log) itemModalAtual.logradouro = log;
+    const num = document.getElementById("modalDetNumero")?.value;
+    if (num) itemModalAtual.numero = num;
+    const cid = document.getElementById("modalDetCidade")?.value;
+    if (cid) itemModalAtual.cidade = cid;
+    const uf = document.getElementById("modalDetUf")?.value;
+    if (uf) itemModalAtual.uf = uf;
+  }
+  const modal = document.getElementById("modalDetalhesPedido");
+  if (modal) modal.style.display = "none";
+  if (typeof renderTabelaFaturados === "function") {
+    renderTabelaFaturados();
+  }
+  alert("✅ Alterações salvas na tela! Agora você já pode emitir normalmente.");
+}
+window.salvarApenasAlteracaoModal = salvarApenasAlteracaoModal;

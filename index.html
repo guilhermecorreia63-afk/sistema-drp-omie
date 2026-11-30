@@ -176,20 +176,14 @@
                         <span>7. Importar XML NF-e</span>
                     </button>
 
-                    <div class="nav-section-title" style="margin-top: 10px;">IMPRESSO MÓDICO</div>
-                    <button class="nav-tab" data-tab="tab-correios-modico-ranges" onclick="navegarParaAba('tab-correios-modico-ranges')">
-                        <span class="nav-icon">🔢</span>
-                        <span>8. Ranges Impresso Módico</span>
-                    </button>
-
                     <div class="nav-section-title" style="margin-top: 10px;">SISTEMA</div>
                     <button class="nav-tab" data-tab="tab-correios-configuracoes" onclick="navegarParaAba('tab-correios-configuracoes')">
                         <span class="nav-icon">⚙️</span>
-                        <span>9. Turso DB & Credenciais</span>
+                        <span>8. Turso DB & Credenciais</span>
                     </button>
                     <button class="nav-tab" id="nav-btn-motorista-souza" data-tab="tab-motorista-souza" onclick="navegarParaAba('tab-motorista-souza')" style="border-left: 3px solid #10b981;">
                         <span class="nav-icon">📱</span>
-                        <span>10. App Motorista (Souza)</span>
+                        <span>9. App Motorista (Souza)</span>
                     </button>
                 </div>
 
@@ -5639,7 +5633,8 @@
 
       <div class="modal-footer" style="background: #1e293b; border-top: 1px solid #334155; padding: 14px 20px; display: flex; justify-content: flex-end; gap: 10px;">
         <button type="button" class="btn btn-secondary" onclick="fecharModalPedido()" style="padding: 8px 18px; border-radius: 6px; font-weight: 600;">Cancelar</button>
-        <button type="button" class="btn btn-success" onclick="salvarEEmitirModal()" style="padding: 8px 20px; border-radius: 6px; font-weight: 700; background: #10b981; border: none; color: #fff; box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);">💾 Salvar e Emitir Pré-Postagem</button>
+        <button type="button" class="btn btn-secondary" onclick="salvarApenasAlteracaoModal()" style="padding: 8px 16px; border-radius: 6px; font-weight: 600; background: #334155; border: 1px solid #475569; color: #f8fafc;">💾 Salvar Alteração</button>
+        <button type="button" class="btn btn-success" onclick="salvarEEmitirModal()" style="padding: 8px 20px; border-radius: 6px; font-weight: 700; background: #10b981; border: none; color: #fff; box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);">🚀 Salvar e Emitir Pré-Postagem</button>
       </div>
     </div>
   </div>
