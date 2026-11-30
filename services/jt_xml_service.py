@@ -9,7 +9,10 @@ import xml.etree.ElementTree as ET
 
 logger = logging.getLogger("jt_xml_service")
 
-TEMP_XML_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "data", "temp_xmls_jt")
+if os.environ.get("VERCEL") or os.environ.get("VERCEL_ENV"):
+    TEMP_XML_DIR = os.path.join("/tmp", "temp_xmls_jt")
+else:
+    TEMP_XML_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "data", "temp_xmls_jt")
 
 class JtXmlService:
     """

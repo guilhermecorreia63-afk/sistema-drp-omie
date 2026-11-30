@@ -1339,7 +1339,7 @@ function renderTabelaPrata(expedicoes) {
         <td><strong style="color: #f8fafc;">${numOrigemDisplay}</strong></td>
         <td>
           <div><strong style="color: #e2e8f0;">NF ${exp.numero_nf || 'S/N'}</strong></div>
-          <div style="font-size: 0.74rem; color: #38bdf8; font-weight: 600; margin-top: 2px;">📅 ${exp.data_emissao || '--/--/----'}</div>
+          <div style="font-size: 0.74rem; color: #38bdf8; font-weight: 600; margin-top: 2px;">📅 ${exp.data_emissao || '--/--/----'}${(!String(exp.data_emissao || '').includes(':') && exp.created_at && String(exp.created_at).length >= 16) ? ' ' + String(exp.created_at).substring(11, 16) : ''}</div>
           <small style="color: #64748b; font-size: 0.7rem;">${exp.chave_nfe ? exp.chave_nfe.substring(0, 14) + '...' : ''}</small>
         </td>
         <td>
