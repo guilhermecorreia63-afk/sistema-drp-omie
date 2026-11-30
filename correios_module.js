@@ -2158,6 +2158,15 @@ async function obterPdfRotulo(item, btnElement = null) {
     if (item.rotulo_pdf_base64 && String(item.rotulo_pdf_base64).length > 50) {
       return item.rotulo_pdf_base64;
     }
+    try {
+      const resDbRot = await fetch(`/.netlify/functions/turso-db?action=get_rotulo_jt&codigo_objeto=${encodeURIComponent(billCode)}&numero_nf=${encodeURIComponent(numNf || numPed || '')}`);
+      const dataDbRot = await resDbRot.json();
+      if (dataDbRot && dataDbRot.sucesso && dataDbRot.rotulo_pdf_base64 && String(dataDbRot.rotulo_pdf_base64).length > 50) {
+        return dataDbRot.rotulo_pdf_base64;
+      }
+    } catch (eDbRot) {
+      console.warn("Aviso ao buscar rotulo_pdf_base64 no Turso DB:", eDbRot);
+    }
 
     // 1. Tentar resgatar o PDF oficial baixado pelo Agente Local em data/etiquetas_jt
     try {

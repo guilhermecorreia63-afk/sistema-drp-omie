@@ -1732,6 +1732,20 @@ class CorreiosHubService:
                     """, [novo_status, target_id])
                 return 200, {"success": True, "status": novo_status, "count": len(ids)}
 
+            # --- ACTION: get_rotulo_jt ---
+            if action == "get_rotulo_jt":
+                cod = str(query_params.get("codigo_objeto", [""])[0] or "").strip()
+                nf = str(query_params.get("numero_nf", [""])[0] or "").strip()
+                if not cod and not nf:
+                    return 400, {"sucesso": False, "erro": "codigo_objeto ou numero_nf obrigatório"}
+                res_rot = execute_turso_query(
+                    "SELECT rotulo_pdf_base64 FROM prepostagens WHERE (codigo_objeto = ? AND ? != '') OR (numero_nf LIKE ? AND ? != '') ORDER BY id DESC LIMIT 1",
+                    [cod, cod, f"%{nf}%", nf]
+                )
+                rows_rot = (res_rot or {}).get("rows") or []
+                b64 = _cell_val(rows_rot[0][0]) if rows_rot else None
+                return 200, {"sucesso": bool(b64), "rotulo_pdf_base64": b64}
+
             # --- ACTION: list_prepostagens ---
             if action == "list_prepostagens":
                 res = execute_turso_query("""
