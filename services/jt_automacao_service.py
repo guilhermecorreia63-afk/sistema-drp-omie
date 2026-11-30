@@ -113,7 +113,11 @@ class JtAutomacaoService:
             "total_duplicados": len(duplicados),
             "itens": gerados,
             "falhas": falhas,
-            "duplicados": duplicados
+            "duplicados": duplicados,
+            "xmls": [
+                {"nome": os.path.basename(xp), "conteudo": open(xp, "r", encoding="utf-8").read()}
+                for xp in sorted(glob.glob(os.path.join(dir_job, "*.xml")))
+            ] if dir_job and os.path.isdir(dir_job) else []
         }
 
     @classmethod
