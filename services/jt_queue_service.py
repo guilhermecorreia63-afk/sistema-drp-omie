@@ -11,7 +11,10 @@ class JtQueueService:
     - Registra id do lote, pedidos vinculados, XMLs, status, logs de progresso e resultados.
     """
 
-    DB_PATH = os.path.join(os.path.dirname(__file__), "..", "data", "jt_queue.db")
+    if os.environ.get("VERCEL") or os.environ.get("VERCEL_ENV") or os.path.exists("/var/task"):
+        DB_PATH = os.path.join("/tmp", "jt_queue.db")
+    else:
+        DB_PATH = os.path.join(os.path.dirname(__file__), "..", "data", "jt_queue.db")
 
     @classmethod
     def get_connection(cls) -> sqlite3.Connection:
