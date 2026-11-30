@@ -116,8 +116,8 @@ class JtAutomacaoService:
             "duplicados": duplicados,
             "xmls": [
                 {"nome": os.path.basename(xp), "conteudo": open(xp, "r", encoding="utf-8").read()}
-                for xp in sorted(glob.glob(os.path.join(dir_job, "*.xml")))
-            ] if dir_job and os.path.isdir(dir_job) else []
+                for xp in sorted(__import__("glob").glob(os.path.join(dir_xmls, "*.xml")))
+            ] if dir_xmls and os.path.isdir(dir_xmls) else []
         }
 
     @classmethod
