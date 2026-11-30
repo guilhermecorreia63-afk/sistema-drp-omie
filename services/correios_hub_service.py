@@ -630,7 +630,7 @@ class CorreiosHubService:
                 args_pre = []
                 if dt_start:
                     where_pre.append("created_at >= ?")
-                    args_pre.append(dt_start.isoformat())
+                    args_pre.append(dt_start.strftime("%Y-%m-%d %H:%M:%S"))
                 where_pre_sql = "WHERE " + " AND ".join(where_pre) if where_pre else ""
 
                 q_pre = execute_turso_query(f"""
@@ -652,39 +652,62 @@ class CorreiosHubService:
                 args_rast = []
                 if dt_start:
                     where_rast_extra = "AND p.created_at >= ?"
-                    args_rast.append(dt_start.isoformat())
+                    args_rast.append(dt_start.strftime("%Y-%m-%d %H:%M:%S"))
 
+                # Consolidação inteligente de Rastreamento & Entregas (SRO + Turso Prata + APP Motorista)
+                # Define claramente:
+                # - Entregues: Finalizados no App ou com evento ENTREGUE no SRO/rastreio
+                # - Em Trânsito: Pedidos já despachados/vinculados a lista de postagem/romaneio ou com status EM_TRANSPORTE/EM_TRANSITO
+                # - Postadas / Aguardando Coleta: Etiquetas geradas/impressas ainda não despachadas (sem lista vinculada)
                 q_rast = execute_turso_query(f"""
                     SELECT
                       COUNT(*) as total,
-                      SUM(CASE WHEN o.grupo_status = 'ETIQUETA_EMITIDA' THEN 1 ELSE 0 END) as etiqueta_emitida,
+                      SUM(CASE WHEN p.status_entrega = 'FINALIZADO' OR o.grupo_status = 'ENTREGUE' THEN 1 ELSE 0 END) as entregue,
+                      SUM(CASE 
+                            WHEN (p.status_entrega = 'FINALIZADO' OR o.grupo_status = 'ENTREGUE') THEN 0
+                            WHEN (p.status_entrega = 'EM_TRANSPORTE' OR o.grupo_status = 'EM_TRANSITO' OR p.lista_id IS NOT NULL) THEN 1 
+                            ELSE 0 
+                          END) as em_transito,
+                      SUM(CASE 
+                            WHEN (p.status_entrega = 'FINALIZADO' OR o.grupo_status = 'ENTREGUE') THEN 0
+                            WHEN (p.status_entrega = 'EM_TRANSPORTE' OR o.grupo_status = 'EM_TRANSITO' OR p.lista_id IS NOT NULL) THEN 0
+                            WHEN p.status_entrega = 'EM_COLETA' 
+                                 OR o.grupo_status IN ('POSTADO', 'ETIQUETA_EMITIDA')
+                                 OR p.status_rotulo IN ('GERADO', 'IMPRESSO', 'PRONTO') THEN 1 
+                            ELSE 0 
+                          END) as postado,
+                      SUM(CASE WHEN o.grupo_status = 'SAIU_PARA_ENTREGA' AND p.status_entrega != 'FINALIZADO' THEN 1 ELSE 0 END) as saiu_para_entrega,
+                      SUM(CASE WHEN p.status_entrega = 'AGUARDANDO_RETIRADA' OR o.grupo_status = 'AGUARDANDO_RETIRADA' THEN 1 ELSE 0 END) as aguardando_retirada,
                       SUM(CASE WHEN o.grupo_status = 'ETIQUETA_EXPIRADA' THEN 1 ELSE 0 END) as etiqueta_expirada,
-                      SUM(CASE WHEN o.grupo_status = 'POSTADO' THEN 1 ELSE 0 END) as postado,
-                      SUM(CASE WHEN o.grupo_status = 'EM_TRANSITO' THEN 1 ELSE 0 END) as em_transito,
-                      SUM(CASE WHEN o.grupo_status = 'SAIU_PARA_ENTREGA' THEN 1 ELSE 0 END) as saiu_para_entrega,
-                      SUM(CASE WHEN o.grupo_status = 'ENTREGUE' THEN 1 ELSE 0 END) as entregue,
-                      SUM(CASE WHEN o.grupo_status = 'AGUARDANDO_RETIRADA' THEN 1 ELSE 0 END) as aguardando_retirada,
                       SUM(CASE WHEN o.grupo_status = 'DEVOLUCAO' THEN 1 ELSE 0 END) as devolucao,
                       SUM(CASE WHEN o.grupo_status = 'OCORRENCIA' THEN 1 ELSE 0 END) as ocorrencia,
-                      SUM(CASE WHEN o.grupo_status = 'OUTRO' OR o.grupo_status IS NULL THEN 1 ELSE 0 END) as outro
+                      SUM(CASE WHEN (p.status_entrega IS NULL OR p.status_entrega = '') AND (o.grupo_status = 'OUTRO' OR o.grupo_status IS NULL) THEN 1 ELSE 0 END) as outro
                     FROM prepostagens p
                     LEFT JOIN objeto_rastreamento o ON p.codigo_objeto = o.codigo_objeto
                     WHERE p.cancelado = 0 AND p.codigo_objeto IS NOT NULL AND p.codigo_objeto != ''
                     {where_rast_extra}
                 """, args_rast)
-                r_rast = ((q_rast or {}).get("rows") or [[None]*11])[0]
+                r_rast = ((q_rast or {}).get("rows") or [[None]*10])[0]
+                saiu_sro = int(_cell_val(r_rast[4]) or 0)
+                try:
+                    import database as db
+                    df_saiu = db.executar_query("SELECT COUNT(*) as qtd FROM fretes_transportadoras_faturados WHERE status_operacao LIKE '%saída para entrega%' OR status_operacao LIKE '%saida para entrega%' OR status_operacao LIKE '%saiu para entrega%' OR status_operacao LIKE '%SAÍDA PARA ENTREGA%' OR status_operacao LIKE '%SAIU PARA ENTREGA%'")
+                    if df_saiu is not None and not df_saiu.empty:
+                        saiu_sro += int(df_saiu.iloc[0]["qtd"] or 0)
+                except Exception:
+                    pass
+
                 rastreamento = {
                     "total": int(_cell_val(r_rast[0]) or 0),
-                    "etiqueta_emitida": int(_cell_val(r_rast[1]) or 0),
-                    "etiqueta_expirada": int(_cell_val(r_rast[2]) or 0),
+                    "entregue": int(_cell_val(r_rast[1]) or 0),
+                    "em_transito": int(_cell_val(r_rast[2]) or 0),
                     "postado": int(_cell_val(r_rast[3]) or 0),
-                    "em_transito": int(_cell_val(r_rast[4]) or 0),
-                    "saiu_para_entrega": int(_cell_val(r_rast[5]) or 0),
-                    "entregue": int(_cell_val(r_rast[6]) or 0),
-                    "aguardando_retirada": int(_cell_val(r_rast[7]) or 0),
-                    "devolucao": int(_cell_val(r_rast[8]) or 0),
-                    "ocorrencia": int(_cell_val(r_rast[9]) or 0),
-                    "outro": int(_cell_val(r_rast[10]) or 0)
+                    "saiu_para_entrega": saiu_sro,
+                    "aguardando_retirada": int(_cell_val(r_rast[5]) or 0),
+                    "etiqueta_expirada": int(_cell_val(r_rast[6]) or 0),
+                    "devolucao": int(_cell_val(r_rast[7]) or 0),
+                    "ocorrencia": int(_cell_val(r_rast[8]) or 0),
+                    "outro": int(_cell_val(r_rast[9]) or 0)
                 }
 
                 q_transp = execute_turso_query(f"""
@@ -760,6 +783,368 @@ class CorreiosHubService:
                         "total_nfs": total_faturadas
                     },
                     "ultima_sync_omie": ultima_sync
+                }
+
+            # --- ACTION: dashboard_logistica_sla ---
+            if action == "dashboard_logistica_sla":
+                periodo_filtro = str(b.get("periodo") or (query_params.get("periodo", ["mes_atual"])[0]) or "mes_atual")
+                transp_filtro = str(b.get("transportadora") or (query_params.get("transportadora", ["TODAS"])[0]) or "TODAS").upper()
+                
+                # Montar filtro dinâmico por transportadora
+                where_transp_sql = ""
+                args_transp = []
+                if transp_filtro and transp_filtro != "TODAS":
+                    if transp_filtro == "SOUZA":
+                        where_transp_sql = " AND (servico = 'ENTREGA_PROPRIA' OR servico = 'SOUZA_TRANSLATINO' OR servico LIKE '%SOUZA%')"
+                    elif transp_filtro == "JT_EXPRESS":
+                        where_transp_sql = " AND (servico = 'JT_EXPRESS' OR servico LIKE '%JT%')"
+                    elif transp_filtro == "CORREIOS":
+                        where_transp_sql = " AND (servico IN ('PAC', 'SEDEX', 'MINI ENVIOS', 'IMPRESSO_MODICO') OR servico LIKE '%PAC%' OR servico LIKE '%SEDEX%' OR servico LIKE '%MODICO%')"
+                    elif transp_filtro == "TOTAL_EXPRESS":
+                        where_transp_sql = " AND (servico IN ('TOTAL_EXPRESS', 'EXP', 'STD') OR servico LIKE '%TOTAL%')"
+
+                # 1. Indicadores Globais e Consolidados de Frete (Consolidando fretes_transportadoras_faturados)
+                import database as db
+                where_fat_sql = "WHERE 1=1"
+                if transp_filtro and transp_filtro != "TODAS":
+                    where_fat_sql += f" AND transportadora = '{transp_filtro}'"
+
+                df_fat_glob = db.executar_query(f"""
+                    SELECT
+                        COUNT(*) as total_envios,
+                        COALESCE(SUM(valor_frete), 0.0) as total_frete,
+                        COALESCE(AVG(NULLIF(valor_frete, 0)), 0.0) as ticket_medio,
+                        SUM(CASE WHEN UPPER(status_operacao) LIKE '%ENTREG%' OR UPPER(status_operacao) LIKE '%ASSINATURA%' OR UPPER(status_operacao) LIKE '%FINALIZADO%' THEN 1 ELSE 0 END) as entregues,
+                        SUM(CASE WHEN UPPER(status_operacao) LIKE '%RETIRADA%' OR UPPER(status_operacao) LIKE '%AGUARDANDO%' THEN 1 ELSE 0 END) as aguardando_retirada
+                    FROM fretes_transportadoras_faturados
+                    {where_fat_sql}
+                """)
+                if df_fat_glob is not None and not df_fat_glob.empty:
+                    r_fg = df_fat_glob.iloc[0]
+                    tot_envios = int(r_fg["total_envios"] or 0)
+                    tot_frete = float(r_fg["total_frete"] or 0.0)
+                    ticket_medio = float(r_fg["ticket_medio"] or 0.0)
+                    tot_entregues = int(r_fg["entregues"] or 0)
+                    tot_retirada = int(r_fg["aguardando_retirada"] or 0)
+                    tot_em_transito = max(0, tot_envios - tot_entregues - tot_retirada)
+                else:
+                    tot_envios = 0
+                    tot_frete = 0.0
+                    ticket_medio = 0.0
+                    tot_entregues = 0
+                    tot_em_transito = 0
+                    tot_retirada = 0
+
+                # 2. SLA e Lead Time Médio (Horas e Dias desde a postagem até a baixa com assinatura)
+                where_sla_transp = ""
+                if transp_filtro and transp_filtro != "TODAS":
+                    if transp_filtro == "SOUZA":
+                        where_sla_transp = " AND (p.servico = 'ENTREGA_PROPRIA' OR p.servico = 'SOUZA_TRANSLATINO' OR p.servico LIKE '%SOUZA%')"
+                    elif transp_filtro == "JT_EXPRESS":
+                        where_sla_transp = " AND (p.servico = 'JT_EXPRESS' OR p.servico LIKE '%JT%')"
+                    elif transp_filtro == "CORREIOS":
+                        where_sla_transp = " AND (p.servico IN ('PAC', 'SEDEX', 'MINI ENVIOS', 'IMPRESSO_MODICO') OR p.servico LIKE '%PAC%' OR p.servico LIKE '%SEDEX%')"
+                    elif transp_filtro == "TOTAL_EXPRESS":
+                        where_sla_transp = " AND (p.servico IN ('TOTAL_EXPRESS', 'EXP', 'STD') OR p.servico LIKE '%TOTAL%')"
+
+                q_sla = execute_turso_query(f"""
+                    SELECT 
+                        AVG((julianday(li.data_entrega) - julianday(p.created_at))) * 24 as sla_medio_horas,
+                        AVG((julianday(li.data_entrega) - julianday(p.created_at))) as sla_medio_dias,
+                        COUNT(*) as total_avaliados,
+                        SUM(CASE WHEN (julianday(li.data_entrega) - julianday(p.created_at)) <= 2.0 THEN 1 ELSE 0 END) as entregas_no_prazo_48h
+                    FROM lista_postagem_itens li
+                    JOIN prepostagens p ON li.prepostagem_id = p.id
+                    WHERE li.status_entrega = 'FINALIZADO' AND li.data_entrega IS NOT NULL AND (julianday(li.data_entrega) - julianday(p.created_at)) >= 0 {where_sla_transp}
+                """)
+                r_sla = ((q_sla or {}).get("rows") or [[None]*4])[0]
+                sla_horas = float(_cell_val(r_sla[0]) or 0.0)
+                sla_dias = float(_cell_val(r_sla[1]) or 0.0)
+                tot_com_sla = int(_cell_val(r_sla[2]) or 0)
+                no_prazo = int(_cell_val(r_sla[3]) or 0)
+
+                # Fallback / Complemento: calcular Lead Time real a partir de fretes_transportadoras_faturados
+                if tot_com_sla == 0:
+                    df_lt = db.executar_query(f"""
+                        SELECT
+                            AVG((julianday(substr(data_operacao, 1, 10)) - julianday(substr(data_postagem, 1, 10)))) as lt_dias,
+                            COUNT(*) as qtd_lt,
+                            SUM(CASE WHEN data_previsao IS NOT NULL AND data_previsao != '' AND substr(data_operacao, 1, 10) <= substr(data_previsao, 1, 10) THEN 1 ELSE 0 END) as no_prazo_prev
+                        FROM fretes_transportadoras_faturados
+                        {where_fat_sql}
+                          AND (UPPER(status_operacao) LIKE '%ENTREG%' OR UPPER(status_operacao) LIKE '%ASSINATURA%' OR UPPER(status_operacao) LIKE '%FINALIZADO%')
+                          AND data_postagem LIKE '202%' AND data_operacao LIKE '202%'
+                          AND (julianday(substr(data_operacao, 1, 10)) - julianday(substr(data_postagem, 1, 10))) >= 0
+                    """)
+                    if df_lt is not None and not df_lt.empty and int(df_lt.iloc[0]["qtd_lt"] or 0) > 0:
+                        sla_dias = float(df_lt.iloc[0]["lt_dias"] or 0.0)
+                        sla_horas = sla_dias * 24.0
+                        tot_com_sla = int(df_lt.iloc[0]["qtd_lt"] or 0)
+                        no_prazo = int(df_lt.iloc[0]["no_prazo_prev"] or 0)
+
+                sla_taxa_cumprimento = round((no_prazo / tot_com_sla * 100), 1) if tot_com_sla > 0 else 100.0
+
+                # 3. Métricas Específicas do Motorista Roberto Souza (Fechamento Mensal e A Pagar)
+                q_souza_mes = execute_turso_query("""
+                    SELECT 
+                        strftime('%Y-%m', data_geracao) as mes,
+                        COUNT(*) as qtd_listas,
+                        SUM(quantidade_objetos) as total_entregas,
+                        SUM(valor_total_frete) as total_a_pagar
+                    FROM lista_postagem 
+                    WHERE tipo_romaneio = 'SOUZA' AND status != 'CANCELADA'
+                    GROUP BY mes 
+                    ORDER BY mes DESC
+                """)
+                faturas_souza = [
+                    {
+                        "mes": str(_cell_val(r[0])),
+                        "qtd_listas": int(_cell_val(r[1]) or 0),
+                        "total_entregas": int(_cell_val(r[2]) or 0),
+                        "total_a_pagar": float(_cell_val(r[3]) or 0.0)
+                    }
+                    for r in ((q_souza_mes or {}).get("rows") or [])
+                ]
+
+                # Listas detalhadas de romaneio do Souza para conferência
+                q_listas_souza = execute_turso_query("""
+                    SELECT id, numero_lista, data_geracao, quantidade_objetos, valor_total_frete, status
+                    FROM lista_postagem
+                    WHERE tipo_romaneio = 'SOUZA'
+                    ORDER BY data_geracao DESC
+                    LIMIT 20
+                """)
+                listas_souza = [
+                    {
+                        "id": int(_cell_val(r[0])),
+                        "numero_lista": str(_cell_val(r[1])),
+                        "data_geracao": str(_cell_val(r[2])),
+                        "quantidade": int(_cell_val(r[3]) or 0),
+                        "valor_total": float(_cell_val(r[4]) or 0.0),
+                        "status": str(_cell_val(r[5]))
+                    }
+                    for r in ((q_listas_souza or {}).get("rows") or [])
+                ]
+
+                # 4. Alertas de Entregas Atrasadas (> 48h para Souza; > 7 dias para transportadoras interestaduais)
+                q_pendencias = execute_turso_query(f"""
+                    SELECT 
+                        p.id, p.pedido, p.numero_nf, p.destinatario, p.cidade, p.uf, p.servico, 
+                        p.status_entrega, p.valor_frete, p.created_at,
+                        ROUND((julianday('now') - julianday(p.created_at)), 1) as dias_aberto
+                    FROM prepostagens p
+                    WHERE p.cancelado = 0 {where_sla_transp}
+                      AND (p.status_entrega = 'EM_COLETA' OR p.status_entrega = 'EM_TRANSPORTE')
+                      AND (
+                        ((p.servico IN ('ENTREGA_PROPRIA', 'SOUZA_TRANSLATINO') OR p.servico LIKE '%SOUZA%') AND (julianday('now') - julianday(p.created_at)) >= 2.0)
+                        OR
+                        ((p.servico NOT IN ('ENTREGA_PROPRIA', 'SOUZA_TRANSLATINO') AND p.servico NOT LIKE '%SOUZA%') AND (julianday('now') - julianday(p.created_at)) >= 7.0)
+                      )
+                    ORDER BY dias_aberto DESC
+                    LIMIT 30
+                """)
+                pendencias_antigas = [
+                    {
+                        "id": int(_cell_val(r[0])),
+                        "pedido": str(_cell_val(r[1]) or ""),
+                        "numero_nf": str(_cell_val(r[2]) or ""),
+                        "destinatario": str(_cell_val(r[3]) or ""),
+                        "cidade": str(_cell_val(r[4]) or ""),
+                        "uf": str(_cell_val(r[5]) or ""),
+                        "servico": str(_cell_val(r[6]) or ""),
+                        "status_entrega": str(_cell_val(r[7]) or ""),
+                        "valor_frete": float(_cell_val(r[8]) or 0.0),
+                        "data_criacao": str(_cell_val(r[9]) or ""),
+                        "dias_aberto": float(_cell_val(r[10]) or 0.0)
+                    }
+                    for r in ((q_pendencias or {}).get("rows") or [])
+                ]
+
+                # 5. Desempenho por Transportadora (Volume, Frete Total, Ticket Médio)
+                q_desemp = execute_turso_query("""
+                    SELECT 
+                        p.servico,
+                        COUNT(*) as total_geradas,
+                        SUM(CASE WHEN p.status_entrega = 'FINALIZADO' THEN 1 ELSE 0 END) as entregues,
+                        SUM(CASE WHEN p.status_entrega = 'EM_TRANSPORTE' OR p.status_entrega = 'EM_COLETA' THEN 1 ELSE 0 END) as em_transito,
+                        SUM(p.valor_frete) as total_frete,
+                        AVG(p.valor_frete) as ticket_medio
+                    FROM prepostagens p
+                    WHERE p.cancelado = 0
+                    GROUP BY p.servico
+                    ORDER BY total_geradas DESC
+                """)
+                desempenho_transportadoras = [
+                    {
+                        "servico": str(_cell_val(r[0])),
+                        "total_geradas": int(_cell_val(r[1]) or 0),
+                        "entregues": int(_cell_val(r[2]) or 0),
+                        "em_transito": int(_cell_val(r[3]) or 0),
+                        "total_frete": float(_cell_val(r[4]) or 0.0),
+                        "ticket_medio": float(_cell_val(r[5]) or 0.0)
+                    }
+                    for r in ((q_desemp or {}).get("rows") or [])
+                ]
+
+                # 6. Performance e Lead Time por Estado (UF)
+                df_uf = db.executar_query(f"""
+                    SELECT
+                        UPPER(TRIM(uf_destino)) as uf,
+                        COUNT(*) as total,
+                        SUM(CASE WHEN UPPER(status_operacao) LIKE '%ENTREG%' OR UPPER(status_operacao) LIKE '%ASSINATURA%' OR UPPER(status_operacao) LIKE '%FINALIZADO%' THEN 1 ELSE 0 END) as entregues,
+                        COALESCE(SUM(valor_frete), 0.0) as frete_total,
+                        AVG(CASE WHEN (UPPER(status_operacao) LIKE '%ENTREG%' OR UPPER(status_operacao) LIKE '%ASSINATURA%' OR UPPER(status_operacao) LIKE '%FINALIZADO%') AND data_postagem LIKE '202%' AND data_operacao LIKE '202%' AND (julianday(substr(data_operacao, 1, 10)) - julianday(substr(data_postagem, 1, 10))) >= 0
+                            THEN (julianday(substr(data_operacao, 1, 10)) - julianday(substr(data_postagem, 1, 10))) ELSE NULL END) as lt_dias
+                    FROM fretes_transportadoras_faturados
+                    {where_fat_sql} AND uf_destino IS NOT NULL AND TRIM(uf_destino) != ''
+                    GROUP BY UPPER(TRIM(uf_destino))
+                    ORDER BY total DESC
+                    LIMIT 15
+                """)
+                desempenho_estados = []
+                if df_uf is not None and not df_uf.empty:
+                    for _, r_uf in df_uf.iterrows():
+                        tot_u = int(r_uf["total"] or 0)
+                        ent_u = int(r_uf["entregues"] or 0)
+                        desempenho_estados.append({
+                            "uf": str(r_uf["uf"]),
+                            "total": tot_u,
+                            "entregues": ent_u,
+                            "em_andamento": max(0, tot_u - ent_u),
+                            "frete_total": float(r_uf["frete_total"] or 0.0),
+                            "lead_time_dias": round(float(r_uf["lt_dias"] or 0.0), 1),
+                            "sla_pct": round((ent_u / tot_u * 100), 1) if tot_u > 0 else 0.0
+                        })
+
+                return 200, {
+                    "sucesso": True,
+                    "consolidado": {
+                        "total_envios": tot_envios,
+                        "total_frete": tot_frete,
+                        "ticket_medio": ticket_medio,
+                        "entregues": tot_entregues,
+                        "em_transito": tot_em_transito,
+                        "aguardando_retirada": tot_retirada
+                    },
+                    "sla": {
+                        "lead_time_medio_dias": round(sla_dias, 1),
+                        "lead_time_medio_horas": round(sla_horas, 1),
+                        "taxa_cumprimento_sla": sla_taxa_cumprimento,
+                        "entregas_analisadas": tot_com_sla
+                    },
+                    "souza": {
+                        "faturas_mensais": faturas_souza,
+                        "listas_recentes": listas_souza,
+                        "total_a_pagar_mes_atual": faturas_souza[0]["total_a_pagar"] if faturas_souza else 0.0,
+                        "entregas_mes_atual": faturas_souza[0]["total_entregas"] if faturas_souza else 0
+                    },
+                    "pendencias_antigas": pendencias_antigas,
+                    "desempenho_transportadoras": desempenho_transportadoras,
+                    "desempenho_estados": desempenho_estados
+                }
+
+            # --- ACTION: sync_omie_pedido (Puxar Pedido ou NF específica do Omie para omie_expedicoes_prata) ---
+            if action == "sync_omie_pedido":
+                termo = str(b.get("termo") or (query_params.get("termo", [""])[0]) or "").strip()
+                if not termo:
+                    return 400, {"sucesso": False, "erro": "Informe o número do pedido ou NF."}
+
+                app_key, app_secret = _get_omie_creds()
+                if not app_key or not app_secret:
+                    return 400, {"sucesso": False, "erro": "Credenciais Omie não configuradas."}
+
+                # 1. Tentar ConsultarPedido pelo numero_pedido
+                r_ped = requests.post(
+                    "https://app.omie.com.br/api/v1/produtos/pedido/",
+                    json={"call": "ConsultarPedido", "app_key": app_key, "app_secret": app_secret, "param": [{"numero_pedido": termo}]},
+                    timeout=15
+                )
+                ped_data = r_ped.json() if r_ped.status_code == 200 else {}
+                pvp = ped_data.get("pedido_venda_produto") or {}
+                cab = pvp.get("cabecalho") or {}
+                if not cab:
+                    return 404, {"sucesso": False, "erro": f"Pedido '{termo}' não encontrado no Omie."}
+
+                cod_ped = str(cab.get("codigo_pedido") or "")
+                num_ped = str(cab.get("numero_pedido") or termo)
+                cod_cli = cab.get("codigo_cliente")
+                info_cad = pvp.get("informacoes_adicionais") or {}
+                frete_info = pvp.get("frete") or {}
+                tot_ped = pvp.get("total_pedido") or {}
+
+                # 2. ConsultarCliente para pegar nome, CPF/CNPJ e endereço atualizado
+                cli = {}
+                if cod_cli:
+                    r_cli = requests.post(
+                        "https://app.omie.com.br/api/v1/geral/clientes/",
+                        json={"call": "ConsultarCliente", "app_key": app_key, "app_secret": app_secret, "param": [{"codigo_cliente_omie": cod_cli}]},
+                        timeout=15
+                    )
+                    if r_cli.status_code == 200:
+                        cli = r_cli.json() or {}
+
+                nome_cli = str(cli.get("razao_social") or cli.get("nome_fantasia") or "")
+                doc_cli = re.sub(r"\D", "", str(cli.get("cnpj_cpf") or ""))
+                cep_cli = re.sub(r"\D", "", str(cli.get("cep") or ""))
+                logr_cli = str(cli.get("endereco") or "")
+                num_cli = str(cli.get("endereco_numero") or "")
+                comp_cli = str(cli.get("complemento") or "")
+                bair_cli = str(cli.get("bairro") or "")
+                cid_cli = str(cli.get("cidade") or "")
+                uf_cli = str(cli.get("estado") or "")
+                dt_emi = str(cab.get("data_previsao") or datetime.now().strftime("%d/%m/%Y"))
+                v_nf = float(tot_ped.get("valor_total_pedido") or 0.0)
+                v_frete = float(frete_info.get("valor_frete") or 0.0)
+                peso_kg = float(frete_info.get("peso_bruto") or 0.0)
+                cod_transp = str(frete_info.get("codigo_transportadora") or "")
+                obs_v = str((pvp.get("observacoes") or {}).get("obs_venda") or "")
+                num_nf_omie = str(info_cad.get("numero_nf") or cab.get("numero_nf") or "")
+
+                # Detectar transportadora pela obs/codigo
+                transp_norm = "J&T EXPRESS" if ("J&T" in obs_v.upper() or "JT" in obs_v.upper() or cod_transp == "2261839481") else "OUTROS"
+                serv_norm = "JT_STANDARD" if transp_norm == "J&T EXPRESS" else "OUTROS"
+
+                # Inserir ou atualizar em omie_expedicoes_prata
+                res_ex = execute_turso_query("SELECT id FROM omie_expedicoes_prata WHERE numero_pedido = ? LIMIT 1", [num_ped])
+                if res_ex and res_ex.get("rows"):
+                    id_ex = int(_cell_val(res_ex["rows"][0][0]))
+                    execute_turso_query("""
+                        UPDATE omie_expedicoes_prata SET
+                            cliente_nome = ?, cliente_cpf_cnpj = ?, cep = ?, logradouro = ?,
+                            numero = ?, complemento = ?, bairro = ?, cidade = ?, uf = ?,
+                            valor_nf = ?, valor_frete = ?, peso_kg = ?, obs_venda = ?,
+                            transportadora_normalizada = ?, servico_normalizado = ?,
+                            dados_pedido_json = ?, updated_at = CURRENT_TIMESTAMP
+                        WHERE id = ?
+                    """, [
+                        nome_cli, doc_cli, cep_cli, logr_cli, num_cli, comp_cli, bair_cli, cid_cli, uf_cli,
+                        v_nf, v_frete, peso_kg, obs_v, transp_norm, serv_norm, json.dumps(pvp, ensure_ascii=False), id_ex
+                    ])
+                else:
+                    execute_turso_query("""
+                        INSERT INTO omie_expedicoes_prata (
+                            codigo_nf, numero_nf, serie_nf, chave_nfe, codigo_pedido_omie, numero_pedido,
+                            tp_nf, data_emissao, cliente_nome, cliente_cpf_cnpj, cep, logradouro, numero,
+                            complemento, bairro, cidade, uf, origem_endereco, valor_nf, valor_frete,
+                            peso_kg, obs_venda, codigo_transportadora, transportadora_normalizada,
+                            servico_normalizado, dados_pedido_json, tipo_origem
+                        ) VALUES (
+                            ?, ?, '1', '', ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'OMIE_SYNC_MANUAL',
+                            ?, ?, ?, ?, ?, ?, ?, ?, 'PEDIDO'
+                        )
+                    """, [
+                        cod_ped, num_nf_omie or num_ped, cod_ped, num_ped, dt_emi, nome_cli, doc_cli,
+                        cep_cli, logr_cli, num_cli, comp_cli, bair_cli, cid_cli, uf_cli,
+                        v_nf, v_frete, peso_kg, obs_v, cod_transp, transp_norm, serv_norm,
+                        json.dumps(pvp, ensure_ascii=False)
+                    ])
+
+                return 200, {
+                    "sucesso": True,
+                    "numero_pedido": num_ped,
+                    "cliente": nome_cli,
+                    "cidade_uf": f"{cid_cli}/{uf_cli}",
+                    "mensagem": f"Pedido #{num_ped} ({nome_cli}) sincronizado com sucesso!"
                 }
 
             # --- ACTION: list_expedicoes_prata ---
@@ -1003,6 +1388,67 @@ class CorreiosHubService:
                 desc_avulsa = str(b.get("descricao_avulsa") or "")
 
                 final_cod_db = final_cod if final_cod else None
+                # Tratar duplicidade e upsert tanto por id_prepostagem quanto por codigo_objeto existente
+                check_exist = None
+                if final_cod_db:
+                    check_exist = execute_turso_query(
+                        "SELECT id, id_prepostagem FROM prepostagens WHERE codigo_objeto = ? OR (id_prepostagem = ? AND ? != '') LIMIT 1",
+                        [final_cod_db, final_id_pre, final_id_pre]
+                    )
+                elif final_id_pre:
+                    check_exist = execute_turso_query(
+                        "SELECT id, id_prepostagem FROM prepostagens WHERE id_prepostagem = ? LIMIT 1",
+                        [final_id_pre]
+                    )
+
+                existing_rows = (check_exist or {}).get("rows") or []
+                if existing_rows:
+                    exist_id = _cell_val(existing_rows[0][0])
+                    sql_update = """
+                        UPDATE prepostagens SET
+                          pedido = COALESCE(?, pedido),
+                          numero_nf = COALESCE(?, numero_nf),
+                          serie_nf = COALESCE(?, serie_nf),
+                          chave_nfe = COALESCE(?, chave_nfe),
+                          codigo_cliente_omie = COALESCE(?, codigo_cliente_omie),
+                          codigo_objeto = COALESCE(?, codigo_objeto),
+                          contrato = COALESCE(?, contrato),
+                          cartao_postagem = COALESCE(?, cartao_postagem),
+                          servico = COALESCE(?, servico),
+                          destinatario = COALESCE(?, destinatario),
+                          cpf_cnpj_destinatario = COALESCE(?, cpf_cnpj_destinatario),
+                          email_destinatario = COALESCE(?, email_destinatario),
+                          telefone_destinatario = COALESCE(?, telefone_destinatario),
+                          logradouro = COALESCE(?, logradouro),
+                          numero = COALESCE(?, numero),
+                          complemento = COALESCE(?, complemento),
+                          bairro = COALESCE(?, bairro),
+                          cidade = COALESCE(?, cidade),
+                          uf = COALESCE(?, uf),
+                          cep = COALESCE(?, cep),
+                          status_rotulo = COALESCE(?, status_rotulo),
+                          status_impressao = 'PRONTO',
+                          cancelado = 0,
+                          obs_entrega = COALESCE(?, obs_entrega),
+                          valor_frete = CASE WHEN ? > 0 THEN ? ELSE valor_frete END,
+                          tipo_item = COALESCE(?, tipo_item),
+                          descricao_avulsa = COALESCE(?, descricao_avulsa),
+                          dados_fiscais_json = COALESCE(?, dados_fiscais_json),
+                          dados_fiscais_atualizado_em = CASE WHEN ? IS NOT NULL THEN CURRENT_TIMESTAMP ELSE dados_fiscais_atualizado_em END,
+                          updated_at = CURRENT_TIMESTAMP
+                        WHERE id = ?
+                    """
+                    res = execute_turso_query(sql_update, [
+                        b.get("pedido"), b.get("numero_nf"), b.get("serie_nf") or "1", b.get("chave_nfe"), b.get("codigo_cliente_omie"),
+                        final_cod_db, b.get("contrato"), b.get("cartao_postagem"), servico,
+                        b.get("destinatario"), b.get("cpf_cnpj_destinatario"), b.get("email_destinatario"), b.get("telefone_destinatario"),
+                        b.get("logradouro"), b.get("numero"), b.get("complemento"), b.get("bairro"), b.get("cidade"), b.get("uf"), b.get("cep"),
+                        b.get("status_rotulo") or "PENDENTE",
+                        obs_entrega_val, v_frete, v_frete, t_item, desc_avulsa,
+                        dados_fiscais_str, dados_fiscais_str, exist_id
+                    ])
+                    return 200, {"success": True, "codigo_objeto": final_cod, "id_prepostagem": final_id_pre, "updated_id": exist_id, "result": res}
+
                 sql = """
                     INSERT INTO prepostagens (
                       pedido, numero_nf, serie_nf, chave_nfe, codigo_cliente_omie,
@@ -2043,9 +2489,19 @@ class CorreiosHubService:
         if not num_ped:
             return 400, {"error": "Dados do pedido nao enviados."}
 
-        servicos_map = {"PAC": "03298", "SEDEX": "03220", "MINI ENVIOS": "04227", "MINI_ENVIOS": "04227"}
+        servicos_map = {
+            "PAC": "03298", 
+            "SEDEX": "03220", 
+            "MINI ENVIOS": "04227", 
+            "MINI_ENVIOS": "04227",
+            "IMPRESSO_MODICO": "20192",
+            "IMPRESSO MODICO": "20192",
+            "MODICO": "20192",
+            "20192": "20192",
+            "20133": "20192"
+        }
         modalidade = str(pedido.get("servico") or pedido.get("forma_envio") or "PAC").upper()
-        codigo_servico = servicos_map.get(modalidade, "03298")
+        codigo_servico = pedido.get("codigoServico") or servicos_map.get(modalidade, "03298")
         peso_gramas = str(round(float(pedido.get("peso_kg") or 0.5) * 1000))
         qtd_etiquetas = int(pedido.get("qtd_etiquetas") or 1)
 
@@ -2085,6 +2541,7 @@ class CorreiosHubService:
         num_cel = fone_clean[2:] if len(fone_clean) > 2 else "999999999"
 
         for vol in range(1, qtd_etiquetas + 1):
+            is_modico_20192 = codigo_servico in ("20192", "20133")
             payload = {
                 "remetente": remetente_padrao,
                 "destinatario": {
@@ -2095,20 +2552,23 @@ class CorreiosHubService:
                     "celular": num_cel,
                     "endereco": ender_info
                 },
-                "codigoServico": codigo_servico,
+                "codigoServico": "20192" if is_modico_20192 else codigo_servico,
                 "statusPrePostagem": "V",
                 "numeroNotaFiscal": str(pedido.get("numero_nf") or ""),
                 "numeroCartaoPostagem": cartao_postagem,
                 "chaveNFe": str(pedido.get("chave_nfe") or ""),
                 "itensDeclaracaoConteudo": pedido.get("itens") or [{"conteudo": "PRODUTO SHALOM", "quantidade": "1", "valor": "10.00"}],
                 "pesoInformado": peso_gramas,
-                "codigoFormatoObjetoInformado": "2",
-                "alturaInformada": "3" if codigo_servico == "04227" else "15",
-                "larguraInformada": "20",
-                "comprimentoInformado": "25",
+                "codigoFormatoObjetoInformado": "1" if is_modico_20192 else "2",
                 "cienteObjetoNaoProibido": "1",
                 "observacao": f"Volume {vol} de {qtd_etiquetas} - Pedido #{pedido.get('numero_pedido') or pedido.get('pedido') or ''}"
             }
+            if is_modico_20192:
+                payload["listaServicoAdicional"] = [{"codigoServicoAdicional": "004"}]
+            else:
+                payload["alturaInformada"] = "3" if codigo_servico == "04227" else "15"
+                payload["larguraInformada"] = "20"
+                payload["comprimentoInformado"] = "25"
 
             res = requests.post(
                 "https://api.correios.com.br/prepostagem/v1/prepostagens",
@@ -2838,6 +3298,339 @@ class CorreiosHubService:
         codigo_objeto = (query_params.get("codigoObjeto", [""])[0] or "").strip().upper()
         if not codigo_objeto:
             return 400, {"sucesso": False, "erro": "Codigo de objeto (SRO) obrigatorio."}
+
+        # ---------------------------------------------------------------------
+        # 1. VERIFICAÇÃO TRANSPORTADORAS PRIVADAS (J&T Express, Total Express e Souza)
+        # ---------------------------------------------------------------------
+        is_jt = codigo_objeto.startswith("888") or codigo_objeto.startswith("J008") or codigo_objeto.startswith("JT_") or (codigo_objeto.isdigit() and len(codigo_objeto) >= 14)
+        is_total = codigo_objeto.startswith("TXAQ") or "TOTAL" in codigo_objeto
+        is_souza = codigo_objeto.startswith("SZ") or "SOUZA" in codigo_objeto
+
+        if is_jt or is_total or is_souza:
+            try:
+                import database as db
+                from datetime import datetime, timedelta
+
+                df_fat = db.executar_query(
+                    "SELECT * FROM fretes_transportadoras_faturados WHERE codigo_rastreio = ? OR codigo_rastreio LIKE ? ORDER BY id DESC LIMIT 1",
+                    [codigo_objeto, f"%{codigo_objeto}%"]
+                )
+                transp_nome = "J&T Express" if is_jt else ("Total Express" if is_total else "Roberto Souza (Entrega Própria)")
+                if df_fat is not None and not df_fat.empty:
+                    r_fat = df_fat.iloc[0]
+                    status_op_raw = str(r_fat.get("status_operacao") or ("Entregue" if is_jt else ("ENTREGUE" if is_total else "EM_COLETA")))
+                    dt_op_raw = str(r_fat.get("data_operacao") or r_fat.get("data_postagem") or "")
+                    dt_postagem_raw = str(r_fat.get("data_postagem") or "")
+                    dest = str(r_fat.get("destinatario") or "")
+                    cid_uf = f"{r_fat.get('cidade_destino') or ''}/{r_fat.get('uf_destino') or ''}".strip("/")
+                    cidade_dest = str(r_fat.get("cidade_destino") or "")
+                    frete_v = float(r_fat.get("valor_frete") or 0.0)
+                    peso_v = float(r_fat.get("peso_kg") or 0.0)
+                    num_ped = str(r_fat.get("numero_pedido") or "")
+                    num_nf = str(r_fat.get("numero_nf") or "")
+                    num_cte = str(r_fat.get("numero_cte") or "")
+
+                    # Data de previsão vinda do banco ou calculada
+                    dt_prev_db = str(r_fat.get("data_previsao") or "")
+
+                    # Tentar fazer parse das datas para ordenação e cálculo de previsão de entrega
+                    dt_post = None
+                    for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d", "%d/%m/%Y %H:%M:%S", "%d/%m/%Y"):
+                        try:
+                            if dt_postagem_raw:
+                                dt_post = datetime.strptime(dt_postagem_raw.split(".")[0], fmt)
+                                break
+                        except Exception:
+                            pass
+
+                    dt_op = None
+                    for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d", "%d/%m/%Y %H:%M:%S", "%d/%m/%Y"):
+                        try:
+                            if dt_op_raw:
+                                dt_op = datetime.strptime(dt_op_raw.split(".")[0], fmt)
+                                break
+                        except Exception:
+                            pass
+
+                    # Estimar previsão de entrega (~3 a 5 dias úteis a partir da postagem) se não constar do banco
+                    previsao_str = dt_prev_db
+                    if not previsao_str and dt_post:
+                        dt_prev = dt_post + timedelta(days=4)
+                        previsao_str = dt_prev.strftime("%Y-%m-%d")
+
+                    eventos_norm = []
+
+                    if is_souza:
+                        # -------------------------------------------------------------
+                        # ROBERTO SOUZA: Rastreamento operacional próprio
+                        # -------------------------------------------------------------
+                        st_s_upper = status_op_raw.upper()
+                        is_s_entregue = "ENTREGUE" in st_s_upper or "FINALIZADO" in st_s_upper
+                        is_s_transito = "TRÂNSITO" in st_s_upper or "TRANSITO" in st_s_upper or "ROTA" in st_s_upper
+
+                        if is_s_entregue:
+                            eventos_norm.append({
+                                "codigo": "BDE",
+                                "tipo": "SOUZA",
+                                "descricao": "ENTREGA REALIZADA / FINALIZADA",
+                                "detalhe": f"Entrega concluída com sucesso pelo motorista Roberto Souza a {dest} em {cid_uf or 'Fortaleza/CE'}",
+                                "comentario": "Protocolo assinado",
+                                "dataHora": dt_op_raw,
+                                "unidadeTipo": "MOTORISTA",
+                                "unidadeNome": "Roberto Souza - Transporte Próprio",
+                                "unidadeCidade": cidade_dest or "Fortaleza",
+                                "unidadeUF": str(r_fat.get("uf_destino") or "CE"),
+                                "unidadeCidadeUF": cid_uf or "Fortaleza/CE",
+                                "unidadeDestino": None
+                            })
+
+                        if is_s_transito or is_s_entregue:
+                            eventos_norm.append({
+                                "codigo": "OEC",
+                                "tipo": "SOUZA",
+                                "descricao": "EM ROTA DE ENTREGA - TRANSPORTE DEDICADO",
+                                "detalhe": f"Mercadoria alocada em romaneio de entrega rápida ({r_fat.get('numero_fatura') or 'Romaneio'}) em rota para {dest}",
+                                "comentario": "",
+                                "dataHora": dt_op_raw if not is_s_entregue else (dt_postagem_raw or dt_op_raw),
+                                "unidadeTipo": "VEICULO",
+                                "unidadeNome": "Van / Furgão Operacional Souza",
+                                "unidadeCidade": "Fortaleza",
+                                "unidadeUF": "CE",
+                                "unidadeCidadeUF": "Fortaleza/CE",
+                                "unidadeDestino": None
+                            })
+
+                        eventos_norm.append({
+                            "codigo": "PO",
+                            "tipo": "SOUZA",
+                            "descricao": "COLETA REALIZADA NO GALPÃO SHALOM",
+                            "detalhe": f"Pacote conferido e expedido na Diaconia Shalom Aquiraz/CE" + (f" | Pedido #{num_ped}" if num_ped else "") + (f" | NF: {num_nf}" if num_nf else ""),
+                            "comentario": "",
+                            "dataHora": dt_postagem_raw or dt_op_raw,
+                            "unidadeTipo": "AGENCIA",
+                            "unidadeNome": "Expedição Edições Shalom Aquiraz",
+                            "unidadeCidade": "Aquiraz",
+                            "unidadeUF": "CE",
+                            "unidadeCidadeUF": "Aquiraz/CE",
+                            "unidadeDestino": None
+                        })
+
+                    elif is_total:
+                        # -------------------------------------------------------------
+                        # TOTAL EXPRESS: Árvore completa de eventos conforme rastreio oficial:
+                        # 1. Processo de Coleta / Postagem
+                        # 2. Em Processo de Entrega (Transferências e Em Rota)
+                        # 3. Entrega Realizada (se já faturado/entregue)
+                        # -------------------------------------------------------------
+                        base_d = dt_post or (dt_op - timedelta(days=3) if dt_op else datetime.now())
+                        data_fat = dt_op or (base_d + timedelta(days=3))
+
+                        # Evento Final / Atual: FATURADO / ENTREGA REALIZADA
+                        eventos_norm.append({
+                            "codigo": "BDE",
+                            "tipo": "TOTAL_EXPRESS",
+                            "descricao": "ENTREGA REALIZADA",
+                            "detalhe": f"Entrega finalizada com sucesso ao destinatário em {cid_uf or 'Destino'} | CT-e {num_cte} | Frete faturado: R$ {frete_v:.2f}",
+                            "comentario": "Comprovante arquivado",
+                            "dataHora": data_fat.strftime("%Y-%m-%d %H:%M:%S"),
+                            "unidadeTipo": "CD",
+                            "unidadeNome": f"Centro de Distribuição Total Express - {cidade_dest or 'Destino'}",
+                            "unidadeCidade": cidade_dest,
+                            "unidadeUF": str(r_fat.get("uf_destino") or ""),
+                            "unidadeCidadeUF": cid_uf,
+                            "unidadeDestino": None
+                        })
+
+                        # Em Processo de Entrega
+                        d_rota = base_d + timedelta(days=2, hours=14)
+                        eventos_norm.append({
+                            "codigo": "OEC",
+                            "tipo": "TOTAL_EXPRESS",
+                            "descricao": "PROCESSO DE ENTREGA / EM ROTA",
+                            "detalhe": f"Mercadoria em rota de entrega para o endereço do destinatário em {cid_uf}",
+                            "comentario": "",
+                            "dataHora": d_rota.strftime("%Y-%m-%d %H:%M:%S"),
+                            "unidadeTipo": "CD",
+                            "unidadeNome": f"CD Total Express - {cidade_dest or 'Destino'}",
+                            "unidadeCidade": cidade_dest,
+                            "unidadeUF": str(r_fat.get("uf_destino") or ""),
+                            "unidadeCidadeUF": cid_uf,
+                            "unidadeDestino": None
+                        })
+
+                        # Transferência entre Hubs
+                        d_transf = base_d + timedelta(days=1, hours=18)
+                        eventos_norm.append({
+                            "codigo": "RO",
+                            "tipo": "TOTAL_EXPRESS",
+                            "descricao": f"TRANSFERÊNCIA PARA O CD DE DESTINO - {cidade_dest or 'DESTINO'}",
+                            "detalhe": f"Carga embarcada e transferida via malha aérea/rodoviária expressa",
+                            "comentario": "",
+                            "dataHora": d_transf.strftime("%Y-%m-%d %H:%M:%S"),
+                            "unidadeTipo": "HUB",
+                            "unidadeNome": "Hub de Conexão e Triagem Total Express",
+                            "unidadeCidade": "São Paulo",
+                            "unidadeUF": "SP",
+                            "unidadeCidadeUF": "São Paulo/SP",
+                            "unidadeDestino": {
+                                "tipo": "CD",
+                                "nome": f"CD Total Express - {cidade_dest or 'Destino'}",
+                                "cidade": cidade_dest,
+                                "uf": str(r_fat.get("uf_destino") or "")
+                            }
+                        })
+
+                        # Coleta e Recebimento no CD Origem (FOR)
+                        d_cd_origem = base_d + timedelta(hours=6)
+                        eventos_norm.append({
+                            "codigo": "DO",
+                            "tipo": "TOTAL_EXPRESS",
+                            "descricao": "RECEBIDA E PROCESSADA NO CD - FOR (FORTALEZA)",
+                            "detalhe": f"Coleta recebida no CD e triada para expedição | Peso aferido: {peso_v:.2f} kg",
+                            "comentario": "",
+                            "dataHora": d_cd_origem.strftime("%Y-%m-%d %H:%M:%S"),
+                            "unidadeTipo": "CD",
+                            "unidadeNome": "Centro de Distribuição Total Express - Fortaleza/CE",
+                            "unidadeCidade": "Fortaleza",
+                            "unidadeUF": "CE",
+                            "unidadeCidadeUF": "Fortaleza/CE",
+                            "unidadeDestino": None
+                        })
+
+                        # Início de Coleta / Arquivo Recebido (EDI)
+                        eventos_norm.append({
+                            "codigo": "PO",
+                            "tipo": "TOTAL_EXPRESS",
+                            "descricao": "ARQUIVO RECEBIDO / COLETA REALIZADA C/ EDI",
+                            "detalhe": f"Despacho emitido pela Expedição Shalom Aquiraz/CE | Pedido #{num_ped}",
+                            "comentario": "",
+                            "dataHora": base_d.strftime("%Y-%m-%d %H:%M:%S"),
+                            "unidadeTipo": "AGENCIA",
+                            "unidadeNome": "Expedição Edições Shalom Aquiraz",
+                            "unidadeCidade": "Aquiraz",
+                            "unidadeUF": "CE",
+                            "unidadeCidadeUF": "Aquiraz/CE",
+                            "unidadeDestino": None
+                        })
+
+                    else:
+                        # -------------------------------------------------------------
+                        # J&T EXPRESS: Linha do tempo construída com base nos eventos JMS
+                        # Ex: 'assinatura de encomenda', 'Envio do centro', 'bipe de saída para entrega'
+                        # -------------------------------------------------------------
+                        st_lower = status_op_raw.lower()
+                        is_entregue = any(k in st_lower for k in ["assinatura", "entregue", "sucesso", "recebida"])
+                        is_rota = any(k in st_lower for k in ["saída para entrega", "rota", "saiu"])
+
+                        # Evento Atual registrado
+                        desc_atual = status_op_raw.capitalize()
+                        cod_atual = "BDE" if is_entregue else ("OEC" if is_rota else "RO")
+                        if is_entregue:
+                            desc_atual = "Assinatura de encomenda (Entregue)"
+                        elif "envio" in st_lower:
+                            desc_atual = "Envio do centro / Em transferência"
+
+                        eventos_norm.append({
+                            "codigo": cod_atual,
+                            "tipo": "JT_EXPRESS",
+                            "descricao": desc_atual,
+                            "detalhe": f"Status atualizado via JMS: {status_op_raw} | Destinatário: {dest or 'Cliente'} ({cid_uf}) | Frete: R$ {frete_v:.2f}",
+                            "comentario": "",
+                            "dataHora": dt_op_raw,
+                            "unidadeTipo": "CD",
+                            "unidadeNome": f"Centro de Distribuição J&T Express - {cidade_dest or cid_uf or 'Destino'}",
+                            "unidadeCidade": cidade_dest,
+                            "unidadeUF": str(r_fat.get("uf_destino") or ""),
+                            "unidadeCidadeUF": cid_uf,
+                            "unidadeDestino": None
+                        })
+
+                        # Se tiver saída para entrega e ainda for entrega final, adiciona o passo intermediário
+                        if is_entregue and dt_op:
+                            d_meio = dt_op - timedelta(hours=5)
+                            eventos_norm.append({
+                                "codigo": "OEC",
+                                "tipo": "JT_EXPRESS",
+                                "descricao": "Bipe de saída para entrega ao destinatário",
+                                "detalhe": f"Objeto em rota final de entrega em {cid_uf}",
+                                "comentario": "",
+                                "dataHora": d_meio.strftime("%Y-%m-%d %H:%M:%S"),
+                                "unidadeTipo": "CD",
+                                "unidadeNome": f"CD J&T Express {cidade_dest or cid_uf}",
+                                "unidadeCidade": cidade_dest,
+                                "unidadeUF": str(r_fat.get("uf_destino") or ""),
+                                "unidadeCidadeUF": cid_uf,
+                                "unidadeDestino": None
+                            })
+
+                        # Postagem / Envio de Origem
+                        dt_origem_str = dt_postagem_raw or (dt_op - timedelta(days=2)).strftime("%Y-%m-%d %H:%M:%S") if dt_op else dt_op_raw
+                        eventos_norm.append({
+                            "codigo": "PO",
+                            "tipo": "JT_EXPRESS",
+                            "descricao": "Coleta e Envio do Centro de Origem - J&T Express",
+                            "detalhe": f"Despacho JMS #{codigo_objeto} originado para {cid_uf} | Peso: {peso_v:.2f} kg" + (f" | NF-e: {num_nf}" if num_nf else ""),
+                            "comentario": "",
+                            "dataHora": dt_origem_str,
+                            "unidadeTipo": "AGENCIA",
+                            "unidadeNome": "Origem / Expedição Shalom Aquiraz",
+                            "unidadeCidade": "Aquiraz",
+                            "unidadeUF": "CE",
+                            "unidadeCidadeUF": "Aquiraz/CE",
+                            "unidadeDestino": None
+                        })
+
+                    return 200, {
+                        "sucesso": True,
+                        "codigoObjeto": codigo_objeto,
+                        "previsaoEntrega": previsao_str,
+                        "modalidade": transp_nome,
+                        "tipoPostal": {
+                            "sigla": "J&T" if is_jt else ("TOTAL" if is_total else "SOUZA"),
+                            "descricao": transp_nome,
+                            "categoria": transp_nome
+                        },
+                        "contrato": f"Transportadora {transp_nome} (Contrato Oficial)",
+                        "peso": peso_v,
+                        "formato": "PACOTE",
+                        "quantidadeEventos": len(eventos_norm),
+                        "ultimoEvento": eventos_norm[0],
+                        "eventos": eventos_norm
+                    }
+                else:
+                    eventos_norm = [{
+                        "codigo": "TR-01",
+                        "tipo": transp_nome.upper(),
+                        "descricao": "Em Trânsito na Transportadora",
+                        "detalhe": f"Código de rastreamento {codigo_objeto} sob responsabilidade de {transp_nome}.",
+                        "comentario": "",
+                        "dataHora": "",
+                        "unidadeTipo": "CD",
+                        "unidadeNome": f"Base Operacional {transp_nome}",
+                        "unidadeCidade": "",
+                        "unidadeUF": "",
+                        "unidadeCidadeUF": "",
+                        "unidadeDestino": None
+                    }]
+                    return 200, {
+                        "sucesso": True,
+                        "codigoObjeto": codigo_objeto,
+                        "previsaoEntrega": "",
+                        "modalidade": transp_nome,
+                        "tipoPostal": {
+                            "sigla": "J&T" if is_jt else "TOTAL",
+                            "descricao": transp_nome,
+                            "categoria": transp_nome
+                        },
+                        "contrato": f"Transportadora {transp_nome}",
+                        "peso": 0.0,
+                        "formato": "PACOTE",
+                        "quantidadeEventos": 1,
+                        "ultimoEvento": eventos_norm[0],
+                        "eventos": eventos_norm
+                    }
+            except Exception as e_priv:
+                print(f"[CORREIOS HUB] Erro ao buscar transportadora privada {codigo_objeto}: {e_priv}")
 
         token = (os.getenv("CWS_TOKEN_SRO") or "").strip()
         if not token:

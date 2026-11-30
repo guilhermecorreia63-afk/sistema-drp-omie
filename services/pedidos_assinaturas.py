@@ -417,6 +417,33 @@ class PedidosAssinaturasService:
                     faturado = str(cab.get("faturado") or "").upper()
                     bloqueado = str(cab.get("bloqueado") or "").upper()
 
+                    # Verificar status de cancelamento / devolução
+                    info_cad = p.get("infoCadastro", {}) or {}
+                    cancelado = str(info_cad.get("cancelado") or "").upper()
+                    devolvido = str(info_cad.get("devolvido") or "").upper()
+                    denegado = str(info_cad.get("denegado") or "").upper()
+                    is_cancelado_ou_devolvido = (cancelado == "S" or devolvido == "S" or denegado == "S" or etapa == "80")
+
+                    # Se estiver cancelado ou devolvido no Omie, atualizar base local para CANCELADO/DEVOLVIDO
+                    if is_cancelado_ou_devolvido:
+                        motivo_st = "DEVOLVIDO" if devolvido == "S" else "CANCELADO"
+                        try:
+                            # 1. Atualizar fila de envio
+                            db.executar_query(
+                                "UPDATE assinaturas_pedidos_proximo_envio SET status_assinatura = :st, observacao = observacao || ' [' || :st || ' NO OMIE]' WHERE numero_pedido = :num_ped",
+                                {"st": motivo_st, "num_ped": num_ped},
+                                is_select=False
+                            )
+                            # 2. Desativar etiqueta/rastreio para evitar despacho
+                            db.executar_query(
+                                "UPDATE assinaturas_rastreios SET status_rastreio = :st, tipo_envio = tipo_envio || ' (' || :st || ')' WHERE numero_pedido = :num_ped",
+                                {"st": motivo_st, "num_ped": num_ped},
+                                is_select=False
+                            )
+                        except Exception as err_up:
+                            logger.warning(f"Erro ao atualizar cancelamento do pedido #{num_ped}: {err_up}")
+                        continue
+
                     # Regra de Segurança: Apenas pedidos EFETIVAMENTE FATURADOS (etapa 50, 60 ou faturado == 'S')
                     # Não importar pedidos em aberto, orçamentos, testes ou não faturados
                     if faturado != "S" and etapa not in ("50", "60", "70"):
@@ -605,4 +632,66 @@ class PedidosAssinaturasService:
         except Exception as e:
             print(f"[ASSINATURAS] Erro na sincronização de pedidos faturados Omie: {e}")
             return {"success": False, "message": f"Erro ao sincronizar pedidos Omie: {str(e)}"}
+
+    def sincronizar_status_pedidos_faturados_locais(self) -> Dict[str, Any]:
+        """
+        Varre todos os pedidos Omie cadastrados na base local de assinaturas e rastreios
+        para verificar se foram cancelados, devolvidos ou denegados no ERP Omie,
+        atualizando o status e desativando etiquetas.
+        """
+        import database as db
+        try:
+            df = db.executar_query(
+                "SELECT DISTINCT numero_pedido FROM assinaturas_pedidos_proximo_envio WHERE numero_pedido NOT LIKE 'PLAN-%' AND status_assinatura = 'ATIVO'"
+            )
+            if df is None or df.empty:
+                return {"success": True, "atualizados": 0, "message": "Nenhum pedido ativo para verificar."}
+
+            pedidos = df["numero_pedido"].dropna().tolist()
+            atualizados = []
+
+            for num_ped in pedidos:
+                num_ped_str = str(num_ped).strip()
+                if not num_ped_str or not num_ped_str.isdigit():
+                    continue
+
+                try:
+                    res = self.client.executar("produtos/pedido/", "ConsultarPedido", [{"numero_pedido": num_ped_str}])
+                    pv = res.get("pedido_venda_produto")
+                    if not pv:
+                        continue
+
+                    cab = pv.get("cabecalho", {})
+                    info_cad = pv.get("infoCadastro", {})
+                    etapa = str(cab.get("etapa") or "")
+                    cancelado = str(info_cad.get("cancelado") or "").upper()
+                    devolvido = str(info_cad.get("devolvido") or "").upper()
+                    denegado = str(info_cad.get("denegado") or "").upper()
+
+                    if cancelado == "S" or devolvido == "S" or denegado == "S" or etapa == "80":
+                        motivo = "DEVOLVIDO" if devolvido == "S" else "CANCELADO"
+                        db.executar_query(
+                            "UPDATE assinaturas_pedidos_proximo_envio SET status_assinatura = :st, observacao = observacao || ' [' || :st || ' NO OMIE]' WHERE numero_pedido = :num_ped",
+                            {"st": motivo, "num_ped": num_ped_str},
+                            is_select=False
+                        )
+                        db.executar_query(
+                            "UPDATE assinaturas_rastreios SET status_rastreio = :st, tipo_envio = tipo_envio || ' (' || :st || ')' WHERE numero_pedido = :num_ped",
+                            {"st": motivo, "num_ped": num_ped_str},
+                            is_select=False
+                        )
+                        atualizados.append({"numero_pedido": num_ped_str, "status": motivo})
+                except Exception as err_ped:
+                    logger.warning(f"Erro ao consultar pedido #{num_ped_str} no Omie: {err_ped}")
+
+            return {
+                "success": True,
+                "verificados": len(pedidos),
+                "atualizados_count": len(atualizados),
+                "pedidos_atualizados": atualizados,
+                "message": f"{len(atualizados)} pedido(s) cancelados/devolvidos atualizados no banco local."
+            }
+        except Exception as e:
+            logger.error(f"Erro ao sincronizar status locais: {e}")
+            return {"success": False, "message": str(e)}
 

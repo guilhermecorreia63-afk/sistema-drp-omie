@@ -114,7 +114,7 @@ def carregar_lista_vencimentos_pdv(filtro_status: str = "todos") -> Dict[str, An
     contatos_cache = obter_contatos_assinantes_cache()
 
     # 1. Obter assinantes do lote atual (444 assinantes ativos de Jan, Fev, Mar 2027)
-    dados_pdv = processar_assinaturas_pdv(forcar_download=False)
+    dados_pdv = processar_assinaturas_pdv(forcar_download=False, ignorar_lote_concluido=True)
     todos_lote = []
     for grp_key in dados_pdv.get("grupos", {}):
         todos_lote.extend(dados_pdv["grupos"][grp_key].get("clientes", []))

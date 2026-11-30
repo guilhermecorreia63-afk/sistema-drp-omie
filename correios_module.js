@@ -1,4 +1,70 @@
-// Sanitiza textos para a codificação padrão WinAnsi (Helvetica) do PDFLib
+// Garante definicao global de mostrarToast caso app.js ainda nao tenha carregado
+if (typeof window.mostrarToast !== 'function') {
+  window.mostrarToast = function(msg, tipo) {
+    if (typeof mostrarToast === 'function') {
+      try { return mostrarToast(msg, tipo); } catch(e) {}
+    }
+    console.log('[' + (tipo || 'info') + '] ' + msg);
+  };
+}
+
+// ==========================================================================
+// SERVIÇO GLOBAL DE VALIDAÇÃO DE CEP DOS CORREIOS
+// ==========================================================================
+async function validarCepCorreios(cep) {
+  const limpo = String(cep || '').replace(/\D/g, '');
+  if (limpo.length !== 8) {
+    return { valido: false, mensagem: 'CEP deve conter 8 dígitos numéricos.' };
+  }
+  try {
+    const res = await fetch(`/api/correios/validar_cep?cep=${limpo}`);
+    const data = await safeFetchJson(res);
+    return data;
+  } catch (err) {
+    console.error('Erro ao consultar CEP:', err);
+    return { valido: false, mensagem: 'Erro de conexão ao validar CEP.' };
+  }
+}
+window.validarCepCorreios = validarCepCorreios;
+
+function vincularAutoBuscaCep(inputId, camposMap = {}) {
+  const el = document.getElementById(inputId);
+  if (!el || el._hasCepListener) return;
+  el._hasCepListener = true;
+
+  el.addEventListener('blur', async () => {
+    const raw = el.value.trim();
+    const limpo = raw.replace(/\D/g, '');
+    if (limpo.length === 8) {
+      const resp = await validarCepCorreios(limpo);
+      if (resp && resp.valido) {
+        if (camposMap.logradouro && document.getElementById(camposMap.logradouro)) {
+          document.getElementById(camposMap.logradouro).value = resp.logradouro || '';
+        }
+        if (camposMap.bairro && document.getElementById(camposMap.bairro)) {
+          document.getElementById(camposMap.bairro).value = resp.bairro || '';
+        }
+        if (camposMap.cidade && document.getElementById(camposMap.cidade)) {
+          document.getElementById(camposMap.cidade).value = resp.cidade || '';
+        }
+        if (camposMap.uf && document.getElementById(camposMap.uf)) {
+          document.getElementById(camposMap.uf).value = resp.uf || '';
+        }
+        if (camposMap.complemento && document.getElementById(camposMap.complemento) && resp.complemento) {
+          document.getElementById(camposMap.complemento).value = resp.complemento;
+        }
+        if (typeof window.mostrarToast === 'function') {
+          window.mostrarToast(`✅ CEP ${resp.cep} validado (${resp.cidade}/${resp.uf})`, 'sucesso');
+        }
+      } else {
+        if (typeof window.mostrarToast === 'function') {
+          window.mostrarToast(`⚠️ CEP ${raw}: ${resp?.mensagem || 'não localizado'}`, 'erro');
+        }
+      }
+    }
+  });
+}
+window.vincularAutoBuscaCep = vincularAutoBuscaCep;
 function sanitizeWinAnsi(str) {
   if (!str) return "";
   let s = String(str)
@@ -500,24 +566,13 @@ async function gerarRotuloPadronizadoInternoPdf(item, servicoOverride = null) {
   const dataMatrixPayload = `${blocoFixo}${blocoVariavel}`;
 
   // RENDERIZAÇÃO DA GEOMETRIA EXATA DO PDF OFICIAL
-  // Texto vertical lateral esquerda
-  if (servType === "MODICO") {
-    page.drawText("Fechamento Autorizado, pode ser aberto pelos Correios.", {
-    x: 23,
-    y: H - 294,
-    size: 6.0,
-    font: fontReg,
-    rotate: PDFLib.degrees(90)
-  });
-  }
-
-  // Data Matrix
+  // Data Matrix (Dimensionado fielmente ao Portal Postal: 47x47pt centralizado no quadrante)
   await drawBarcodeTopPt({
     bcid: 'datamatrix',
     text: dataMatrixPayload,
     scale: 3,
     padding: 0
-  }, 126, 23, 39.0, 41.0);
+  }, 121, 16, 47.0, 48.0);
 
     if (simboloTopRight === "STANDARD") {
     // Desenhar círculo PAC usando drawEllipse com x=222.25..252.25 (w=30, h=30) em yTop=22
@@ -533,13 +588,9 @@ async function gerarRotuloPadronizadoInternoPdf(item, servicoOverride = null) {
     drawRectTopPt({ x: 222.25, yTop: 22, w: 30, h: 30, color: rgb(0,0,0) });
     drawTextTopPt("ECONÔMICO", { x: 215, yTop: 63, size: 7.0, font: fontBold });
   }
-  // NF, Contrato, PP, Peso
+  // NF, Contrato, Peso (Sem a linha PP desnecessária)
   drawTextTopPt(`NF: ${numNf ? numNf + ' - 1' : '-'}`, { x: 27, yTop: 72.68, size: 8.0, font: fontReg });
   drawTextTopPt("Contrato: 9912293215 / 66578957", { x: 27, yTop: 82.68, size: 8.0, font: fontBold });
-
-  const ppReal = item.pp || ped.pp || "";
-  const ppText = ppReal ? `PP: ${ppReal}` : "PP: -";
-  drawTextTopPt(ppText, { x: 27, yTop: 93.68, size: 8.0, font: fontReg });
 
   drawTextTopPt("Peso", { x: 188, yTop: 82.68, size: 8.0, font: fontReg });
 
@@ -1045,15 +1096,201 @@ async function carregarExpedicoesPrata(pagina = 1) {
 
 function atualizarBotaoEmissao() {
   const btnEmitirLote = document.getElementById("btnEmitirLote");
+  const btnEmitirLoteJT = document.getElementById("btnEmitirLoteJT");
   if (!btnEmitirLote) return;
-  const selecionados = document.querySelectorAll(".chk-pedido:checked").length;
+  const chks = Array.from(document.querySelectorAll(".chk-pedido:checked"));
+  const selecionados = chks.length;
   btnEmitirLote.disabled = selecionados === 0;
+
+  // Detectar se há pedidos J&T selecionados
+  let temJT = false;
+  chks.forEach(chk => {
+    const idx = parseInt(chk.dataset.idx, 10);
+    const p = todosPedidos[idx];
+    if (p) {
+      const transp = (p.transportadora_normalizada || p.forma_envio || "").toUpperCase();
+      if (transp.includes("J&T") || transp.includes("JT")) temJT = true;
+    }
+  });
+
+  if (btnEmitirLoteJT) {
+    if (temJT && selecionados > 0) {
+      btnEmitirLoteJT.style.display = "inline-flex";
+      btnEmitirLoteJT.textContent = `🚀 Emitir J&T Express no VIP (${selecionados})`;
+    } else {
+      btnEmitirLoteJT.style.display = "none";
+    }
+  }
+
   if (selecionados > 0) {
     btnEmitirLote.textContent = `🚀 Gerar Pré-Postagens Selecionadas (${selecionados})`;
   } else {
     btnEmitirLote.textContent = `🚀 Gerar Pré-Postagens Selecionadas`;
   }
 }
+
+// Fluxo 100% Automático J&T Express com VIP e Captcha
+async function executarFluxoAutomaticoJT() {
+  const chks = Array.from(document.querySelectorAll(".chk-pedido:checked"));
+  if (chks.length === 0) {
+    alert("Selecione pelo menos um pedido da J&T Express para emitir.");
+    return;
+  }
+
+  const pedidosSel = [];
+  chks.forEach(chk => {
+    const idx = parseInt(chk.dataset.idx, 10);
+    const p = todosPedidos[idx];
+    if (p) {
+      pedidosSel.push({
+        numero_pedido: p.numero_pedido || p.numero_nf,
+        numero_nf: p.numero_nf,
+        chave_nfe: p.chave_nfe,
+        cliente_nome: p.destinatario?.nome || p.cliente_nome,
+        cpf_cnpj: p.destinatario?.cpfCnpj || p.cpf_cnpj,
+        rua: p.destinatario?.endereco?.logradouro || p.rua,
+        numero: p.destinatario?.endereco?.numero || p.numero || "S/N",
+        complemento: p.destinatario?.endereco?.complemento || p.complemento || "",
+        bairro: p.destinatario?.endereco?.bairro || p.bairro || "Centro",
+        cidade: p.destinatario?.endereco?.cidade || p.cidade,
+        uf: p.destinatario?.endereco?.uf || p.uf || "CE",
+        cep: p.destinatario?.endereco?.cep || p.cep,
+        telefone: p.destinatario?.telefone || p.telefone || "",
+        valor_total: p.valor_nf || p.valor_total || 100.0,
+        peso_bruto: p.peso_kg || 1.0,
+        sku_produto: p.sku_produto || "PRD00379"
+      });
+    }
+  });
+
+  const btn = document.getElementById("btnEmitirLoteJT");
+  const origText = btn ? btn.textContent : "";
+
+  // CONFIRMAÇÃO EXPRESSA DE EMISSÃO REAL NA J&T EXPRESS
+  const listaPedidosStr = pedidosSel.map(p => `• Pedido #${p.numero_pedido} | NF-e ${p.numero_nf || 'S/N'} (${p.cliente_nome})`).join("\n");
+  const msgConfirmacao = `⚠️ CONFIRMAÇÃO DE EMISSÃO REAL NA J&T EXPRESS\n\n` +
+    `Você está prestes a criar uma postagem real na J&T Express para os pedidos selecionados.\n` +
+    `Essa operação poderá gerar custos de transporte e emissão de etiquetas definitivas.\n\n` +
+    `• Transportadora: J&T Express\n` +
+    `• Total de Pedidos: ${pedidosSel.length}\n` +
+    `• Quantidade de Volumes: ${pedidosSel.length}\n` +
+    `• Quantidade de Etiquetas: ${pedidosSel.length}\n\n` +
+    `Pedidos Selecionados:\n${listaPedidosStr}\n\n` +
+    `Deseja continuar com a emissão automática no Portal VIP?`;
+
+  if (!confirm(msgConfirmacao)) {
+    return;
+  }
+
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = "⏳ Emitindo na J&T Express & Gerando Etiquetas...";
+  }
+
+  try {
+    // 1. Prepara os XMLs em lote com isolamento por Job ID e checagem de duplicidade
+    const resXml = await fetch("/api/jt/preparar_lote_xmls", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ pedidos: pedidosSel })
+    });
+    const dataXml = await resXml.json();
+    if (!dataXml.sucesso) {
+      if (dataXml.total_duplicados > 0) {
+        const msgDups = dataXml.duplicados.map(d => `• Pedido #${d.pedido}: ${d.motivo}`).join("\n");
+        alert(`⚠️ Emissão bloqueada para evitar duplicidade:\n\n${msgDups}`);
+        return;
+      }
+      throw new Error(dataXml.erro || "Falha ao preparar XMLs para J&T");
+    }
+
+    if (dataXml.total_duplicados > 0) {
+      const msgDups = dataXml.duplicados.map(d => `• Pedido #${d.pedido}: ${d.motivo}`).join("\n");
+      alert(`⚠️ Aviso: ${dataXml.total_duplicados} pedido(s) foram ignorados por já possuírem emissão:\n${msgDups}`);
+    }
+
+    // 2. Aciona o Agente Local Playwright diretamente na máquina do operador (porta 8899) com fallback pelo server
+    const jobId = dataXml.job_id;
+    let agenteAcionado = false;
+    let mensagemRetorno = "";
+
+    try {
+      // Tentar acionar o agente local rodando na sessão gráfica da máquina
+      const resAgente = await fetch("http://127.0.0.1:8899/executar_lote", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ job_id: jobId })
+      });
+      const dataAg = await resAgente.json().catch(() => ({}));
+      if (resAgente.ok) {
+        agenteAcionado = true;
+        mensagemRetorno = dataAg.mensagem || "Lote enfileirado no navegador dedicado com sucesso.";
+      } else if (resAgente.status === 409) {
+        alert(`⚠️ O Agente Local J&T já está ocupado:\n\n${dataAg.erro || "Existe outro lote ou navegador aberto no momento."}`);
+        return;
+      }
+    } catch (eAg) {
+      console.warn("Agente local na porta 8899 não respondeu, acionando pelo backend...", eAg);
+    }
+
+    if (!agenteAcionado) {
+      // Fallback via backend local
+      const resBk = await fetch("/api/jt/abrir_portal_vip", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ job_id: jobId, modo: "lote" })
+      });
+      const dataBk = await resBk.json().catch(() => ({}));
+      if (!resBk.ok) {
+        alert(`⚠️ Atenção:\n\n${dataBk.erro || "Não foi possível abrir o navegador J&T."}`);
+        return;
+      }
+      mensagemRetorno = dataBk.mensagem || "Agente J&T iniciado.";
+    }
+
+    if (typeof window.mostrarToast === 'function') {
+      window.mostrarToast(`🚀 Lote [${jobId}] enviado ao Agente J&T! Emissão e geração de etiquetas em andamento...`, 'sucesso');
+    }
+
+    alert(`✅ Emissão J&T Express iniciada!\n\n` +
+          `• Identificador: ${jobId}\n` +
+          `• Pedidos vinculados: ${dataXml.total_gerados}\n` +
+          `• Status: Emissão automática autorizada\n\n` +
+          `O Agente Local Playwright efetuará a importação dos XMLs, capturará os códigos de envio (JMS) e disponibilizará as etiquetas na Aba 2 — Aguardando Impressão.`);
+
+    // Iniciar polling leve de status para recarregar a Aba 2 assim que o robô concluir a emissão
+    let tentativasPolling = 0;
+    const intervalPolling = setInterval(async () => {
+      tentativasPolling++;
+      try {
+        const rSt = await fetch("http://127.0.0.1:8899/status").catch(() => null);
+        if (rSt && rSt.ok) {
+          const stData = await rSt.json();
+          if (stData.etapa === "CONCLUIDO" || stData.status === "DISPONIVEL") {
+            clearInterval(intervalPolling);
+            if (typeof window.mostrarToast === 'function') {
+              window.mostrarToast(`🎉 Emissão J&T concluída! Atualizando lista de impressão...`, 'sucesso');
+            }
+            if (typeof carregarPrePostagensAguardando === 'function') {
+              carregarPrePostagensAguardando();
+            }
+          }
+        }
+      } catch (ePoll) {}
+      if (tentativasPolling > 60) clearInterval(intervalPolling); // para após 3 minutos
+    }, 3000);
+
+  } catch (err) {
+    console.error("Erro no fluxo J&T:", err);
+    alert(`❌ Erro no fluxo automático J&T: ${err.message}`);
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = origText;
+    }
+  }
+}
+window.executarFluxoAutomaticoJT = executarFluxoAutomaticoJT;
 
 function atualizarQtdEtiquetasLinha(idx, val) {
   const qtd = Math.max(1, Math.min(20, parseInt(val, 10) || 1));
@@ -1314,6 +1551,7 @@ Itens com falha:
     if (btn) { btn.disabled = true; btn.textContent = "Unificando Documentos..."; }
 
     try {
+      const layoutSel = document.getElementById("selLayoutImpressao")?.value || "TERMICA_100X140";
       const { PDFDocument } = PDFLib;
       const pdfFinal = await PDFDocument.create();
       const itensComSucesso = [];
@@ -1328,11 +1566,33 @@ Itens com falha:
           const rotuloBase64 = await obterPdfRotulo(item, btn);
           if (rotuloBase64) {
             const docRotulo = await PDFDocument.load(rotuloBase64);
-            const paginasRotulo = await pdfFinal.copyPages(docRotulo, docRotulo.getPageIndices());
-            paginasRotulo.forEach(p => pdfFinal.addPage(p));
+
+            if (layoutSel === "A4_4") {
+              // Layout Folha A4 - 4 por folha (distribuição em quadrantes de 105 x 148.5 mm)
+              const [embRotulo] = await pdfFinal.embedPdf(docRotulo, [0]);
+              const pageA4 = pdfFinal.addPage([595.28, 841.89]); // A4 Retrato
+              const W_A4 = 595.28;
+              const H_A4 = 841.89;
+              const quadW = (W_A4 - 30) / 2;
+              const quadH = (H_A4 - 30) / 2;
+              const scale = Math.min(quadW / embRotulo.width, quadH / embRotulo.height);
+              const drawW = embRotulo.width * scale;
+              const drawH = embRotulo.height * scale;
+              // Desenhar no quadrante superior esquerdo com margem
+              pageA4.drawPage(embRotulo, {
+                x: 10 + (quadW - drawW) / 2,
+                y: H_A4 - 10 - quadH + (quadH - drawH) / 2,
+                width: drawW,
+                height: drawH
+              });
+            } else {
+              // Layout Térmica 100x140 mm
+              const paginasRotulo = await pdfFinal.copyPages(docRotulo, docRotulo.getPageIndices());
+              paginasRotulo.forEach(p => pdfFinal.addPage(p));
+            }
           }
 
-          // 2. Obter DANFE Simplificada (ou Declaração)
+          // 2. Obter DANFE Simplificada (ou Declaração) em página separada
           const danfeBase64 = await obterPdfDanfeOuDeclaracao(item);
           if (danfeBase64) {
             const docDanfe = await PDFDocument.load(danfeBase64);
@@ -1375,14 +1635,21 @@ function renderEtiquetasGeradas() {
   const tbody = document.getElementById("tableBodyAguardando");
   if (!tbody) return;
 
+  const temTotalExpress = tbody.querySelectorAll("tr[data-total-express]").length > 0;
+
   if (etiquetasGeradas.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="6" class="empty-state">Nenhuma etiqueta para impressão.</td></tr>';
+    if (!temTotalExpress) {
+      tbody.innerHTML = '<tr><td colspan="6" class="empty-state">Nenhuma etiqueta para impressão.</td></tr>';
+    } else {
+      // Remove apenas linhas que não sejam da Total Express
+      tbody.querySelectorAll("tr:not([data-total-express])").forEach(row => row.remove());
+    }
     const chkAll = document.getElementById("chkSelectAllAguardando");
     if (chkAll) chkAll.checked = false;
     return;
   }
 
-  tbody.innerHTML = etiquetasGeradas.map((e, idx) => {
+  const htmlCorreios = etiquetasGeradas.map((e, idx) => {
     const pedNum = e.dadosPedido?.numero_pedido || e.nf || '-';
     const nfStr = e.nf ? (' / NF ' + e.nf) : '';
     const pedNfDisplay = 'Ped #' + pedNum + nfStr;
@@ -1414,6 +1681,13 @@ function renderEtiquetasGeradas() {
       '</td>' + 
     '</tr>');
   }).join('');
+
+  if (temTotalExpress) {
+    tbody.querySelectorAll("tr:not([data-total-express])").forEach(row => row.remove());
+    tbody.insertAdjacentHTML("beforeend", htmlCorreios);
+  } else {
+    tbody.innerHTML = htmlCorreios;
+  }
 
   const chkAll = document.getElementById("chkSelectAllAguardando");
   if (chkAll) chkAll.checked = true;
@@ -1877,7 +2151,74 @@ async function obterPdfRotulo(item, btnElement = null) {
   const isJT = serv.includes("J&T") || /^JT(?:_|\s)/.test(serv) || idPre.startsWith("JT_");
   if (isJT) {
     const billCode = item.billCode || item.objeto || item.codigoObjeto || item.codigo_objeto;
-    if (!billCode) throw new Error("Etiqueta J&T sem código de envio confirmado. Não será usado rótulo dos Correios.");
+    const numPed = item.pedido || item.dadosPedido?.numero_pedido || item.numero_pedido || "";
+    const numNf = item.numero_nf || item.dadosPedido?.numero_nf || "";
+
+    // 1. Tentar primeiro resgatar o PDF oficial baixado pelo Agente Local em data/etiquetas_jt
+    try {
+      const termoArq = numPed || numNf || billCode;
+      if (termoArq) {
+        const resLocal = await fetch(`data/etiquetas_jt/Etiqueta_JT_${termoArq}.pdf`);
+        if (resLocal.ok) {
+          const blobLocal = await resLocal.blob();
+          const buf = await blobLocal.arrayBuffer();
+          
+          // Ajustar proporcionalmente para formato térmico oficial 100x140 mm (283.46 x 396.85 pt)
+          try {
+            const { PDFDocument } = PDFLib;
+            const srcDoc = await PDFDocument.load(buf);
+            const p0 = srcDoc.getPages()[0];
+            const mediaBox = p0.getMediaBox();
+
+            const W_TARGET = 100 * (72 / 25.4); // 283.46 pt
+            const H_TARGET = 140 * (72 / 25.4); // 396.85 pt
+
+            // Se o documento não for exatamente 100x140mm (ex: original J&T 215x368 pt ou folha grande),
+            // centralizar proporcionalmente na folha térmica padrão 100x140mm
+            const diffW = Math.abs(mediaBox.width - W_TARGET);
+            const diffH = Math.abs(mediaBox.height - H_TARGET);
+
+            if (diffW > 5 || diffH > 5) {
+              const outDoc = await PDFDocument.create();
+              const [embedded] = await outDoc.embedPdf(srcDoc, [0]);
+              const outPage = outDoc.addPage([W_TARGET, H_TARGET]);
+
+              // Margem segura de 4pt
+              const scale = Math.min((W_TARGET - 8) / embedded.width, (H_TARGET - 8) / embedded.height);
+              const drawW = embedded.width * scale;
+              const drawH = embedded.height * scale;
+              const drawX = (W_TARGET - drawW) / 2;
+              const drawY = (H_TARGET - drawH) / 2;
+
+              outPage.drawPage(embedded, {
+                x: drawX,
+                y: drawY,
+                width: drawW,
+                height: drawH
+              });
+
+              const outBytes = await outDoc.save();
+              const b64Ajustado = base64ArrayBuffer(outBytes);
+              item.pdfBase64 = b64Ajustado;
+              return b64Ajustado;
+            }
+          } catch (eFit) {
+            console.warn("Aviso ao ajustar proporções do PDF J&T:", eFit);
+          }
+
+          const b64 = base64ArrayBuffer(buf);
+          if (b64) {
+            item.pdfBase64 = b64;
+            return b64;
+          }
+        }
+      }
+    } catch (eLocal) {
+      console.warn("Aviso ao buscar PDF local J&T:", eLocal);
+    }
+
+    // 2. Se não encontrou o arquivo local, tentar via API J&T se houver billCode
+    if (!billCode) throw new Error("Etiqueta J&T sem código de envio confirmado ou arquivo PDF local.");
     const response = await fetch("/.netlify/functions/jt-express?action=printOrder", {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ billCode, printSize: 0 })
@@ -1916,7 +2257,7 @@ async function obterPdfRotulo(item, btnElement = null) {
   }
 
   const isSouza = serv.includes("SOUZA") || serv.includes("ENTREGA_PROPRIA") || serv.includes("LOCAL") || serv.includes("TRANSLATINO") || (item.objeto && item.objeto.startsWith("SZ")) || idPre.startsWith("SOUZA_");
-  const isModico = serv.includes("MODICO") || serv.includes("20133") || serv.includes("20192") || (item.objeto && item.objeto.startsWith("YD")) || idPre.startsWith("MODICO_");
+  const isModico = serv.includes("MODICO") || serv.includes("20133") || serv.includes("20192") || (item.objeto && (item.objeto.startsWith("YD") || item.objeto.startsWith("YK") || item.objeto.startsWith("JA"))) || idPre.startsWith("MODICO_");
 
   // Rótulo Dedicado Souza / Entrega Própria (Fortaleza e RMF)
   if (isSouza) {
@@ -2103,6 +2444,15 @@ function extrairDadosFiscaisReais(item) {
 
 async function obterPdfDanfeOuDeclaracao(item) {
   if (!item) return null;
+
+  // Pedidos do Roberto Souza, Retirada em Estoque ou Retirada em Guarita NÃO precisam de DANFE Simplificada (apenas etiqueta principal)
+  const transpUpper = ((item.transportadora || "") + " " + (item.transportadora_normalizada || "") + " " + (item.servico || "")).toUpperCase();
+  const isSouza = transpUpper.includes("SOUZA") || transpUpper.includes("ENTREGA_PROPRIA") || (item.objeto && String(item.objeto).startsWith("SZ"));
+  const isRetirada = transpUpper.includes("RETIRADA_ESTOQUE") || transpUpper.includes("RETIRADA_GUARITA") || transpUpper.includes("RETIRADA");
+  if (isSouza || isRetirada) {
+    return null;
+  }
+
   const fiscal = extrairDadosFiscaisReais(item);
 
   if (fiscal.temChaveReal) {
@@ -2119,14 +2469,30 @@ async function obterPdfDanfeOuDeclaracao(item) {
       cep: "61700-000"
     };
 
-    const dest = fiscal.destinatario || {
-      nome: item.destinatario || "Cliente",
-      cpfCnpj: ped.destinatario?.cpfCnpj || ped.cpf_cnpj_destinatario || "00000000000",
-      logradouro: ped.destinatario?.endereco?.logradouro || ped.logradouro || "Rua",
-      numero: ped.destinatario?.endereco?.numero || ped.numero || "S/N",
-      cidade: ped.destinatario?.endereco?.cidade || ped.cidade || "Aquiraz",
-      uf: ped.destinatario?.endereco?.uf || ped.uf || "CE",
-      cep: ped.destinatario?.endereco?.cep || ped.cep || "61700-000"
+    // Buscar dados do destinatário com fallback prioritário em múltiplos níveis:
+    // 1. fiscal.destinatario (se veio dos dados da NFe / dadosPedido)
+    // 2. item.dadosPedido?.destinatario (objeto estruturado)
+    // 3. item direto (destinatario, cpf_cnpj_destinatario, logradouro, numero, bairro, cidade, uf, cep salvos no Turso)
+    // 4. Fallback padrão
+    const destP = ped.destinatario || {};
+    const endP = destP.endereco || {};
+
+    const nomeDest = fiscal.destinatario?.nome || destP.nome || item.destinatario || "Cliente";
+    const docDest = fiscal.destinatario?.cpfCnpj || destP.cpfCnpj || ped.cpf_cnpj_destinatario || item.cpf_cnpj_destinatario || "";
+    const logrDest = fiscal.destinatario?.logradouro || endP.logradouro || ped.logradouro || item.logradouro || "";
+    const numDest = fiscal.destinatario?.numero || endP.numero || ped.numero || item.numero || "S/N";
+    const cidDest = fiscal.destinatario?.cidade || endP.cidade || ped.cidade || item.cidade || "";
+    const ufDest = fiscal.destinatario?.uf || endP.uf || ped.uf || item.uf || "";
+    const cepDest = fiscal.destinatario?.cep || endP.cep || ped.cep || item.cep || "";
+
+    const dest = {
+      nome: nomeDest,
+      cpfCnpj: String(docDest).replace(/\D/g, ""),
+      logradouro: logrDest,
+      numero: numDest,
+      cidade: cidDest,
+      uf: ufDest,
+      cep: cepDest
     };
 
     const payloadDanfe = {
@@ -2157,12 +2523,6 @@ async function obterPdfDanfeOuDeclaracao(item) {
   const pedInfo = item.dadosPedido || {};
   const isAvulso = item.tipo_item === "AVULSO" || pedInfo.tipo_item === "AVULSO" || fiscal.nf === "SEM_NF" || item.pedido === "AVULSO" || item.nf === "SEM_NF";
   if (isAvulso || !fiscal.nf || fiscal.nf === "-" || fiscal.nf === "0") {
-    return null;
-  }
-
-  // Se for Souza / Entrega Própria sem chave autorizada, também não impede impressão do rótulo
-  const servUpper = (item.servico || "").toUpperCase();
-  if (servUpper.includes("SOUZA") || servUpper.includes("ENTREGA_PROPRIA") || (item.objeto && item.objeto.startsWith("SZ"))) {
     return null;
   }
 
@@ -2238,6 +2598,25 @@ async function imprimirDocumentosObjeto(idx, btnElement = null) {
 // ABA 4: HISTÓRICO DE PRÉ-POSTAGENS & PORTAL POSTAL
 // ==================================================
 let dadosRastreioPortalCache = [];
+let dadosRastreioPortalFiltrados = [];
+let paginaAtualRastreio = 1;
+let itensPorPaginaRastreio = 50;
+
+function mudarItensPorPaginaRastreio(val) {
+  itensPorPaginaRastreio = val === "TODOS" ? 999999 : parseInt(val, 10) || 50;
+  paginaAtualRastreio = 1;
+  renderTabelaRastreioPortal(dadosRastreioPortalFiltrados);
+}
+
+function mudarPaginaRastreio(delta) {
+  const total = dadosRastreioPortalFiltrados.length;
+  const maxPag = Math.max(1, Math.ceil(total / itensPorPaginaRastreio));
+  const nova = paginaAtualRastreio + delta;
+  if (nova >= 1 && nova <= maxPag) {
+    paginaAtualRastreio = nova;
+    renderTabelaRastreioPortal(dadosRastreioPortalFiltrados);
+  }
+}
 
 function setRastreioAtalhoData(opcao) {
   const iniInput = document.getElementById("rastreioDataInicio");
@@ -2296,8 +2675,65 @@ async function consultarPortalPostalIndependente() {
       throw new Error(data.erro || data.error || "Erro ao consultar Portal Postal");
     }
 
-    dadosRastreioPortalCache = data.registros || [];
-    renderTabelaRastreioPortal(dadosRastreioPortalCache);
+    let registrosUnificados = data.registros || [];
+
+    // Mesclar rastreios e fretes das outras transportadoras (Total Express & J&T Express) gravados no banco
+    try {
+      const resFaturas = await fetch('/api/faturas/listar');
+      const dataFaturas = await resFaturas.json();
+      if (dataFaturas && dataFaturas.sucesso) {
+        if (dataFaturas.metadados) {
+          atualizarCardsUltimaImportacao(dataFaturas.metadados);
+        }
+        if (Array.isArray(dataFaturas.faturados)) {
+          // Usar Map para garantir estritamente que não haja duplicidade de SRO/Rastreio
+          const sroMap = new Map();
+          // Pre-carregar os já existentes dos Correios/Portal Postal
+          registrosUnificados.forEach(item => {
+            if (item && item.sro) {
+              sroMap.set(String(item.sro).trim().toUpperCase(), item);
+            }
+          });
+
+          dataFaturas.faturados.forEach(f => {
+            if (f.codigo_rastreio) {
+              const sroKey = String(f.codigo_rastreio).trim().toUpperCase();
+              if (!sroMap.has(sroKey)) {
+                const novoRegistro = {
+                  sro: f.codigo_rastreio,
+                  nf: f.numero_nf || f.numero_pedido || "-",
+                  servico: f.transportadora || "TRANSPORTADORA",
+                  destinatario: f.destinatario || "-",
+                  cep: f.cep_destino || "-",
+                  situacao: f.status_operacao || "EM CONCILIAÇÃO",
+                  data_postagem: f.data_postagem || f.data_operacao || "-",
+                  data_situacao: f.data_operacao || "-",
+                  data_prazo: "-",
+                  origem: f.transportadora || "FATURA_TRANSPORTADORA",
+                  valor_frete: f.valor_frete
+                };
+                sroMap.set(sroKey, novoRegistro);
+                registrosUnificados.push(novoRegistro);
+              } else {
+                // Atualizar dados fiscais e frete no registro já existente se faltavam
+                const regExist = sroMap.get(sroKey);
+                if ((!regExist.nf || regExist.nf === "-") && f.numero_nf) regExist.nf = f.numero_nf;
+                if ((!regExist.destinatario || regExist.destinatario === "-") && f.destinatario) regExist.destinatario = f.destinatario;
+                if ((!regExist.data_situacao || regExist.data_situacao === "-") && f.data_operacao) regExist.data_situacao = f.data_operacao;
+                if (!regExist.valor_frete && f.valor_frete) regExist.valor_frete = f.valor_frete;
+              }
+            }
+          });
+        }
+      }
+    } catch (eF) {
+      console.warn("Aviso ao mesclar faturas de transportadoras no rastreamento:", eF);
+    }
+
+    dadosRastreioPortalCache = registrosUnificados;
+    dadosRastreioPortalFiltrados = dadosRastreioPortalCache;
+    paginaAtualRastreio = 1;
+    renderTabelaRastreioPortal(dadosRastreioPortalFiltrados);
   } catch (err) {
     if (tbody) {
       tbody.innerHTML = `<tr><td colspan="10" class="empty-state" style="color: #ef4444;">❌ ${err.message}</td></tr>`;
@@ -2315,30 +2751,49 @@ function renderTabelaRastreioPortal(lista) {
   const countTotal = document.getElementById("totalCountRastreioPortal");
   const countGestor = document.getElementById("countRastreioGestor");
   const countExternos = document.getElementById("countRastreioExternos");
+  const labelPag = document.getElementById("labelPaginaAtualRastreio");
+  const btnAnt = document.getElementById("btnPaginaAntRastreio");
+  const btnProx = document.getElementById("btnPaginaProxRastreio");
 
   if (!tbody) return;
 
   if (!lista || lista.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="10" class="empty-state">Nenhum registro retornado pelo Portal Postal.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="10" class="empty-state">Nenhum registro retornado.</td></tr>`;
     if (countTotal) countTotal.textContent = "0";
     if (countGestor) countGestor.textContent = "0";
     if (countExternos) countExternos.textContent = "0";
+    if (labelPag) labelPag.textContent = "Pág. 1 / 1";
+    if (btnAnt) btnAnt.disabled = true;
+    if (btnProx) btnProx.disabled = true;
     return;
   }
 
   let totalG = 0;
   let totalE = 0;
+  lista.forEach(r => {
+    if (r.origem === "GESTOR") totalG++; else totalE++;
+  });
 
-  const htmlRows = lista.map(r => {
+  const total = lista.length;
+  const maxPag = Math.max(1, Math.ceil(total / itensPorPaginaRastreio));
+  if (paginaAtualRastreio > maxPag) paginaAtualRastreio = maxPag;
+  if (paginaAtualRastreio < 1) paginaAtualRastreio = 1;
+
+  const inicio = (paginaAtualRastreio - 1) * itensPorPaginaRastreio;
+  const fim = inicio + itensPorPaginaRastreio;
+  const paginaItens = lista.slice(inicio, fim);
+
+  const htmlRows = paginaItens.map(r => {
     const isGestor = r.origem === "GESTOR";
-    if (isGestor) totalG++; else totalE++;
 
     const badgeOrigem = isGestor
       ? `<span class="badge badge-success">GESTOR</span>`
-      : `<span class="badge badge-primary">PORTAL POSTAL</span>`;
+      : (r.origem && r.origem !== "PORTAL POSTAL"
+          ? `<span class="badge" style="background: rgba(168,85,247,0.2); color: #d8b4fe; border: 1px solid #a855f7;">${r.origem}</span>`
+          : `<span class="badge badge-primary">PORTAL POSTAL</span>`);
 
     const sroCell = r.sro
-      ? `<a href="javascript:void(0)" class="sro-tracker-link" onclick="abrirModalRastreioSro('${r.sro}')" title="Clique para ver rastreamento completo SRO Rastro">🔍 <strong>${r.sro}</strong></a>`
+      ? `<a href="javascript:void(0)" class="sro-tracker-link" onclick="abrirModalRastreioSro('${r.sro}')" title="Clique para ver rastreamento completo SRO / Fatura">🔍 <strong>${r.sro}</strong></a>`
       : "-";
 
     return `
@@ -2358,17 +2813,34 @@ function renderTabelaRastreioPortal(lista) {
   }).join("");
 
   tbody.innerHTML = htmlRows;
-  if (countTotal) countTotal.textContent = String(lista.length);
+  if (countTotal) countTotal.textContent = String(total);
   if (countGestor) countGestor.textContent = String(totalG);
   if (countExternos) countExternos.textContent = String(totalE);
+  if (labelPag) labelPag.textContent = `Pág. ${paginaAtualRastreio} / ${maxPag}`;
+  if (btnAnt) btnAnt.disabled = paginaAtualRastreio <= 1;
+  if (btnProx) btnProx.disabled = paginaAtualRastreio >= maxPag;
+}
+
+function _classificarStatusRastreio(situacao) {
+  const s = String(situacao || "").toUpperCase();
+  if (s.includes("ENTREGUE") || s.includes("ASSINATURA") || s.includes("FINALIZADO") || s.includes("SUCESSO")) return "ENTREGUE";
+  if (s.includes("SAIU PARA ENTREGA") || s.includes("SAÍDA PARA ENTREGA") || s.includes("ROTA")) return "SAIU_PARA_ENTREGA";
+  if (s.includes("AGUARDANDO RETIRADA")) return "AGUARDANDO_RETIRADA";
+  if (s.includes("DEVOLU")) return "DEVOLUCAO";
+  if (s.includes("EXPIRAD")) return "EXPIRADA";
+  if (s.includes("PROBLEM") || s.includes("OCORR") || s.includes("ANOMALIA") || s.includes("ROUBO") || s.includes("EXTRAVI")) return "OCORRENCIA";
+  if (s.includes("TRÂNSITO") || s.includes("TRANSITO") || s.includes("TRANSFER") || s.includes("CENTRO") || s.includes("CARREGADA")) return "EM_TRANSITO";
+  if (s.includes("POSTAD") || s.includes("COLETA") || s.includes("RECEBIDA") || s.includes("EMITIDA")) return "POSTADO";
+  return "OUTRO";
 }
 
 function filtrarTabelaRastreioLocal() {
   const texto = (document.getElementById("filterRastreioTexto")?.value || "").toLowerCase();
   const servico = document.getElementById("filterRastreioServico")?.value || "TODOS";
   const origem = document.getElementById("filterRastreioOrigem")?.value || "TODOS";
+  const statusFiltro = document.getElementById("filterRastreioStatus")?.value || "TODOS";
 
-  const filtrados = dadosRastreioPortalCache.filter(r => {
+  dadosRastreioPortalFiltrados = dadosRastreioPortalCache.filter(r => {
     const matchTexto = !texto ||
       (r.sro && r.sro.toLowerCase().includes(texto)) ||
       (r.nf && r.nf.toLowerCase().includes(texto)) ||
@@ -2376,11 +2848,35 @@ function filtrarTabelaRastreioLocal() {
 
     const matchServico = servico === "TODOS" || (r.servico && r.servico.toUpperCase().includes(servico));
     const matchOrigem = origem === "TODOS" || r.origem === origem;
+    const matchStatus = statusFiltro === "TODOS" || _classificarStatusRastreio(r.situacao) === statusFiltro;
 
-    return matchTexto && matchServico && matchOrigem;
+    return matchTexto && matchServico && matchOrigem && matchStatus;
   });
 
-  renderTabelaRastreioPortal(filtrados);
+  paginaAtualRastreio = 1;
+  renderTabelaRastreioPortal(dadosRastreioPortalFiltrados);
+}
+
+async function irParaHistoricoComFiltro(opts = {}) {
+  const btnTab = document.querySelector('[data-correios-tab="historico"]') || document.querySelector('button[onclick*="historico"]');
+  if (btnTab) btnTab.click();
+
+  const elServ = document.getElementById("filterRastreioServico");
+  const elOrig = document.getElementById("filterRastreioOrigem");
+  const elStat = document.getElementById("filterRastreioStatus");
+  const elTxt = document.getElementById("filterRastreioTexto");
+
+  if (elServ) elServ.value = opts.servico || "TODOS";
+  if (elOrig) elOrig.value = opts.origem || "TODOS";
+  if (elStat) elStat.value = opts.status || "TODOS";
+  if (elTxt) elTxt.value = opts.texto || "";
+
+  if (!dadosRastreioPortalCache || dadosRastreioPortalCache.length === 0) {
+    if (typeof consultarPortalPostalIndependente === "function") {
+      await consultarPortalPostalIndependente();
+    }
+  }
+  filtrarTabelaRastreioLocal();
 }
 
 
@@ -2406,6 +2902,25 @@ async function abrirModalRastreioSro(sroCode) {
   if (previsao) previsao.textContent = "Carregando...";
   if (ultimaAtt) ultimaAtt.textContent = "Carregando...";
   if (contratoServico) contratoServico.textContent = "Carregando...";
+
+  const isJT = sroCode.startsWith("888") || sroCode.startsWith("J008") || sroCode.startsWith("JT_") || (sroCode.length >= 14 && /^\d+$/.test(sroCode));
+  const isTot = sroCode.startsWith("TXAQ") || sroCode.includes("TOTAL");
+  if (tipoBadge) {
+    if (isJT) {
+      tipoBadge.textContent = "J&T Express";
+      tipoBadge.style.background = "rgba(249, 115, 22, 0.2)";
+      tipoBadge.style.color = "#fb923c";
+    } else if (isTot) {
+      tipoBadge.textContent = "Total Express";
+      tipoBadge.style.background = "rgba(14, 165, 233, 0.2)";
+      tipoBadge.style.color = "#38bdf8";
+    } else {
+      tipoBadge.textContent = (sroCode.startsWith("AP") || sroCode.startsWith("YP")) ? "PAC" : (sroCode.startsWith("YD") ? "Impresso Módico" : "SEDEX");
+      tipoBadge.style.background = "";
+      tipoBadge.style.color = "";
+    }
+  }
+
   if (statusBadge) {
     statusBadge.textContent = "Consultando...";
     statusBadge.className = "badge badge-primary";
@@ -2548,6 +3063,163 @@ function fecharModalRastreioSro() {
   const modal = document.getElementById("modalRastreioSro");
   if (modal) modal.style.display = "none";
 }
+
+// ==========================================================================
+// IMPORTAÇÃO MANUAL DE FATURAS E RASTREIOS (J&T EXPRESS CSV & TOTAL EXPRESS PDF)
+// ==========================================================================
+
+function formatarDataHoraBr(isoStr) {
+  if (!isoStr) return "Nenhuma";
+  try {
+    const d = new Date(isoStr.replace(" ", "T"));
+    if (isNaN(d.getTime())) return isoStr;
+    return d.toLocaleString("pt-BR", {
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit"
+    });
+  } catch (e) {
+    return isoStr;
+  }
+}
+
+function atualizarCardsUltimaImportacao(metadados) {
+  if (!metadados) return;
+  const elJT = document.getElementById("labelUltimaImportacaoJT");
+  const elTotal = document.getElementById("labelUltimaImportacaoTotal");
+  const elCorreios = document.getElementById("labelUltimaImportacaoCorreios");
+
+  if (elJT && metadados["JT_EXPRESS"]) {
+    const m = metadados["JT_EXPRESS"];
+    elJT.innerHTML = `<strong>${formatarDataHoraBr(m.ultima_importacao)}</strong> <span style="color: #94a3b8; font-size: 0.78rem;">(${m.total_registros} registros)</span>`;
+  } else if (elJT) {
+    elJT.textContent = "Nenhuma importação registrada";
+  }
+
+  if (elTotal && metadados["TOTAL_EXPRESS"]) {
+    const m = metadados["TOTAL_EXPRESS"];
+    elTotal.innerHTML = `<strong>${formatarDataHoraBr(m.ultima_importacao)}</strong> <span style="color: #94a3b8; font-size: 0.78rem;">(${m.total_registros} registros)</span>`;
+  } else if (elTotal) {
+    elTotal.textContent = "Nenhuma importação registrada";
+  }
+
+  if (elCorreios && metadados["CORREIOS"]) {
+    const m = metadados["CORREIOS"];
+    elCorreios.innerHTML = `<strong>${formatarDataHoraBr(m.ultima_importacao)}</strong> <span style="color: #94a3b8; font-size: 0.78rem;">(${m.total_registros} registros)</span>`;
+  } else if (elCorreios) {
+    elCorreios.textContent = "Sincronizado via Gestor Postal";
+  }
+}
+
+async function carregarMetadadosImportacoesFaturas() {
+  try {
+    const res = await fetch('/api/faturas/listar');
+    const data = await res.json();
+    if (data && data.sucesso && data.metadados) {
+      atualizarCardsUltimaImportacao(data.metadados);
+    }
+  } catch (e) {
+    console.warn("Aviso ao carregar metadados de importações:", e);
+  }
+}
+
+async function executarUploadManualTransportadora(tipo, inputEl) {
+  if (!inputEl.files || inputEl.files.length === 0) return;
+  const file = inputEl.files[0];
+  const nomeArquivo = file.name;
+
+  const btnOriginalText = tipo === 'JT' ? 'Importar CSV J&T Express' : 'Importar PDF Total Express';
+  
+  const loadingMsg = document.createElement("div");
+  loadingMsg.id = "alertImportacaoTransportadora";
+  loadingMsg.style.cssText = "position: fixed; top: 20px; right: 20px; z-index: 999999; background: #0f172a; border: 1px solid #38bdf8; color: #fff; padding: 16px 22px; border-radius: 8px; box-shadow: 0 10px 25px rgba(0,0,0,0.5); font-family: sans-serif;";
+  loadingMsg.innerHTML = `⏳ Processando <strong>${nomeArquivo}</strong> para ${tipo === 'JT' ? 'J&T Express' : 'Total Express'}...`;
+  document.body.appendChild(loadingMsg);
+
+  try {
+    const reader = new FileReader();
+    reader.onload = async function(e) {
+      try {
+        let payload = {
+          tipo: tipo,
+          nome_arquivo: nomeArquivo
+        };
+
+        if (tipo === 'JT') {
+          // Ler texto CSV ou converter base64
+          const base64Data = e.target.result.split(',')[1];
+          payload.conteudo_base64 = base64Data;
+        } else {
+          // PDF Total Express sempre base64
+          const base64Data = e.target.result.split(',')[1];
+          payload.conteudo_base64 = base64Data;
+        }
+
+        const res = await fetch('/api/faturas/importar', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+
+        const data = await res.json();
+
+        if (loadingMsg && loadingMsg.parentNode) {
+          loadingMsg.parentNode.removeChild(loadingMsg);
+        }
+
+        if (data.sucesso) {
+          let resumo = `✅ Importação concluída com sucesso!\n\n`;
+          resumo += `📁 Arquivo: ${nomeArquivo}\n`;
+          resumo += `📊 Linhas/Conhecimentos processados: ${data.linhas_processadas || data.conhecimentos_processados || 0}\n`;
+          resumo += `💾 Registros inseridos/atualizados no Turso DB: ${data.inseridos_atualizados || 0}\n`;
+          if (data.rastreios_atualizados !== undefined) {
+            resumo += `🔍 Rastreios atualizados no Histórico: ${data.rastreios_atualizados}\n`;
+          }
+          if (data.liturgias_atualizadas !== undefined) {
+            resumo += `📖 Pedidos com frete vinculado: ${data.liturgias_atualizadas}\n`;
+          }
+          alert(resumo);
+
+          // Atualizar metadados dos cards na tela
+          carregarMetadadosImportacoesFaturas();
+
+          // Se a tabela de rastreio estiver visível, recarregar a consulta
+          if (typeof consultarPortalPostalIndependente === "function") {
+            consultarPortalPostalIndependente();
+          }
+        } else {
+          alert(`❌ Falha na importação do arquivo:\n${data.erro || "Erro desconhecido"}`);
+        }
+      } catch (errReq) {
+        if (loadingMsg && loadingMsg.parentNode) loadingMsg.parentNode.removeChild(loadingMsg);
+        alert(`❌ Erro ao enviar requisição: ${errReq.message}`);
+      } finally {
+        inputEl.value = "";
+      }
+    };
+
+    reader.onerror = function() {
+      if (loadingMsg && loadingMsg.parentNode) loadingMsg.parentNode.removeChild(loadingMsg);
+      alert("❌ Erro ao ler o arquivo selecionado no navegador.");
+      inputEl.value = "";
+    };
+
+    reader.readAsDataURL(file);
+  } catch (err) {
+    if (loadingMsg && loadingMsg.parentNode) loadingMsg.parentNode.removeChild(loadingMsg);
+    alert(`❌ Erro no upload: ${err.message}`);
+    inputEl.value = "";
+  }
+}
+
+// Inicializar carregamento dos metadados assim que carregar
+document.addEventListener("DOMContentLoaded", () => {
+  setTimeout(() => {
+    carregarMetadadosImportacoesFaturas();
+  }, 1500);
+});
 
 
 
@@ -2692,10 +3364,186 @@ async function carregarDashboardStats() {
     // 5. RENDERIZAR GRÁFICOS
     renderChartsDashboard(data.transportadoras || [], data.servicos || []);
 
+    // 6. CARREGAR INDICADORES DA TORRE DE CONTROLE & SLA
+    await carregarDashboardLogisticaSLA();
+
   } catch (err) {
     console.error("Erro ao carregar métricas do Dashboard Turso DB:", err);
   }
 }
+
+async function carregarDashboardLogisticaSLA() {
+  try {
+    const selTransp = document.getElementById("selFiltroLogisticaTransp");
+    const transp = selTransp ? selTransp.value : "TODAS";
+    
+    const res = await fetch(`/.netlify/functions/turso-db?action=dashboard_logistica_sla&transportadora=${encodeURIComponent(transp)}`);
+    const data = await safeFetchJson(res);
+    if (!data || !data.sucesso) return;
+
+    // 1. Cards Principais
+    const cons = data.consolidado || {};
+    const sla = data.sla || {};
+    const souza = data.souza || {};
+
+    const elTotalFrete = document.getElementById("logCardTotalFrete");
+    const elSubTotalFrete = document.getElementById("logCardSubTotalFrete");
+    const elTicketMedio = document.getElementById("logCardTicketMedio");
+    const elLeadTime = document.getElementById("logCardLeadTime");
+    const elTaxaSla = document.getElementById("logCardTaxaSla");
+    const elAPagarSouza = document.getElementById("logCardAPagarSouza");
+    const elQtdSouzaMes = document.getElementById("logCardQtdSouzaMes");
+    const elCardSouzaContainer = document.getElementById("logCardSouzaContainer");
+
+    if (elTotalFrete) {
+      elTotalFrete.textContent = (cons.total_frete || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    }
+    if (elSubTotalFrete) {
+      if (transp === "TODAS") {
+        elSubTotalFrete.textContent = "Consolidado de todas as remessas";
+      } else if (transp === "SOUZA") {
+        elSubTotalFrete.textContent = "Frete total das entregas do Souza";
+      } else if (transp === "JT_EXPRESS") {
+        elSubTotalFrete.textContent = "Frete total das remessas J&T Express";
+      } else if (transp === "CORREIOS") {
+        elSubTotalFrete.textContent = "Frete total PAC, SEDEX e Módico";
+      } else if (transp === "TOTAL_EXPRESS") {
+        elSubTotalFrete.textContent = "Frete total Total Express";
+      }
+    }
+    if (elTicketMedio) {
+      elTicketMedio.textContent = (cons.ticket_medio || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    }
+    if (elLeadTime) {
+      elLeadTime.textContent = (sla.lead_time_medio_dias || 0) + " dias";
+    }
+    if (elTaxaSla) {
+      elTaxaSla.textContent = `${sla.taxa_cumprimento_sla || 0}% no prazo (até 48h) • ${sla.entregas_analisadas || 0} avaliadas`;
+    }
+    if (elAPagarSouza) {
+      elAPagarSouza.textContent = (souza.total_a_pagar_mes_atual || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    }
+    if (elQtdSouzaMes) {
+      elQtdSouzaMes.textContent = `${souza.entregas_mes_atual || 0} entregas no mês atual`;
+    }
+    // Destaque visual: se o filtro não for SOUZA ou TODAS, atenua o card de pagamento do Souza
+    if (elCardSouzaContainer) {
+      if (transp !== "TODAS" && transp !== "SOUZA") {
+        elCardSouzaContainer.style.opacity = "0.4";
+        elCardSouzaContainer.title = "Fatura específica do motorista Souza. Selecione 'Roberto Souza' ou 'Todas' para detalhar.";
+      } else {
+        elCardSouzaContainer.style.opacity = "1";
+        elCardSouzaContainer.title = "";
+      }
+    }
+
+    // 2. Tabela de Fechamento do Souza
+    const tblSouza = document.getElementById("tblFechamentoSouzaBody");
+    if (tblSouza && souza.faturas_mensais) {
+      if (souza.faturas_mensais.length === 0) {
+        tblSouza.innerHTML = `<tr><td colspan="4" style="padding: 12px; text-align: center; color: #64748b;">Nenhum fechamento registrado para o Roberto Souza.</td></tr>`;
+      } else {
+        tblSouza.innerHTML = souza.faturas_mensais.map(f => `
+          <tr style="border-bottom: 1px solid #1e293b; color: #f8fafc;">
+            <td style="padding: 8px; font-weight: 700; color: #38bdf8;">${f.mes}</td>
+            <td style="padding: 8px; color: #cbd5e1;">${f.qtd_listas} listas</td>
+            <td style="padding: 8px; color: #10b981; font-weight: 700;">${f.total_entregas} pacotes</td>
+            <td style="padding: 8px; text-align: right; font-weight: 800; color: #34d399;">
+              ${(f.total_a_pagar || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+            </td>
+          </tr>
+        `).join("");
+      }
+    }
+
+    // 3. Tabela de Alertas de Pendências Antigas (> 48h)
+    const tblPend = document.getElementById("tblPendenciasAntigasBody");
+    const lblQtdPend = document.getElementById("lblQtdPendenciasAntigas");
+    const pendencias = data.pendencias_antigas || [];
+
+    if (lblQtdPend) {
+      lblQtdPend.textContent = `${pendencias.length} Alerta(s)`;
+      lblQtdPend.style.background = pendencias.length > 0 ? "rgba(239, 68, 68, 0.2)" : "rgba(16, 185, 129, 0.2)";
+      lblQtdPend.style.color = pendencias.length > 0 ? "#f87171" : "#34d399";
+    }
+
+    if (tblPend) {
+      if (pendencias.length === 0) {
+        tblPend.innerHTML = `<tr><td colspan="4" style="padding: 12px; text-align: center; color: #10b981;">✅ Nenhuma entrega com atraso superior a 48h! Todas as remessas em dia.</td></tr>`;
+      } else {
+        tblPend.innerHTML = pendencias.slice(0, 15).map(p => `
+          <tr style="border-bottom: 1px solid #1e293b; color: #f8fafc;">
+            <td style="padding: 8px;">
+              <strong style="color: #f8fafc;">#${p.pedido || '-'}</strong>
+              <small style="color: #94a3b8; display: block;">NF: ${p.numero_nf || '-'}</small>
+            </td>
+            <td style="padding: 8px; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="${p.destinatario}">
+              ${p.destinatario || 'Sem destinatário'}
+              <small style="color: #64748b; display: block;">${p.cidade || ''}/${p.uf || ''}</small>
+            </td>
+            <td style="padding: 8px;">
+              <span style="background: rgba(14, 165, 233, 0.1); color: #38bdf8; font-size: 0.72rem; padding: 2px 6px; border-radius: 4px; font-weight: 700;">
+                ${p.servico || 'SOUZA'}
+              </span>
+            </td>
+            <td style="padding: 8px; text-align: right; color: #f87171; font-weight: 800;">
+              ⏳ ${p.dias_aberto} dias
+            </td>
+          </tr>
+        `).join("");
+      }
+    }
+
+    // 5. Desempenho por Estado (UF) & Resumo SLA Alvo
+    const totPedSla = Number(cons.total_envios || 0);
+    const entSla = Number(cons.entregues || 0);
+    const andSla = Math.max(0, totPedSla - entSla);
+    const pctEnt = totPedSla > 0 ? ((entSla / totPedSla) * 100).toFixed(1) : "0.0";
+    const pctAnd = totPedSla > 0 ? ((andSla / totPedSla) * 100).toFixed(1) : "0.0";
+
+    const elResTot = document.getElementById("slaResumoTotal");
+    const elResEnt = document.getElementById("slaResumoEntregues");
+    const elResAnd = document.getElementById("slaResumoAndamento");
+    if (elResTot) elResTot.textContent = String(totPedSla);
+    if (elResEnt) elResEnt.textContent = `${entSla} (${pctEnt}%)`;
+    if (elResAnd) elResAnd.textContent = `${andSla} (${pctAnd}%)`;
+
+    const tblUfBody = document.getElementById("tblDesempenhoEstadosBody");
+    if (tblUfBody) {
+      const estados = data.desempenho_estados || [];
+      if (estados.length === 0) {
+        tblUfBody.innerHTML = `<tr><td colspan="7" style="padding: 12px; text-align: center; color: #64748b;">Nenhum dado estadual disponível para este filtro.</td></tr>`;
+      } else {
+        tblUfBody.innerHTML = estados.map(uf => {
+          const corBarra = uf.sla_pct >= 85 ? "#10b981" : (uf.sla_pct >= 60 ? "#f59e0b" : "#ef4444");
+          const freteFmt = (uf.frete_total || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+          return `
+            <tr style="border-bottom: 1px solid rgba(51,65,85,0.4);">
+              <td style="padding: 8px; font-weight: 700; color: #f8fafc;">${uf.uf}</td>
+              <td style="padding: 8px; text-align: right; color: #cbd5e1;">${uf.total}</td>
+              <td style="padding: 8px; text-align: right; color: #10b981; font-weight: 600;">${uf.entregues}</td>
+              <td style="padding: 8px; text-align: right; color: #38bdf8;">${uf.em_andamento}</td>
+              <td style="padding: 8px; text-align: right; color: #e2e8f0;">${uf.lead_time_dias > 0 ? uf.lead_time_dias + ' dias' : '-'}</td>
+              <td style="padding: 8px; text-align: right; color: #94a3b8;">${freteFmt}</td>
+              <td style="padding: 8px;">
+                <div style="display: flex; align-items: center; gap: 8px;">
+                  <div style="flex: 1; background: #1e293b; height: 8px; border-radius: 4px; overflow: hidden;">
+                    <div style="width: ${Math.min(100, uf.sla_pct)}%; background: ${corBarra}; height: 100%;"></div>
+                  </div>
+                  <span style="font-size: 0.78rem; font-weight: 700; color: ${corBarra}; min-width: 42px; text-align: right;">${uf.sla_pct}%</span>
+                </div>
+              </td>
+            </tr>
+          `;
+        }).join("");
+      }
+    }
+
+  } catch (err) {
+    console.error("Erro ao carregar Torre de Controle de Logística & SLA:", err);
+  }
+}
+window.carregarDashboardLogisticaSLA = carregarDashboardLogisticaSLA;
 
 function renderChartsDashboard(transportadoras, servicos) {
   if (typeof Chart === "undefined") {
@@ -2802,6 +3650,8 @@ async function carregarEtiquetasTotalExpress() {
     const body = document.getElementById("tableBodyAguardando");
     if (!body) return;
     const rows = (data.encomendas || []).filter(item => item.awb && item.status !== 'CANCELADO').map(item => `<tr data-total-express="1"><td><input type="checkbox" checked></td><td>${item.pedido || ""}<br><small>${item.awb}</small></td><td>${item.tipo_servico || ""}</td><td>${item.destinatario || "Total Express"}</td><td>${item.rota || ""}</td><td><div class="btn-action-group" style="display: flex; gap: 4px; flex-wrap: wrap;"><button class="btn btn-sm btn-primary" onclick="visualizarEtiquetaTotalExpress('${encodeURIComponent(item.awb)}')">Visualizar / Imprimir</button><button class="btn btn-sm btn-danger" style="padding: 3px 6px; font-size: 0.72rem;" onclick="cancelarEtiquetaTotalExpress('${encodeURIComponent(item.awb)}')">Cancelar</button></div></td></tr>`).join("");
+    const emptyRow = body.querySelector("td.empty-state");
+    if (emptyRow && rows) emptyRow.closest("tr").remove();
     body.querySelectorAll("tr[data-total-express]").forEach(row => row.remove());
     if (rows) body.insertAdjacentHTML("afterbegin", rows);
   } catch (error) { console.error("Falha ao carregar etiquetas Total Express:", error); }
@@ -2818,6 +3668,110 @@ async function visualizarEtiquetaTotalExpress(awbEncoded) {
   win.document.close();
 }
 window.visualizarEtiquetaTotalExpress = visualizarEtiquetaTotalExpress;
+
+async function recuperarEtiquetaJtManualModal() {
+  const ped = prompt("Digite o(s) número(s) de Pedido Omie ou NF-e (separe por vírgula para múltiplos pedidos):\nEx: 18782, 18781, 18780 ou 69424, 69423, 69422");
+  if (!ped || !ped.trim()) return;
+
+  const pedTokens = ped.split(/[,;\s]+/).map(t => t.trim()).filter(Boolean);
+  if (pedTokens.length === 0) return;
+
+  const alertEl = document.createElement("div");
+  alertEl.style.cssText = "position: fixed; top: 20px; right: 20px; z-index: 999999; background: #0f172a; border: 1px solid #ef4444; color: #fff; padding: 16px 22px; border-radius: 8px; box-shadow: 0 10px 25px rgba(0,0,0,0.5); font-family: sans-serif;";
+  alertEl.innerHTML = `🔍 Localizando dados fiscais para <strong>${pedTokens.length}</strong> pedido(s)...`;
+  document.body.appendChild(alertEl);
+
+  const listaParaRecuperar = [];
+
+  for (const token of pedTokens) {
+    let chaveNfeEncontrada = "";
+    let numeroNfEncontrado = token;
+    let pedidoNum = token;
+
+    try {
+      const resBusca = await fetch(`/.netlify/functions/turso-db?action=list_expedicoes_prata&busca=${encodeURIComponent(token)}`);
+      const dataBusca = await safeFetchJson(resBusca);
+      if (dataBusca && dataBusca.expedicoes && dataBusca.expedicoes.length > 0) {
+        const exp = dataBusca.expedicoes[0];
+        chaveNfeEncontrada = exp.chave_nfe || "";
+        numeroNfEncontrado = exp.numero_nf || token;
+        pedidoNum = exp.pedido || token;
+      }
+    } catch (eBusca) {
+      console.warn("Aviso ao buscar dados fiscais da expedição:", eBusca);
+    }
+
+    listaParaRecuperar.push({
+      numero_pedido: pedidoNum,
+      numero_nf: numeroNfEncontrado,
+      chave_nfe: chaveNfeEncontrada
+    });
+  }
+
+  alertEl.innerHTML = `🚀 Acionando robô J&T para recuperar <strong>${listaParaRecuperar.length}</strong> pedido(s)...`;
+
+  try {
+    const res = await fetch("http://127.0.0.1:8899/recuperar_etiqueta", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        pedidos: listaParaRecuperar,
+        numero_pedido: listaParaRecuperar[0]?.numero_pedido,
+        numero_nf: listaParaRecuperar[0]?.numero_nf,
+        chave_nfe: listaParaRecuperar[0]?.chave_nfe
+      })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) {
+      if (typeof window.mostrarToast === 'function') {
+        window.mostrarToast(`🚀 Robô acionado! Recuperando ${listaParaRecuperar.length} postagens no VIP...`, 'info');
+      }
+      // Polling de status dinâmico para acompanhar as etapas reais
+      let tentativas = 0;
+      const interval = setInterval(async () => {
+        tentativas++;
+        try {
+          const rSt = await fetch("http://127.0.0.1:8899/status");
+          if (rSt.ok) {
+            const st = await rSt.json();
+            alertEl.innerHTML = `⏳ [${st.etapa}] ${st.mensagem || 'Processando no Portal VIP...'}`;
+
+            if (st.etapa === "ETIQUETA_BAIXADA" || st.etapa === "JMS_IDENTIFICADO" || st.etapa === "CONCLUIDO") {
+              clearInterval(interval);
+              setTimeout(() => {
+                if (alertEl.parentNode) alertEl.parentNode.removeChild(alertEl);
+              }, 4000);
+
+              if (typeof window.carregarEtiquetasDoTurso === 'function') {
+                await window.carregarEtiquetasDoTurso();
+              }
+              if (typeof window.mostrarToast === 'function') {
+                window.mostrarToast(`✅ ${st.mensagem || 'Etiquetas J&T recuperadas com sucesso!'}`, 'sucesso');
+              }
+              return;
+            } else if (st.etapa === "ERRO_RECUPERACAO_ETIQUETA" || st.etapa === "ERRO") {
+              clearInterval(interval);
+              if (alertEl.parentNode) alertEl.parentNode.removeChild(alertEl);
+              alert(`❌ Não foi possível recuperar a etiqueta no VIP:\n${st.mensagem || st.erro}`);
+              return;
+            }
+          }
+        } catch(e) {}
+        if (tentativas > 120) {
+          clearInterval(interval);
+          if (alertEl.parentNode) alertEl.parentNode.removeChild(alertEl);
+        }
+      }, 2000);
+    } else {
+      if (alertEl.parentNode) alertEl.parentNode.removeChild(alertEl);
+      alert(`❌ Erro ao acionar agente local (${res.status}): ${data.erro || "Agente ocupado ou indisponível"}`);
+    }
+  } catch (err) {
+    if (alertEl.parentNode) alertEl.parentNode.removeChild(alertEl);
+    alert(`❌ Erro de conexão com o Agente J&T na porta 8899: ${err.message}`);
+  }
+}
+window.recuperarEtiquetaJtManualModal = recuperarEtiquetaJtManualModal;
 
 async function cancelarEtiquetaTotalExpress(awbEncoded) {
   const awb = decodeURIComponent(awbEncoded);
@@ -3063,8 +4017,8 @@ async function emitirPedidoObjeto(ped, qtdEtiquetas = 1) {
   const resultados = [];
 
   for (let i = 0; i < totalEmitir; i++) {
-    if (isModico) {
-      // Impresso Módico: salva diretamente no Turso DB (que aloca o range e calcula o DV SRO)
+    if (false && isModico) {
+      // (Antigo fallback por faixas locais preservado caso desabilitado)
       const resTurso = await fetch("/.netlify/functions/turso-db?action=save_prepostagem", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -3982,11 +4936,14 @@ async function visualizarModalListaPlp(id) {
     const isSouza = (l.tipo_romaneio || "").toUpperCase() === "SOUZA";
     const isGuarita = (l.tipo_romaneio || "").toUpperCase() === "RETIRADA_GUARITA";
     const isTotal = (l.tipo_romaneio || "").toUpperCase().includes("TOTAL");
+    const isJt = (l.tipo_romaneio || "").toUpperCase().includes("JT");
 
     document.getElementById("modalListaTitulo").textContent = isGuarita ? "Lista de Retiradas - Guarita" : isSouza 
       ? `🚚 Romaneio de Entrega Roberto Souza #${l.numero_lista}` 
       : isTotal
       ? `⚡ Manifesto de Coleta Total Express #${l.numero_lista}`
+      : isJt
+      ? `🔴 Lista de Postagem J&T Express #${l.numero_lista}`
       : `📋 Detalhes da Lista de Postagem #${l.numero_lista}`;
 
     const freteTotal = Number(l.valor_total_frete || 0).toFixed(2);
@@ -4017,7 +4974,7 @@ async function visualizarModalListaPlp(id) {
 
     const btnPdf = document.getElementById("btnBaixarPdfModalLista");
     if (btnPdf) {
-      btnPdf.onclick = () => isGuarita ? gerarPdfListaRetiradaGuarita(l, itens) : (isSouza ? gerarPdfRomaneioSouza(l, itens) : (isTotal ? gerarPdfRomaneioTotalExpress(l, itens) : gerarPdfPlpOficial(l, itens)));
+      btnPdf.onclick = () => isGuarita ? gerarPdfListaRetiradaGuarita(l, itens) : (isSouza ? gerarPdfRomaneioSouza(l, itens) : (isTotal ? gerarPdfRomaneioTotalExpress(l, itens) : (isJt ? gerarPdfRomaneioJtExpress(l, itens) : gerarPdfPlpOficial(l, itens))));
     }
 
     modal.style.display = "flex";
@@ -4236,6 +5193,183 @@ async function gerarPdfRomaneioSouza(lista, itens) {
   const bytes = await pdfDoc.save();
   imprimirPdfBase64(base64ArrayBuffer(bytes));
 }
+
+
+async function gerarPdfRomaneioJtExpress(lista, itens) {
+  const { PDFDocument, StandardFonts, rgb } = PDFLib;
+  const pdfDoc = await PDFDocument.create();
+
+  const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
+  const fontReg = await pdfDoc.embedFont(StandardFonts.Helvetica);
+
+  let jtLogoImg = null;
+  try {
+    const logoB64 = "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";
+    const logoBytes = Uint8Array.from(atob(logoB64), c => c.charCodeAt(0));
+    jtLogoImg = await pdfDoc.embedJpg(logoBytes);
+  } catch (eLogo) {
+    console.warn("Aviso ao embutir logo JT:", eLogo);
+  }
+
+  const ITENS_POR_PAGINA = 24;
+  const totalPaginas = Math.max(1, Math.ceil(itens.length / ITENS_POR_PAGINA));
+
+  const hoje = new Date();
+  const dataHojeFmt = hoje.toLocaleDateString("pt-BR") + " " + hoje.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+  let dataGeracaoFmt = dataHojeFmt;
+  if (lista.data_geracao) {
+    const raw = String(lista.data_geracao).replace("T", " ").trim();
+    const [dPart, tPart] = raw.split(" ");
+    if (dPart && dPart.includes("-")) {
+      const dp = dPart.split("-");
+      dataGeracaoFmt = `${dp[2]}/${dp[1]}/${dp[0]}` + (tPart ? ` ${tPart.substring(0,5)}` : "");
+    } else {
+      dataGeracaoFmt = raw.substring(0, 16);
+    }
+  }
+  const numLista = lista.numero_lista || "000000";
+
+  for (let pag = 0; pag < totalPaginas; pag++) {
+    const page = pdfDoc.addPage([595.28, 841.89]); // A4 Retrato
+    const W = 595.28;
+    const H = 841.89;
+
+    const drawText = (textStr, options) => {
+      const ptX = options.x;
+      const ptY = H - options.yTop - (options.size || 8);
+      page.drawText(sanitizeWinAnsi(textStr), { ...options, x: ptX, y: ptY });
+    };
+
+    const drawRect = (options) => {
+      const ptX = options.x;
+      const ptW = options.w;
+      const ptH = options.h;
+      const ptY = H - options.yTop - ptH;
+      page.drawRectangle({
+        x: ptX,
+        y: ptY,
+        width: ptW,
+        height: ptH,
+        color: options.color,
+        borderColor: options.borderColor,
+        borderWidth: options.borderWidth || 0
+      });
+    };
+
+    const drawLine = (x1, yTop1, x2, yTop2, thickness = 0.5, color = rgb(0,0,0)) => {
+      page.drawLine({
+        start: { x: x1, y: H - yTop1 },
+        end: { x: x2, y: yTop2 === yTop1 ? H - yTop1 : H - yTop2 },
+        thickness: thickness,
+        color: color
+      });
+    };
+
+    // 1. CABEÇALHO SUPERIOR J&T EXPRESS
+    drawRect({ x: 30, yTop: 30, w: W - 60, h: 65, borderColor: rgb(0,0,0), borderWidth: 1 });
+    drawLine(180, 30, 180, 95, 1);
+    drawLine(410, 30, 410, 95, 1);
+
+    // Coluna 1: Logo J&T Express
+    if (jtLogoImg) {
+      page.drawImage(jtLogoImg, { x: 38, y: H - 38 - 32, width: 135, height: 32.3 });
+      drawText("LOGÍSTICA & ENCOMENDAS EXPRESSAS", { x: 35, yTop: 78, size: 6.2, font: fontBold, color: rgb(0.3, 0.3, 0.3) });
+    } else {
+      drawText("J&T EXPRESS", { x: 42, yTop: 54, size: 20, font: fontBold, color: rgb(0.85, 0.05, 0.05) });
+      drawText("LOGÍSTICA E DISTRIBUIÇÃO", { x: 42, yTop: 72, size: 7.5, font: fontBold, color: rgb(0.3, 0.3, 0.3) });
+    }
+
+    // Coluna 2: LISTA DE POSTAGEM
+    drawText("LISTA DE POSTAGEM", { x: 215, yTop: 52, size: 14, font: fontBold, color: rgb(0,0,0) });
+    drawText("J&T EXPRESS - MANIFESTO DE REMESSA", { x: 195, yTop: 72, size: 9.5, font: fontBold, color: rgb(0.85, 0.05, 0.05) });
+
+    // Coluna 3: Metadados
+    drawText(`DATA GERAÇÃO: ${dataGeracaoFmt}`, { x: 416, yTop: 43, size: 7.2, font: fontBold });
+    drawText(`Nº LISTA: ${numLista}`, { x: 416, yTop: 55, size: 7.2, font: fontBold });
+    drawText(`FOLHA: ${pag + 1}/${totalPaginas}`, { x: 518, yTop: 55, size: 7.2, font: fontBold });
+    drawText(`DATA IMPRESSÃO: ${dataHojeFmt}`, { x: 416, yTop: 72, size: 7.0, font: fontReg });
+
+    // 2. DADOS DO CLIENTE / REMETENTE
+    drawRect({ x: 30, yTop: 95, w: W - 60, h: 30, borderColor: rgb(0,0,0), borderWidth: 1 });
+    drawText("NOME DO CLIENTE / REMETENTE", { x: 35, yTop: 101, size: 6.5, font: fontBold });
+    drawText("ASSOCIACAO SHALOM", { x: 35, yTop: 114, size: 9.5, font: fontBold });
+    drawText("CNPJ 07044456000100", { x: 420, yTop: 104, size: 8.5, font: fontBold });
+    drawText("AQUIRAZ - CE (61700-000)", { x: 420, yTop: 115, size: 7.5, font: fontReg });
+
+    // 3. CABEÇALHO DA TABELA DE OBJETOS
+    let yTabela = 125;
+    drawRect({ x: 30, yTop: yTabela, w: W - 60, h: 16, color: rgb(0.96, 0.96, 0.96), borderColor: rgb(0,0,0), borderWidth: 1 });
+    
+    drawText("N.", { x: 33, yTop: yTabela + 4, size: 7.2, font: fontBold });
+    drawText("Serviço", { x: 50, yTop: yTabela + 4, size: 7.2, font: fontBold });
+    drawText("Nº do Objeto (JMS)", { x: 130, yTop: yTabela + 4, size: 7.2, font: fontBold });
+    drawText("CEP", { x: 225, yTop: yTabela + 4, size: 7.2, font: fontBold });
+    drawText("N.F.", { x: 285, yTop: yTabela + 4, size: 7.2, font: fontBold });
+    drawText("Destinatário", { x: 345, yTop: yTabela + 4, size: 7.2, font: fontBold });
+    drawText("Cidade / UF", { x: 475, yTop: yTabela + 4, size: 7.2, font: fontBold });
+
+    // Linhas de itens
+    yTabela += 16;
+    const inicioIdx = pag * ITENS_POR_PAGINA;
+    const fimIdx = Math.min(itens.length, inicioIdx + ITENS_POR_PAGINA);
+
+    for (let i = inicioIdx; i < fimIdx; i++) {
+      const it = itens[i];
+      const cepRaw = String(it.cep || "").replace(/\D/g, "");
+      const cepFmt = cepRaw.length === 8 ? `${cepRaw.substring(0,5)}-${cepRaw.substring(5)}` : (it.cep || "-");
+      const nfStr = it.numero_nf ? String(it.numero_nf) : (it.pedido ? `Ped ${it.pedido}` : "-");
+      const destStr = String(it.destinatario || "").substring(0, 24);
+      const srvStr = (it.servico || "JT_EXPRESS").replace("JT_EXPRESS", "J&T EXPRESS");
+      const cidUf = `${(it.cidade || '').substring(0, 14)} / ${it.uf || ''}`;
+
+      drawText(String(i + 1), { x: 33, yTop: yTabela + 3, size: 6.8, font: fontReg });
+      drawText(srvStr, { x: 50, yTop: yTabela + 3, size: 6.8, font: fontReg });
+      drawText(it.codigo_objeto || "-", { x: 130, yTop: yTabela + 3, size: 7.2, font: fontBold });
+      drawText(cepFmt, { x: 225, yTop: yTabela + 3, size: 6.8, font: fontReg });
+      drawText(nfStr, { x: 285, yTop: yTabela + 3, size: 6.8, font: fontBold });
+      drawText(destStr, { x: 345, yTop: yTabela + 3, size: 6.8, font: fontReg });
+      drawText(cidUf, { x: 475, yTop: yTabela + 3, size: 6.8, font: fontReg });
+
+      drawLine(30, yTabela + 14, W - 30, yTabela + 14, 0.3, rgb(0.8, 0.8, 0.8));
+      yTabela += 14;
+    }
+
+    // 4. RODAPÉ DE TERMO E ASSINATURAS J&T EXPRESS
+    const yRodape = H - 145;
+    drawRect({ x: 30, yTop: yRodape, w: W - 60, h: 22, color: rgb(0.96, 0.96, 0.96), borderColor: rgb(0,0,0), borderWidth: 1 });
+    drawText("TOTAL DE VOLUMES / ENCOMENDAS:", { x: 35, yTop: yRodape + 4, size: 8, font: fontBold });
+    drawText(String(itens.length), { x: 195, yTop: yRodape + 4, size: 9, font: fontBold });
+    drawText("J&T EXPRESS - LOGÍSTICA E DISTRIBUIÇÃO", { x: 330, yTop: yRodape + 4, size: 8, font: fontBold });
+
+    // Quadro de assinaturas com 3 colunas
+    const yAssin = yRodape + 22;
+    drawRect({ x: 30, yTop: yAssin, w: W - 60, h: 90, borderColor: rgb(0,0,0), borderWidth: 1 });
+    drawLine(195, yAssin, 195, yAssin + 90, 1);
+    drawLine(380, yAssin, 380, yAssin + 90, 1);
+
+    // Box 1: Expedição Shalom
+    drawText("EXPEDIÇÃO SHALOM - RESPONSÁVEL", { x: 35, yTop: yAssin + 6, size: 6.5, font: fontBold });
+    drawText(`Entregue ${itens.length} volume(s) à J&T Express.`, { x: 35, yTop: yAssin + 24, size: 7.5, font: fontBold });
+    drawLine(35, yAssin + 65, 185, yAssin + 65, 0.5, rgb(0.5, 0.5, 0.5));
+    drawText("Assinatura do Expedidor", { x: 35, yTop: yAssin + 70, size: 6.5, font: fontReg });
+
+    // Box 2: Motorista / Coletor J&T Express
+    drawText("MOTORISTA / COLETOR J&T EXPRESS", { x: 202, yTop: yAssin + 6, size: 6.5, font: fontBold });
+    drawText("Nome legível: _______________________________", { x: 202, yTop: yAssin + 24, size: 6.8, font: fontReg });
+    drawText("RG / CPF: ___________________________________", { x: 202, yTop: yAssin + 42, size: 6.8, font: fontReg });
+    drawText("Placa do Veículo: ___________________________", { x: 202, yTop: yAssin + 60, size: 6.8, font: fontReg });
+    drawText("Assinatura: _________________________________", { x: 202, yTop: yAssin + 78, size: 6.8, font: fontReg });
+
+    // Box 3: Data / Hora e Carimbo
+    drawText("DATA E HORA DA COLETA", { x: 388, yTop: yAssin + 6, size: 6.5, font: fontBold });
+    drawText(`Data: ____/____/________   Hora: ____:____`, { x: 388, yTop: yAssin + 30, size: 7.2, font: fontBold });
+    drawText("Visto / Carimbo Base J&T Express:", { x: 388, yTop: yAssin + 55, size: 6.5, font: fontReg });
+  }
+
+  const bytes = await pdfDoc.save();
+  imprimirPdfBase64(base64ArrayBuffer(bytes));
+}
+
 
 async function gerarPdfRomaneioTotalExpress(lista, itens) {
   const { PDFDocument, StandardFonts, rgb } = PDFLib;
@@ -5114,6 +6248,19 @@ async function salvarNovaEntradaAvulsaSubaba() {
 window.salvarNovaEntradaAvulsaSubaba = salvarNovaEntradaAvulsaSubaba;
 
 function initManualTab() {
+  vincularAutoBuscaCep("manCep", {
+    logradouro: "manLogradouro",
+    bairro: "manBairro",
+    cidade: "manCidade",
+    uf: "manUf",
+    complemento: "manComplemento"
+  });
+  vincularAutoBuscaCep("abaAvulsaCep", {
+    logradouro: "abaAvulsaEndereco",
+    bairro: "abaAvulsaBairro",
+    cidade: "abaAvulsaCidade"
+  });
+
   const btn = document.getElementById("btnGerarManual");
   if (btn) {
     btn.addEventListener("click", async () => {
@@ -5613,3 +6760,74 @@ async function marcarTodosEmTransporteAba10() {
   renderEntregasAba10Cards();
 }
 window.marcarTodosEmTransporteAba10 = marcarTodosEmTransporteAba10;
+
+// =======================================================================
+// PUXAR PEDIDO ESPECÍFICO DO OMIE & SELEÇÃO PERSISTENTE (ABA 1)
+// =======================================================================
+const selecionadosFaturadosMap = new Map();
+window.selecionadosFaturadosMap = selecionadosFaturadosMap;
+
+function atualizarContadorSelecionadosFaturados() {
+  const el = document.getElementById("countFaturadosSelecionados");
+  if (el) el.textContent = String(selecionadosFaturadosMap.size);
+}
+
+function limparSelecionadosFaturados() {
+  selecionadosFaturadosMap.clear();
+  document.querySelectorAll('#tab-correios-faturados input[type="checkbox"]').forEach(chk => {
+    chk.checked = false;
+  });
+  atualizarContadorSelecionadosFaturados();
+}
+window.limparSelecionadosFaturados = limparSelecionadosFaturados;
+
+document.addEventListener("change", (ev) => {
+  const chk = ev.target;
+  if (!chk || chk.type !== "checkbox") return;
+  const tabFat = chk.closest("#tab-correios-faturados");
+  if (!tabFat) return;
+  const rowId = chk.dataset.id || chk.value;
+  if (!rowId || rowId === "on") return;
+  if (chk.checked) {
+    selecionadosFaturadosMap.set(String(rowId), true);
+  } else {
+    selecionadosFaturadosMap.delete(String(rowId));
+  }
+  atualizarContadorSelecionadosFaturados();
+});
+
+async function puxarPedidoEspecificoOmie() {
+  const inp = document.getElementById("inputSyncPedidoOmie");
+  const btn = document.getElementById("btnPuxarPedidoOmie");
+  const termo = (inp ? inp.value : "").trim();
+  if (!termo) {
+    alert("Digite o número do pedido (ex: 17704) para puxar do Omie.");
+    return;
+  }
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = "⏳ Puxando...";
+  }
+  try {
+    const res = await fetch(`/.netlify/functions/turso-db?action=sync_omie_pedido&termo=${encodeURIComponent(termo)}`);
+    const data = await safeFetchJson(res);
+    if (data && data.sucesso) {
+      alert(`✅ ${data.mensagem}\nDestino: ${data.cidade_uf}`);
+      const searchInput = document.getElementById("searchFaturadosInput") || document.querySelector('#tab-correios-faturados input[placeholder*="Buscar"]');
+      if (searchInput) searchInput.value = termo;
+      if (typeof carregarExpedicoesTurso === "function") {
+        await carregarExpedicoesTurso();
+      }
+    } else {
+      alert(`❌ ${data?.erro || "Pedido não encontrado no Omie."}`);
+    }
+  } catch (err) {
+    alert(`❌ Erro ao puxar pedido: ${err.message}`);
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = "📥 Puxar Pedido do Omie";
+    }
+  }
+}
+window.puxarPedidoEspecificoOmie = puxarPedidoEspecificoOmie;

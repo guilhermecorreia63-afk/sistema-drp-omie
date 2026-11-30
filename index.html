@@ -2756,7 +2756,7 @@
             <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 16px;">
               
               <!-- CARD POSTADAS -->
-              <div class="stat-card" style="border-left: 4px solid #3b82f6;">
+              <div class="stat-card" onclick="irParaHistoricoComFiltro({ status: 'POSTADO' })" style="border-left: 4px solid #3b82f6; cursor: pointer;" title="Clique para ver Postadas no Histórico">
                 <div class="stat-icon" style="color: #3b82f6; background: rgba(59, 130, 246, 0.1); padding: 12px; border-radius: 8px;">📮</div>
                 <div class="stat-info">
                   <h3 id="dashCardPostadas" style="color: #f8fafc; font-size: 1.8rem;">0</h3>
@@ -2765,7 +2765,7 @@
               </div>
 
               <!-- CARD EM TRÂNSITO -->
-              <div class="stat-card" style="border-left: 4px solid #06b6d4;">
+              <div class="stat-card" onclick="irParaHistoricoComFiltro({ status: 'EM_TRANSITO' })" style="border-left: 4px solid #06b6d4; cursor: pointer;" title="Clique para ver Em Trânsito no Histórico">
                 <div class="stat-icon" style="color: #06b6d4; background: rgba(6, 182, 212, 0.1); padding: 12px; border-radius: 8px;">🚚</div>
                 <div class="stat-info">
                   <h3 id="dashCardEmTransito" style="color: #f8fafc; font-size: 1.8rem;">0</h3>
@@ -2774,7 +2774,7 @@
               </div>
 
               <!-- CARD SAIU PARA ENTREGA -->
-              <div class="stat-card" style="border-left: 4px solid #f59e0b;">
+              <div class="stat-card" onclick="irParaHistoricoComFiltro({ status: 'SAIU_PARA_ENTREGA' })" style="border-left: 4px solid #f59e0b; cursor: pointer;" title="Clique para ver Saiu para Entrega no Histórico">
                 <div class="stat-icon" style="color: #f59e0b; background: rgba(245, 158, 11, 0.1); padding: 12px; border-radius: 8px;">🛵</div>
                 <div class="stat-info">
                   <h3 id="dashCardSaiuEntrega" style="color: #f8fafc; font-size: 1.8rem;">0</h3>
@@ -2783,7 +2783,7 @@
               </div>
 
               <!-- CARD ENTREGUES -->
-              <div class="stat-card" style="border-left: 4px solid #10b981;">
+              <div class="stat-card" onclick="irParaHistoricoComFiltro({ status: 'ENTREGUE' })" style="border-left: 4px solid #10b981; cursor: pointer;" title="Clique para ver Entregues no Histórico">
                 <div class="stat-icon" style="color: #10b981; background: rgba(16, 185, 129, 0.1); padding: 12px; border-radius: 8px;">✅</div>
                 <div class="stat-info">
                   <h3 id="dashCardEntregues" style="color: #f8fafc; font-size: 1.8rem;">0</h3>
@@ -2792,7 +2792,7 @@
               </div>
 
               <!-- CARD OCORRÊNCIAS -->
-              <div class="stat-card" style="border-left: 4px solid #ef4444;">
+              <div class="stat-card" onclick="irParaHistoricoComFiltro({ status: 'OCORRENCIA' })" style="border-left: 4px solid #ef4444; cursor: pointer;" title="Clique para ver Ocorrências no Histórico">
                 <div class="stat-icon" style="color: #ef4444; background: rgba(239, 68, 68, 0.1); padding: 12px; border-radius: 8px;">⚠️</div>
                 <div class="stat-info">
                   <h3 id="dashCardOcorrencias" style="color: #f8fafc; font-size: 1.8rem;">0</h3>
@@ -2804,7 +2804,7 @@
 
             <!-- CARDS SECUNDÁRIOS / ALERTAS -->
             <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px;">
-              <div class="stat-card" style="border-left: 4px solid #f59e0b;">
+              <div class="stat-card" onclick="irParaHistoricoComFiltro({ status: 'EXPIRADA' })" style="border-left: 4px solid #f59e0b; cursor: pointer;" title="Clique para ver Etiquetas Expiradas no Histórico">
                 <div class="stat-icon" style="color: #f59e0b; background: rgba(245, 158, 11, 0.1); padding: 10px; border-radius: 8px;">⌛</div>
                 <div class="stat-info">
                   <h3 id="dashCardEtiquetasExpiradas" style="color: #f8fafc; font-size: 1.4rem;">0</h3>
@@ -2812,7 +2812,7 @@
                 </div>
               </div>
 
-              <div class="stat-card" style="border-left: 4px solid #a855f7;">
+              <div class="stat-card" onclick="irParaHistoricoComFiltro({ status: 'AGUARDANDO_RETIRADA' })" style="border-left: 4px solid #a855f7; cursor: pointer;" title="Clique para ver Aguardando Retirada no Histórico">
                 <div class="stat-icon" style="color: #a855f7; background: rgba(168, 85, 247, 0.1); padding: 10px; border-radius: 8px;">🏢</div>
                 <div class="stat-info">
                   <h3 id="dashCardAguardandoRetirada" style="color: #f8fafc; font-size: 1.4rem;">0</h3>
@@ -2820,7 +2820,7 @@
                 </div>
               </div>
 
-              <div class="stat-card" style="border-left: 4px solid #f43f5e;">
+              <div class="stat-card" onclick="irParaHistoricoComFiltro({ status: 'DEVOLUCAO' })" style="border-left: 4px solid #f43f5e; cursor: pointer;" title="Clique para ver Devoluções no Histórico">
                 <div class="stat-icon" style="color: #f43f5e; background: rgba(244, 63, 94, 0.1); padding: 10px; border-radius: 8px;">↩️</div>
                 <div class="stat-info">
                   <h3 id="dashCardDevolucao" style="color: #f8fafc; font-size: 1.4rem;">0</h3>
@@ -2892,20 +2892,154 @@
 
           </div>
 
-          <!-- GRUPO 5: SEÇÃO RASTREAMENTO / STATUS DE ENTREGAS (PREPARADO PARA ETAPA C2) -->
-          <div style="background: #0f172a; padding: 20px; border-radius: 10px; border: 1px solid #1e293b;">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
-              <h3 style="color: #f8fafc; font-size: 1rem; font-weight: 700; margin: 0; display: flex; align-items: center; gap: 8px;">
-                <span>🚚 Status de Entregas & Rastreamento</span>
-              </h3>
-              <span style="background: rgba(148, 163, 184, 0.1); color: #94a3b8; border: 1px solid #334155; padding: 3px 10px; border-radius: 4px; font-size: 0.75rem; font-weight: 600;">
-                🔒 TODO: alimentar via cache de rastreamento Turso (Etapa C2)
-              </span>
+          <!-- TORRE DE CONTROLE DE LOGÍSTICA & SLA (SOUZA, J&T, CORREIOS, TOTAL) -->
+          <div style="background: linear-gradient(180deg, #0f172a 0%, #1e293b 100%); padding: 24px; border-radius: 12px; border: 1px solid #334155; margin-bottom: 24px; box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.4);">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 14px;">
+              <div>
+                <h3 style="color: #f8fafc; font-size: 1.25rem; font-weight: 800; margin: 0; display: flex; align-items: center; gap: 10px;">
+                  <span>📊 Painel de Logística & SLA — Torre de Controle</span>
+                  <span style="background: rgba(14, 165, 233, 0.2); color: #38bdf8; border: 1px solid #0284c7; padding: 2px 8px; border-radius: 4px; font-size: 0.72rem; font-weight: 700;">CONSOLIDADO OPERACIONAL</span>
+                </h3>
+                <p style="color: #94a3b8; font-size: 0.85rem; margin: 4px 0 0 0;">
+                  Visão executiva de fretes, fechamento mensal do motorista Roberto Souza, lead time de entregas e alertas de atraso.
+                </p>
+              </div>
+              <div style="display: flex; gap: 10px; align-items: center;">
+                <select id="selFiltroLogisticaTransp" onchange="carregarDashboardLogisticaSLA()" style="background: #0f172a; color: #f8fafc; border: 1px solid #475569; padding: 7px 12px; border-radius: 6px; font-size: 0.85rem; font-weight: 600;">
+                  <option value="TODAS">Todas as Transportadoras</option>
+                  <option value="SOUZA">Roberto Souza (Entrega Local)</option>
+                  <option value="JT_EXPRESS">J&T Express</option>
+                  <option value="CORREIOS">Correios (PAC/SEDEX/Módico)</option>
+                  <option value="TOTAL_EXPRESS">Total Express</option>
+                </select>
+                <button type="button" onclick="carregarDashboardLogisticaSLA()" class="btn" style="background: #0284c7; color: #fff; font-weight: 700; padding: 7px 14px; border-radius: 6px; border: none; cursor: pointer;">
+                  🔄 Atualizar Indicadores
+                </button>
+              </div>
             </div>
-            
-            <p style="color: #64748b; font-size: 0.85rem; margin: 0;">
-              ℹ️ O monitoramento em tempo real do SRO Rastro será exibido nesta seção na Etapa C2 através da sincronização agendada no Turso DB, garantindo abertura instantânea do Dashboard sem requisições externas ao SRO.
-            </p>
+
+            <!-- CARDS DE CONSOLIDAÇÃO PRINCIPAL (ESTILO DASHBOARD EXECUTIVO) -->
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 16px; margin-bottom: 24px;">
+              <!-- Card Total de Frete -->
+              <div style="background: #1e293b; border-radius: 10px; padding: 18px; border: 1px solid #334155; position: relative; overflow: hidden;">
+                <span style="color: #94a3b8; font-size: 0.8rem; font-weight: 700; text-transform: uppercase;">Total de Frete</span>
+                <h2 id="logCardTotalFrete" style="color: #38bdf8; font-size: 1.8rem; font-weight: 800; margin: 8px 0 4px 0;">R$ 0,00</h2>
+                <span id="logCardSubTotalFrete" style="color: #64748b; font-size: 0.75rem;">Consolidado de todas as remessas</span>
+              </div>
+
+              <!-- Card Ticket Médio de Envio -->
+              <div style="background: #1e293b; border-radius: 10px; padding: 18px; border: 1px solid #334155;">
+                <span style="color: #94a3b8; font-size: 0.8rem; font-weight: 700; text-transform: uppercase;">Ticket Médio Envio</span>
+                <h2 id="logCardTicketMedio" style="color: #a78bfa; font-size: 1.8rem; font-weight: 800; margin: 8px 0 4px 0;">R$ 0,00</h2>
+                <span style="color: #64748b; font-size: 0.75rem;">Média de custo por pacote</span>
+              </div>
+
+              <!-- Card SLA / Lead Time Médio -->
+              <div style="background: #1e293b; border-radius: 10px; padding: 18px; border: 1px solid #334155;">
+                <span style="color: #94a3b8; font-size: 0.8rem; font-weight: 700; text-transform: uppercase;">Lead Time Médio</span>
+                <h2 id="logCardLeadTime" style="color: #10b981; font-size: 1.8rem; font-weight: 800; margin: 8px 0 4px 0;">0.0 dias</h2>
+                <span id="logCardTaxaSla" style="color: #34d399; font-size: 0.75rem; font-weight: 600;">Cumprimento do prazo</span>
+              </div>
+
+              <!-- Card A Pagar Souza (Mês Atual) -->
+              <div id="logCardSouzaContainer" style="background: #1e293b; border-radius: 10px; padding: 18px; border: 1px solid #10b981; background: rgba(16, 185, 129, 0.05); transition: opacity 0.3s ease;">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                  <span style="color: #34d399; font-size: 0.8rem; font-weight: 700; text-transform: uppercase;">A Pagar Souza (Mês)</span>
+                  <span style="background: #10b981; color: #fff; font-size: 0.65rem; font-weight: 800; padding: 2px 6px; border-radius: 4px;">FATURA</span>
+                </div>
+                <h2 id="logCardAPagarSouza" style="color: #f8fafc; font-size: 1.8rem; font-weight: 800; margin: 8px 0 4px 0;">R$ 0,00</h2>
+                <span id="logCardQtdSouzaMes" style="color: #94a3b8; font-size: 0.75rem;">0 entregas realizadas</span>
+              </div>
+            </div>
+
+            <!-- SEÇÃO DUPLA: FECHAMENTO SOUZA & ALERTAS DE PENDÊNCIAS ANTIGAS -->
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 20px; margin-bottom: 20px;">
+              
+              <!-- TABELA DE FECHAMENTO MENSAL DO ROBERTO SOUZA -->
+              <div style="background: #0b1329; border-radius: 10px; padding: 20px; border: 1px solid #1e293b;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
+                  <h4 style="color: #f8fafc; font-size: 0.95rem; font-weight: 700; margin: 0; display: flex; align-items: center; gap: 8px;">
+                    <span>💵 Fechamento Mensal — Roberto Souza</span>
+                  </h4>
+                  <span style="color: #64748b; font-size: 0.75rem;">Para conferência de pagamento</span>
+                </div>
+                <div style="max-height: 220px; overflow-y: auto;">
+                  <table style="width: 100%; border-collapse: collapse; font-size: 0.82rem; text-align: left;">
+                    <thead>
+                      <tr style="border-bottom: 1px solid #334155; color: #94a3b8;">
+                        <th style="padding: 6px 8px;">MÊS / ANO</th>
+                        <th style="padding: 6px 8px;">LISTAS</th>
+                        <th style="padding: 6px 8px;">ENTREGAS</th>
+                        <th style="padding: 6px 8px; text-align: right;">TOTAL A PAGAR</th>
+                      </tr>
+                    </thead>
+                    <tbody id="tblFechamentoSouzaBody">
+                      <tr><td colspan="4" style="padding: 12px; text-align: center; color: #64748b;">Carregando fechamento...</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <!-- ALERTAS: ENTREGAS EM ABERTO / PENDÊNCIAS ANTIGAS (> 48H) -->
+              <div style="background: #0b1329; border-radius: 10px; padding: 20px; border: 1px solid #1e293b;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
+                  <h4 style="color: #f87171; font-size: 0.95rem; font-weight: 700; margin: 0; display: flex; align-items: center; gap: 8px;">
+                    <span>⚠️ Entregas Pendentes Antigas (> 48h)</span>
+                  </h4>
+                  <span id="lblQtdPendenciasAntigas" style="background: rgba(239, 68, 68, 0.2); color: #f87171; font-size: 0.72rem; font-weight: 700; padding: 2px 8px; border-radius: 4px;">0 Alertas</span>
+                </div>
+                <div style="max-height: 220px; overflow-y: auto;">
+                  <table style="width: 100%; border-collapse: collapse; font-size: 0.82rem; text-align: left;">
+                    <thead>
+                      <tr style="border-bottom: 1px solid #334155; color: #94a3b8;">
+                        <th style="padding: 6px 8px;">PEDIDO / NF</th>
+                        <th style="padding: 6px 8px;">DESTINATÁRIO</th>
+                        <th style="padding: 6px 8px;">TRANSP.</th>
+                        <th style="padding: 6px 8px; text-align: right;">DIAS ABERTO</th>
+                      </tr>
+                    </thead>
+                    <tbody id="tblPendenciasAntigasBody">
+                      <tr><td colspan="4" style="padding: 12px; text-align: center; color: #64748b;">Nenhuma entrega com atraso crítico.</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+            </div>
+
+            <!-- NOVO PAINEL SLA ALVO & PERFORMANCE POR ESTADO (UF) -->
+            <div style="margin-top: 20px; background: #0f172a; padding: 18px; border-radius: 10px; border: 1px solid #1e293b;">
+              <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px;">
+                <h4 style="color: #f8fafc; font-size: 0.98rem; font-weight: 700; margin: 0; display: flex; align-items: center; gap: 8px;">
+                  <span>🗺️ Performance de Entrega & SLA por Estado (UF)</span>
+                  <span style="background: rgba(56, 189, 248, 0.15); color: #38bdf8; font-size: 0.72rem; padding: 2px 8px; border-radius: 999px;">SLA Alvo: 98%</span>
+                </h4>
+                <div style="display: flex; gap: 16px; flex-wrap: wrap; font-size: 0.82rem;">
+                  <span style="color: #94a3b8;">Total Pedidos: <strong id="slaResumoTotal" style="color: #f8fafc;">0</strong></span>
+                  <span style="color: #94a3b8;">Entregues: <strong id="slaResumoEntregues" style="color: #10b981;">0 (0%)</strong></span>
+                  <span style="color: #94a3b8;">Em Andamento: <strong id="slaResumoAndamento" style="color: #38bdf8;">0 (0%)</strong></span>
+                </div>
+              </div>
+
+              <div style="max-height: 280px; overflow-y: auto;">
+                <table style="width: 100%; border-collapse: collapse; font-size: 0.82rem; text-align: left;">
+                  <thead>
+                    <tr style="border-bottom: 1px solid #334155; color: #94a3b8;">
+                      <th style="padding: 8px;">UF</th>
+                      <th style="padding: 8px; text-align: right;">TOTAL ENVIOS</th>
+                      <th style="padding: 8px; text-align: right;">ENTREGUES</th>
+                      <th style="padding: 8px; text-align: right;">EM ANDAMENTO</th>
+                      <th style="padding: 8px; text-align: right;">LEAD TIME MÉDIO</th>
+                      <th style="padding: 8px; text-align: right;">FRETE TOTAL</th>
+                      <th style="padding: 8px; min-width: 140px;">SLA / ENTREGA (%)</th>
+                    </tr>
+                  </thead>
+                  <tbody id="tblDesempenhoEstadosBody">
+                    <tr><td colspan="7" style="padding: 12px; text-align: center; color: #64748b;">Carregando dados por estado...</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
           </div>
         </section>
 
@@ -2922,9 +3056,18 @@
               <span style="color: #64748b; margin: 0 10px;">|</span>
               <span style="color: #cbd5e1; font-size: 0.9rem;">Última atualização Omie: <strong id="lblUltimaAtualizacaoOmie" style="color: #38bdf8;">--/--/---- --:--</strong></span>
             </div>
-            <button id="btnAtualizarOmie" class="btn btn-primary" style="background: linear-gradient(135deg, #0284c7, #0369a1); font-weight: 600;">
-              ↻ Atualizar do Omie (Últimos 3 dias)
-            </button>
+            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+              <input type="text" id="inputSyncPedidoOmie" placeholder="Nº Pedido (ex: 17704)" style="width: 170px; padding: 7px 10px; border-radius: 6px; border: 1px solid #334155; background: #0f172a; color: #fff; font-size: 0.85rem;" onkeydown="if(event.key==='Enter')puxarPedidoEspecificoOmie()">
+              <button type="button" id="btnPuxarPedidoOmie" onclick="puxarPedidoEspecificoOmie()" class="btn btn-secondary" style="background: #334155; color: #38bdf8; border: 1px solid #38bdf8; font-weight: 600;">
+                📥 Puxar Pedido do Omie
+              </button>
+              <button type="button" id="btnLimparSelecionadosFaturados" onclick="limparSelecionadosFaturados()" class="btn btn-secondary" style="background: rgba(239, 68, 68, 0.15); color: #f87171; border: 1px solid #ef4444; font-weight: 600;">
+                🧹 Limpar Selecionados (<span id="countFaturadosSelecionados">0</span>)
+              </button>
+              <button id="btnAtualizarOmie" class="btn btn-primary" style="background: linear-gradient(135deg, #0284c7, #0369a1); font-weight: 600;">
+                ↻ Atualizar do Omie (Últimos 3 dias)
+              </button>
+            </div>
           </div>
 
           <!-- PAINEL DE CONTROLE E FILTROS -->
@@ -2999,6 +3142,9 @@
                   <option value="100">100 registros</option>
                 </select>
                 <button id="btnEmitirLote" class="btn btn-success" disabled>🚀 Gerar Pré-Postagens Selecionadas</button>
+                <button id="btnEmitirLoteJT" class="btn" style="background: linear-gradient(135deg, #ea580c, #c2410c); color: #fff; font-weight: 700; border: none; padding: 8px 16px; border-radius: 6px; display: none; align-items: center; gap: 8px;" onclick="executarFluxoAutomaticoJT()">
+                  🚀 Emitir J&T Express (VIP Automático)
+                </button>
               </div>
             </div>
 
@@ -3042,6 +3188,9 @@
             <div class="card-header">
               <h2>Etiquetas para Impressão</h2>
               <div class="header-actions">
+                <button type="button" class="btn" onclick="recuperarEtiquetaJtManualModal()" style="background: linear-gradient(135deg, #b91c1c, #dc2626); color: #fff; font-weight: 600; padding: 6px 12px; font-size: 0.85rem; border-radius: 6px; border: none; cursor: pointer;">
+                  🔄 Recuperar Etiqueta J&T
+                </button>
                 <select id="selLayoutImpressao" class="select-input">
                   <option value="TERMICA_100X140" selected>Térmica 100x140mm (Padrão Correios)</option>
                   <option value="A4_4">Folha A4 - 4 por folha</option>
@@ -3136,11 +3285,52 @@
             <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 15px; margin-bottom: 15px;">
               <div>
                 <h2 style="margin: 0; font-size: 1.35rem; font-weight: 700; color: #f8fafc; display: flex; align-items: center; gap: 10px;">
-                  <span>🔍</span> Histórico de Pré-Postagens & Rastreamento
+                  <span>🔍</span> Histórico de Postagem & Rastreamento
                 </h2>
                 <p style="margin: 4px 0 0 0; font-size: 0.85rem; color: #94a3b8;">
-                  Consulte postagens via Portal Postal e clique em qualquer código de rastreio para abrir a linha do tempo SRO Rastro oficial.
+                  Consulte postagens unificadas (Correios, J&T Express e Total Express) e atualize os rastreamentos através de planilhas/relatórios oficiais.
                 </p>
+              </div>
+
+              <!-- BOTÕES DE IMPORTAÇÃO MANUAL DE FATURAS/RASTREIOS -->
+              <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center;">
+                <input type="file" id="fileImportarCsvJt" accept=".csv,.txt" style="display: none;" onchange="executarUploadManualTransportadora('JT', this)">
+                <input type="file" id="fileImportarPdfTotal" accept=".pdf" style="display: none;" onchange="executarUploadManualTransportadora('TOTAL', this)">
+
+                <button type="button" class="btn" onclick="document.getElementById('fileImportarCsvJt').click()" style="background: linear-gradient(135deg, #b91c1c, #dc2626); color: #fff; font-weight: 600; padding: 8px 14px; border-radius: 8px; border: none; display: flex; align-items: center; gap: 6px; box-shadow: 0 2px 8px rgba(220,38,38,0.3); cursor: pointer;">
+                  <span>📥</span> Importar CSV J&T Express
+                </button>
+
+                <button type="button" class="btn" onclick="document.getElementById('fileImportarPdfTotal').click()" style="background: linear-gradient(135deg, #1d4ed8, #2563eb); color: #fff; font-weight: 600; padding: 8px 14px; border-radius: 8px; border: none; display: flex; align-items: center; gap: 6px; box-shadow: 0 2px 8px rgba(37,99,235,0.3); cursor: pointer;">
+                  <span>📄</span> Importar PDF Total Express
+                </button>
+              </div>
+            </div>
+
+            <!-- CARDS DE METADADOS: ÚLTIMA IMPORTAÇÃO POR TRANSPORTADORA -->
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 15px; background: rgba(0,0,0,0.25); padding: 12px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.06);">
+              <div style="display: flex; align-items: center; gap: 10px;">
+                <span style="font-size: 1.4rem;">🚀</span>
+                <div>
+                  <div style="font-size: 0.75rem; text-transform: uppercase; color: #f87171; font-weight: 700;">Última Importação J&T Express</div>
+                  <div id="labelUltimaImportacaoJT" style="font-size: 0.85rem; font-weight: 600; color: #fff;">Carregando...</div>
+                </div>
+              </div>
+
+              <div style="display: flex; align-items: center; gap: 10px;">
+                <span style="font-size: 1.4rem;">⚡</span>
+                <div>
+                  <div style="font-size: 0.75rem; text-transform: uppercase; color: #60a5fa; font-weight: 700;">Última Importação Total Express</div>
+                  <div id="labelUltimaImportacaoTotal" style="font-size: 0.85rem; font-weight: 600; color: #fff;">Carregando...</div>
+                </div>
+              </div>
+
+              <div style="display: flex; align-items: center; gap: 10px;">
+                <span style="font-size: 1.4rem;">📦</span>
+                <div>
+                  <div style="font-size: 0.75rem; text-transform: uppercase; color: #4ade80; font-weight: 700;">Base Correios / Geral</div>
+                  <div id="labelUltimaImportacaoCorreios" style="font-size: 0.85rem; font-weight: 600; color: #fff;">Carregando...</div>
+                </div>
               </div>
             </div>
 
@@ -3188,24 +3378,61 @@
               </div>
             </div>
 
-            <!-- FILTROS SECUNDÁRIOS -->
-            <div style="padding: 12px 20px; background: rgba(255,255,255,0.015); border-bottom: 1px solid rgba(255,255,255,0.05); display: flex; flex-wrap: wrap; gap: 10px; align-items: center;">
-              <span style="font-size: 0.82rem; color: #94a3b8; font-weight: 600;">Filtrar resultado:</span>
-              <input type="text" id="filterRastreioTexto" placeholder="Filtrar por Rastreio, NF, Destinatário..." oninput="filtrarTabelaRastreioLocal()" style="min-width: 220px; padding: 6px 12px; border-radius: 6px; border: 1px solid #334155; background: #0f172a; color: #fff; font-size: 0.85rem;">
-              
-              <select id="filterRastreioServico" class="select-input" onchange="filtrarTabelaRastreioLocal()" style="padding: 6px 12px; font-size: 0.85rem;">
-                <option value="TODOS">Todos os Serviços</option>
-                <option value="PAC">PAC</option>
-                <option value="SEDEX">SEDEX</option>
-                <option value="MINI ENVIOS">Mini Envios</option>
-                <option value="IMPRESSO_MODICO">Impresso Módico</option>
-              </select>
-              
-              <select id="filterRastreioOrigem" class="select-input" onchange="filtrarTabelaRastreioLocal()" style="padding: 6px 12px; font-size: 0.85rem;">
-                <option value="TODOS">Todas as Origens</option>
-                <option value="GESTOR">Existe no Gestor</option>
-                <option value="PORTAL POSTAL">Externo / Histórico Portal Postal</option>
-              </select>
+            <!-- FILTROS SECUNDÁRIOS E PAGINAÇÃO -->
+            <div style="padding: 12px 20px; background: rgba(255,255,255,0.015); border-bottom: 1px solid rgba(255,255,255,0.05); display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between;">
+              <div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center;">
+                <span style="font-size: 0.82rem; color: #94a3b8; font-weight: 600;">Filtrar resultado:</span>
+                <input type="text" id="filterRastreioTexto" placeholder="Filtrar por Rastreio, NF, Destinatário..." oninput="filtrarTabelaRastreioLocal()" style="min-width: 220px; padding: 6px 12px; border-radius: 6px; border: 1px solid #334155; background: #0f172a; color: #fff; font-size: 0.85rem;">
+                
+                <select id="filterRastreioServico" class="select-input" onchange="filtrarTabelaRastreioLocal()" style="padding: 6px 12px; font-size: 0.85rem;">
+                  <option value="TODOS">Todos os Serviços</option>
+                  <option value="PAC">PAC</option>
+                  <option value="SEDEX">SEDEX</option>
+                  <option value="MINI ENVIOS">Mini Envios</option>
+                  <option value="IMPRESSO_MODICO">Impresso Módico</option>
+                  <option value="JT_EXPRESS">J&T Express</option>
+                  <option value="TOTAL_EXPRESS">Total Express</option>
+                  <option value="SOUZA">Roberto Souza</option>
+                </select>
+                
+                <select id="filterRastreioOrigem" class="select-input" onchange="filtrarTabelaRastreioLocal()" style="padding: 6px 12px; font-size: 0.85rem;">
+                  <option value="TODOS">Todas as Origens</option>
+                  <option value="GESTOR">Existe no Gestor</option>
+                  <option value="PORTAL POSTAL">Externo / Histórico Portal Postal</option>
+                  <option value="JT_EXPRESS">J&T Express Faturado</option>
+                  <option value="TOTAL_EXPRESS">Total Express Faturado</option>
+                  <option value="SOUZA">Roberto Souza</option>
+                </select>
+
+                <select id="filterRastreioStatus" class="select-input" onchange="filtrarTabelaRastreioLocal()" style="padding: 6px 12px; font-size: 0.85rem;">
+                  <option value="TODOS">Todas as Situações</option>
+                  <option value="POSTADO">Postadas / Em Coleta</option>
+                  <option value="EM_TRANSITO">Em Trânsito</option>
+                  <option value="SAIU_PARA_ENTREGA">Saiu para Entrega</option>
+                  <option value="ENTREGUE">Entregues</option>
+                  <option value="AGUARDANDO_RETIRADA">Aguardando Retirada</option>
+                  <option value="OCORRENCIA">Ocorrências / Problemas</option>
+                  <option value="DEVOLUCAO">Devolução</option>
+                  <option value="EXPIRADA">Etiquetas Expiradas</option>
+                </select>
+              </div>
+
+              <!-- CONTROLE DE PAGINAÇÃO POR PÁGINA (20, 50, 100, 200, Todos) -->
+              <div style="display: flex; gap: 8px; align-items: center;">
+                <label style="font-size: 0.82rem; color: #94a3b8; font-weight: 600;">Itens por página:</label>
+                <select id="selectItensPorPaginaRastreio" class="select-input" onchange="mudarItensPorPaginaRastreio(this.value)" style="padding: 5px 10px; font-size: 0.85rem; border-radius: 6px; background: #0f172a; color: #fff; border: 1px solid #334155;">
+                  <option value="20">20</option>
+                  <option value="50" selected>50</option>
+                  <option value="100">100</option>
+                  <option value="200">200</option>
+                  <option value="TODOS">Todos</option>
+                </select>
+                <div style="display: flex; gap: 4px; align-items: center; margin-left: 6px;">
+                  <button class="btn btn-secondary" onclick="mudarPaginaRastreio(-1)" id="btnPaginaAntRastreio" style="padding: 4px 10px; font-size: 0.8rem;" title="Página Anterior">◀</button>
+                  <span id="labelPaginaAtualRastreio" style="font-size: 0.82rem; color: #cbd5e1; font-weight: 600; min-width: 60px; text-align: center;">Pág. 1 / 1</span>
+                  <button class="btn btn-secondary" onclick="mudarPaginaRastreio(1)" id="btnPaginaProxRastreio" style="padding: 4px 10px; font-size: 0.8rem;" title="Próxima Página">▶</button>
+                </div>
+              </div>
             </div>
 
             <!-- TABELA DE RESULTADOS -->
@@ -5100,8 +5327,8 @@
         </div>
     </div>
 
-    <script src="app.js?v=20261030_v1"></script>
-    <script src="correios_module.js?v=1793748482"></script>
+    <script src="app.js?v=20261123_v2"></script>
+    <script src="correios_module.js?v=1795456056"></script>
     <!-- Modal de Prévia de Etiquetas Térmicas (70x50mm) -->
     <div id="modal-previa-etiqueta" class="modal-backdrop" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.75); z-index: 9999; justify-content: center; align-items: center;">
         <div class="modal-box" style="max-width: 900px; width: 95%; max-height: 85vh; background: #0b1120; border: 1px solid #38bdf8; border-radius: 12px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 20px 50px rgba(0,0,0,0.6);">

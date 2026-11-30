@@ -89,7 +89,11 @@ def executar_devolucao_seletiva_remessa(
         if str(chave).isdigit():
             map_cod_prod_qtd[int(chave)] = qtd
         else:
-            res_p = client.executar("geral/produtos/", "ConsultarProduto", [{"codigo_produto_integracao": str(chave).strip()}])
+            # Tenta consultar por codigo primeiro, depois codigo_produto_integracao
+            res_p = client.executar("geral/produtos/", "ConsultarProduto", [{"codigo": str(chave).strip()}])
+            if not res_p or "codigo_produto" not in res_p:
+                res_p = client.executar("geral/produtos/", "ConsultarProduto", [{"codigo_produto_integracao": str(chave).strip()}])
+            
             if res_p and "codigo_produto" in res_p:
                 map_cod_prod_qtd[int(res_p["codigo_produto"])] = qtd
             else:
@@ -110,10 +114,14 @@ def executar_devolucao_seletiva_remessa(
         if qtd_alvo is not None and qtd_alvo > 0:
             # Manter item e ajustar quantidade e CFOP
             logger.info(f" -> MANTER item nCodProd={cod_prod} ({desc_item}): ajustando para {qtd_alvo} un, CFOP {CFOP_DEVOLUCAO}")
+            n_val_unit = item.get("nValUnit") or 0.0
             produtos_alteracao.append({
                 "nCodIt": cod_it,
+                "nCodProd": cod_prod,
                 "cAcaoItem": "A",
                 "nQtde": int(qtd_alvo),
+                "nValUnit": n_val_unit,
+                "nDesconto": 0.0,
                 "cCFOP": CFOP_DEVOLUCAO,
                 "infAdicItem": {
                     "cNaoMovEstoque": "N"  # Movimentar estoque ativado
@@ -125,6 +133,7 @@ def executar_devolucao_seletiva_remessa(
             logger.info(f" -> EXCLUIR item nCodProd={cod_prod} ({desc_item}) da Nota de Entrada")
             produtos_alteracao.append({
                 "nCodIt": cod_it,
+                "nCodProd": cod_prod,
                 "cAcaoItem": "E"
             })
 

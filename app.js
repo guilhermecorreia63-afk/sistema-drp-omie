@@ -8728,8 +8728,23 @@ function abrirCaixinhaCiclos(c) {
     const numPed = c.numero_pedido || c.codigo_pedido_omie || c.origem_pedido_omie || '';
 
     let ciclos = c.ciclos_info;
+    const isConcluidoStatus = (c.status_assinatura === 'CONCLUIDO' || (c.exemplares_entregues != null && parseInt(c.exemplares_entregues, 10) >= totalContratado));
+
     if (!ciclos) {
-        if (skuP.includes('PRD00379')) {
+        if (isConcluidoStatus) {
+            // Contrato 100% concluído / encerrado no Lote 1
+            ciclos = {
+                total_contratado: totalContratado,
+                ja_recebidos: totalContratado,
+                neste_lote: 0,
+                restantes_futuros: 0,
+                origem: numPed ? `Pedido Omie #${numPed}` : 'Base Assinantes (Concluído)',
+                etapas: [
+                    { ciclo: "Ciclos Anteriores (2026)", status: "ENVIADO", badge: "success", obs: "Entregas do ciclo anual concluídas", qtd: Math.max(0, totalContratado - (c.qtd_jan27 || qtdAss)) },
+                    { ciclo: "Janeiro/2027 (Lote 1 - Finalização)", status: "ENVIADO", badge: "success", obs: "Último exemplar do ciclo entregue — Contrato 100% Concluído", qtd: c.qtd_jan27 || qtdAss }
+                ]
+            };
+        } else if (skuP.includes('PRD00379')) {
             const jaRec = 3 * qtdAss;
             ciclos = {
                 total_contratado: totalContratado,
@@ -9296,9 +9311,13 @@ function renderLinhasPedidosProximoEnvio(pedidos) {
         const pedId = p.id || 0;
         const qtdAss = parseInt(p.quantidade_assinaturas || 1, 10);
 
-        const entregues = p.ciclos_info?.ja_recebidos ?? (p.exemplares_entregues != null ? p.exemplares_entregues : (skuCombo === 'PRD00379' ? 3 * qtdAss : 1 * qtdAss));
-        const restantes = p.ciclos_info?.restantes_futuros ?? Math.max(0, (12 * qtdAss) - entregues);
-        const statusStr = p.status_assinatura || (entregues >= 12 * qtdAss ? 'CONCLUIDO' : 'ATIVO');
+        // Se o objeto já possui exemplares_entregues gravado no banco de dados, utiliza ele diretamente
+        const entregues = p.exemplares_entregues != null 
+            ? parseInt(p.exemplares_entregues, 10) 
+            : (p.ciclos_info?.ja_recebidos ?? (skuCombo === 'PRD00379' ? 3 * qtdAss : 1 * qtdAss));
+        const totalContratado = parseInt(p.total_exemplares_contratados || (12 * qtdAss), 10);
+        const restantes = Math.max(0, totalContratado - entregues);
+        const statusStr = p.status_assinatura || (entregues >= totalContratado ? 'CONCLUIDO' : 'ATIVO');
 
         const badgeStatus = statusStr === 'CONCLUIDO'
             ? `<span class="badge" style="background: rgba(239, 68, 68, 0.2); color: #f87171; border: 1px solid rgba(239,68,68,0.3); font-size: 0.72rem; white-space: nowrap;"><i class="fa-solid fa-flag-checkered"></i> Vencido</span>`
@@ -9359,11 +9378,26 @@ async function concluirLoteAssinaturas() {
         const data = await resp.json();
         if (resp.ok && data.success) {
             alert(`✅ ${data.message}`);
-            if (typeof carregarDadosAssinaturas === 'function') {
-                carregarDadosAssinaturas(true);
+            // Redireciona imediatamente para a Aba 2 (Gestão de Assinantes e Próximos Ciclos) e ativa a Sub-aba 1
+            if (typeof window.navegarParaAba === 'function') {
+                window.navegarParaAba('tab-assinaturas-pedidos');
             }
+            if (typeof window.trocarSubAbaPasso2 === 'function') {
+                window.trocarSubAbaPasso2('assinantes');
+            }
+            // Recarrega Próximos Envios, Rastreios e Vencimentos da Aba 2
             if (typeof carregarPedidosProximoEnvio === 'function') {
-                carregarPedidosProximoEnvio();
+                await carregarPedidosProximoEnvio();
+            }
+            if (typeof carregarRastreiosAssinaturas === 'function') {
+                await carregarRastreiosAssinaturas();
+            }
+            if (typeof carregarVencimentosAssinaturas === 'function') {
+                await carregarVencimentosAssinaturas('todos');
+            }
+            // Recarrega assinaturas do PDV em background
+            if (typeof carregarAssinaturasPDV === 'function') {
+                carregarAssinaturasPDV(false);
             }
         } else {
             alert(`❌ Erro ao concluir lote: ${data.message || 'Falha desconhecida'}`);
@@ -10211,9 +10245,9 @@ async function carregarRastreiosAssinaturas() {
         window.rastreiosAssinaturasCache = rastreios;
 
         // Atualizar métricas
-        const elTot = document.getElementById('metric-rastreios-tot');
-        const elTrans = document.getElementById('metric-rastreios-transito');
-        const elEntreg = document.getElementById('metric-rastreios-entregues');
+        const elTot = document.getElementById('metric-rastreio-tot-count') || document.getElementById('metric-rastreios-tot');
+        const elTrans = document.getElementById('metric-rastreio-transito-count') || document.getElementById('metric-rastreios-transito');
+        const elEntreg = document.getElementById('metric-rastreio-entregue-count') || document.getElementById('metric-rastreios-entregues');
 
         let emTransito = 0;
         let entregues = 0;
@@ -10315,8 +10349,8 @@ function renderizarTabelaRastreios(lista) {
             } else {
                 codDisplay = `
                     <div style="display: flex; flex-direction: column; gap: 4px; align-items: flex-start;">
-                        <a href="https://www.jtexpress.com.br/trajectoryQuery?bills=${cod}" target="_blank" rel="noopener noreferrer" style="color: #fb923c; font-weight: 700; text-decoration: underline; display: inline-flex; align-items: center; gap: 5px; font-size: 0.85rem;" title="Rastrear diretamente na J&T Express">
-                            <i class="fa-solid fa-truck"></i> ${cod} <i class="fa-solid fa-arrow-up-right-from-square" style="font-size: 0.65rem;"></i>
+                        <a href="javascript:void(0)" onclick="abrirSubpastaRastreio('${cod}', '${safeNome}', '${safeLote}', '${safePed}', '${safeCid}', '${safeCpf}')" style="color: #fb923c; font-weight: 700; text-decoration: underline; display: inline-flex; align-items: center; gap: 5px; font-size: 0.85rem;" title="Clique para ver o rastreamento completo aqui">
+                            <i class="fa-solid fa-truck"></i> ${cod}
                         </a>
                         <div style="display: inline-flex; align-items: center; gap: 6px;">
                             <span class="badge" style="background: rgba(249, 115, 22, 0.12); color: #fb923c; font-size: 0.68rem; padding: 1px 5px; border-radius: 3px;">J&T Express</span>
@@ -10382,6 +10416,9 @@ function renderizarTabelaRastreios(lista) {
                         ${loteRef}
                     </span>
                 </td>
+                <td style="white-space: nowrap; font-weight: 700; color: #34d399; font-size: 0.85rem; padding: 10px 12px; text-align: right;">
+                    ${(r.valor_frete !== undefined && r.valor_frete !== null && Number(r.valor_frete) > 0) ? 'R$ ' + Number(r.valor_frete).toFixed(2).replace('.', ',') : '<span style="color: #64748b; font-weight: 400;">--</span>'}
+                </td>
                 <td style="white-space: nowrap; color: #94a3b8; font-size: 0.82rem; padding: 10px 12px; text-align: center;">
                     ${dtFmt}
                 </td>
@@ -10443,25 +10480,13 @@ async function editarCodigoRastreioJT(id, numeroPedido, codigoAtual) {
             alert('Erro ao salvar código: ' + (data.message || 'Falha'));
         }
     } catch (e) {
-        alert('Erro de conexão ao salvar código: ' + e.message);
+        alert('Erro ao conectar com o servidor: ' + e.message);
     }
 }
 window.editarCodigoRastreioJT = editarCodigoRastreioJT;
-
-// ==========================================
-// SUBPASTA DE RASTREIO & HISTÓRICO DE ENVIOS
-// ==========================================
-let subpastaEstadoAtivo = {
-    codigoAtual: '',
-    clienteNome: '',
-    loteReferencia: '',
-    numeroPedido: '',
-    cidadeUf: '',
-    cpfCnpj: ''
-};
-
 async function abrirSubpastaRastreio(codigo, clienteNome, loteReferencia, numeroPedido, cidadeUf, cpfCnpj) {
     subpastaEstadoAtivo = {
+        codigoAtual: codigo,
         codigoAtual: codigo,
         clienteNome: clienteNome || '',
         loteReferencia: loteReferencia || '',
@@ -10690,12 +10715,11 @@ function copiarCodigoSubpasta() {
 
 function filtrarTabelaRastreiosAssinaturas() {
     const q = (document.getElementById('filtro-rastreios-assinaturas')?.value || '').toLowerCase().trim();
+    const fLote = document.getElementById('filtro-lote-rastreio')?.value || 'TODOS';
+    const fMod = document.getElementById('filtro-modalidade-rastreio')?.value || 'TODOS';
+    const dtIni = document.getElementById('filtro-data-inicio-rastreio')?.value || '';
+    const dtFim = document.getElementById('filtro-data-fim-rastreio')?.value || '';
     const todos = window.rastreiosAssinaturasCache || [];
-
-    if (!q) {
-        renderizarTabelaRastreios(todos);
-        return;
-    }
 
     const filtrados = todos.filter(r => {
         const c = String(r.codigo_rastreio || '').toLowerCase();
@@ -10703,8 +10727,50 @@ function filtrarTabelaRastreiosAssinaturas() {
         const p = String(r.numero_pedido || '').toLowerCase();
         const cid = String(r.cidade_uf || '').toLowerCase();
         const lote = String(r.tipo_envio || r.lote_referencia || '').toLowerCase();
-        return c.includes(q) || n.includes(q) || p.includes(q) || cid.includes(q) || lote.includes(q);
+        const transp = String(r.tipo_envio || '').toUpperCase();
+
+        const matchBusca = !q || c.includes(q) || n.includes(q) || p.includes(q) || cid.includes(q) || lote.includes(q);
+
+        let matchLote = true;
+        if (fLote !== 'TODOS') {
+            matchLote = lote.includes(fLote.toLowerCase());
+        }
+
+        let matchMod = true;
+        if (fMod === 'JT_EXPRESS') {
+            matchMod = transp.includes('JT') || c.startsWith('888') || c.startsWith('j008') || lote.includes('j&t');
+        } else if (fMod === 'TOTAL_EXPRESS') {
+            matchMod = transp.includes('TOTAL') || c.startsWith('txaq');
+        } else if (fMod === 'ENTREGA_PROPRIA') {
+            matchMod = transp.includes('SOUZA') || transp.includes('PROPRIA') || c.startsWith('sz') || c.startsWith('entrega_propria');
+        } else if (fMod === 'CORREIOS') {
+            matchMod = !c.startsWith('888') && !c.startsWith('txaq') && !c.startsWith('sz') && !transp.includes('JT') && !transp.includes('TOTAL') && !transp.includes('SOUZA');
+        }
+
+        let matchData = true;
+        if (dtIni || dtFim) {
+            let dataRaw = r.data_postagem || '';
+            // dataRaw pode ser dd/mm/yyyy ou yyyy-mm-dd
+            let dObj = null;
+            if (dataRaw.includes('/')) {
+                const parts = dataRaw.split('/');
+                if (parts.length === 3) dObj = `${parts[2]}-${parts[1].padStart(2,'0')}-${parts[0].padStart(2,'0')}`;
+            } else if (dataRaw.includes('-')) {
+                dObj = dataRaw.substring(0, 10);
+            }
+            if (dObj) {
+                if (dtIni && dObj < dtIni) matchData = false;
+                if (dtFim && dObj > dtFim) matchData = false;
+            }
+        }
+
+        return matchBusca && matchLote && matchMod && matchData;
     });
+
+    const lbl = document.getElementById('label-contagem-rastreios-filtrados');
+    if (lbl) {
+        lbl.textContent = `Exibindo ${filtrados.length} de ${todos.length} envios`;
+    }
 
     renderizarTabelaRastreios(filtrados);
 }
@@ -10940,7 +11006,145 @@ async function completarCPFsOmie() {
     }
 }
 
+// ==========================================
+// FUNÇÃO DE TOAST / NOTIFICAÇÃO SUAVE
+// ==========================================
+function mostrarToast(msg, tipo = 'info') {
+    let toast = document.getElementById('app-global-toast');
+    if (!toast) {
+        toast = document.createElement('div');
+        toast.id = 'app-global-toast';
+        toast.style.position = 'fixed';
+        toast.style.bottom = '24px';
+        toast.style.right = '24px';
+        toast.style.zIndex = '999999';
+        toast.style.padding = '12px 20px';
+        toast.style.borderRadius = '8px';
+        toast.style.fontSize = '0.9rem';
+        toast.style.fontWeight = '600';
+        toast.style.boxShadow = '0 10px 25px -5px rgba(0, 0, 0, 0.5)';
+        toast.style.transition = 'all 0.3s ease';
+        toast.style.display = 'none';
+        document.body.appendChild(toast);
+    }
+    if (tipo === 'sucesso') {
+        toast.style.background = '#065f46';
+        toast.style.color = '#34d399';
+        toast.style.border = '1px solid #10b981';
+        toast.innerHTML = `<i class="fa-solid fa-circle-check"></i> ${msg}`;
+    } else if (tipo === 'erro') {
+        toast.style.background = '#7f1d1d';
+        toast.style.color = '#f87171';
+        toast.style.border = '1px solid #ef4444';
+        toast.innerHTML = `<i class="fa-solid fa-triangle-exclamation"></i> ${msg}`;
+    } else {
+        toast.style.background = '#1e293b';
+        toast.style.color = '#38bdf8';
+        toast.style.border = '1px solid #0284c7';
+        toast.innerHTML = `<i class="fa-solid fa-circle-info"></i> ${msg}`;
+    }
+    toast.style.display = 'block';
+    toast.style.opacity = '1';
+    clearTimeout(window._toastTimeout);
+    window._toastTimeout = setTimeout(() => {
+        toast.style.opacity = '0';
+        setTimeout(() => { toast.style.display = 'none'; }, 300);
+    }, 4000);
+}
+window.mostrarToast = mostrarToast;
+
+// ==========================================
+// IMPORTAÇÃO DE FATURAS J&T EXPRESS E TOTAL EXPRESS
+// ==========================================
+async function importarFaturaJTCaminho(inputEl) {
+    const file = inputEl && inputEl.files ? inputEl.files[0] : null;
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = async (e) => {
+        try {
+            const arrayBuf = e.target.result;
+            const bytes = new Uint8Array(arrayBuf);
+            let binary = "";
+            for (let i = 0; i < bytes.byteLength; i++) {
+                binary += String.fromCharCode(bytes[i]);
+            }
+            const base64 = btoa(binary);
+
+            mostrarToast(`Enviando ${file.name} para processamento...`, 'info');
+            const resp = await fetch('/api/faturas/importar', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    tipo: 'JT',
+                    nome_arquivo: file.name,
+                    conteudo_base64: base64
+                })
+            });
+            const data = await resp.json();
+            if (resp.ok && data.sucesso) {
+                alert(`✅ J&T Express processada com sucesso!\nLinhas: ${data.linhas_processadas}\nRegistros faturados: ${data.inseridos_atualizados}\nRastreios vinculados: ${data.rastreios_atualizados}`);
+                if (typeof carregarRastreiosAssinaturas === 'function') await carregarRastreiosAssinaturas();
+                if (typeof carregarPedidosProximoEnvio === 'function') await carregarPedidosProximoEnvio();
+            } else {
+                alert(`❌ Erro ao importar J&T Express: ${data.erro || 'Falha no processamento'}`);
+            }
+        } catch (err) {
+            console.error('Erro na importação J&T:', err);
+            alert(`❌ Erro ao processar arquivo: ${err.message}`);
+        } finally {
+            inputEl.value = '';
+        }
+    };
+    reader.readAsArrayBuffer(file);
+}
+
+async function importarFaturaTotalCaminho(inputEl) {
+    const file = inputEl && inputEl.files ? inputEl.files[0] : null;
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = async (e) => {
+        try {
+            const arrayBuf = e.target.result;
+            const bytes = new Uint8Array(arrayBuf);
+            let binary = "";
+            for (let i = 0; i < bytes.byteLength; i++) {
+                binary += String.fromCharCode(bytes[i]);
+            }
+            const base64 = btoa(binary);
+
+            mostrarToast(`Enviando fatura PDF Total Express (${file.name})...`, 'info');
+            const resp = await fetch('/api/faturas/importar', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    tipo: 'TOTAL',
+                    nome_arquivo: file.name,
+                    conteudo_base64: base64
+                })
+            });
+            const data = await resp.json();
+            if (resp.ok && data.sucesso) {
+                alert(`✅ Fatura Total Express processada com sucesso!\nFatura: ${data.numero_fatura || 'Detectada'}\nLinhas: ${data.linhas_processadas}\nRastreios/CT-es: ${data.inseridos_atualizados}`);
+                if (typeof carregarRastreiosAssinaturas === 'function') await carregarRastreiosAssinaturas();
+                if (typeof carregarPedidosProximoEnvio === 'function') await carregarPedidosProximoEnvio();
+            } else {
+                alert(`❌ Erro ao importar Total Express: ${data.erro || 'Falha no processamento'}`);
+            }
+        } catch (err) {
+            console.error('Erro na importação Total Express:', err);
+            alert(`❌ Erro ao processar arquivo: ${err.message}`);
+        } finally {
+            inputEl.value = '';
+        }
+    };
+    reader.readAsArrayBuffer(file);
+}
+
 // Exportar globalmente
+window.importarFaturaJTCaminho = importarFaturaJTCaminho;
+window.importarFaturaTotalCaminho = importarFaturaTotalCaminho;
 window.trocarSubAbaPasso2 = trocarSubAbaPasso2;
 window.carregarRastreiosAssinaturas = carregarRastreiosAssinaturas;
 window.filtrarTabelaRastreiosAssinaturas = filtrarTabelaRastreiosAssinaturas;
@@ -12868,169 +13072,6 @@ window.cotarFreteFrenetParoquia = cotarFreteFrenetParoquia;
 window.aplicarFreteParoquia = aplicarFreteParoquia;
 window.aplicarFreteParoquiaDetalhado = aplicarFreteParoquiaDetalhado;
 
-async function gerarPdfRomaneioNovaRemessa() {
-    if (!window.jspdf || !window.jspdf.jsPDF) {
-        alert('Biblioteca jsPDF não carregada. Verifique sua conexão.');
-        return;
-    }
-
-    if (!stateClonagemRemessa.itens || stateClonagemRemessa.itens.length === 0) {
-        alert('Nenhum item adicionado para gerar o romaneio.');
-        return;
-    }
-
-    const { jsPDF } = window.jspdf;
-    const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
-
-    const cli = stateClonagemRemessa.cliente || stateConsignacao.clienteAtual || {};
-    const itens = stateClonagemRemessa.itens;
-    const nomeCliente = cli.nome_fantasia || cli.razao_social || 'Consignatário';
-    const remOrig = stateClonagemRemessa.remessaOrigem?.numero_remessa || 'Anterior';
-
-    // 1. Cabeçalho
-    doc.setFillColor(15, 23, 42);
-    doc.rect(0, 0, 210, 32, 'F');
-
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(13);
-    doc.setTextColor(255, 255, 255);
-    doc.text("EDIÇÕES SHALOM — ROMANEIO DE REPOSIÇÃO & NOVA REMESSA", 14, 13);
-
-    doc.setFontSize(8.5);
-    doc.setFont('helvetica', 'normal');
-    doc.setTextColor(148, 163, 184);
-    doc.text(`Cliente: ${nomeCliente} | CNPJ/CPF: ${cli.cnpj_cpf || '-'}`, 14, 20);
-    doc.text(`Base de Reposição: Remessa #${remOrig} | Data Emissão: ${new Date().toLocaleDateString('pt-BR')}`, 14, 26);
-
-    let y = 38;
-
-    // Resumo dos Itens a Separar
-    const itensRepor = itens.filter(x => x.qtd_vendida_acerto > 0);
-    const itensNovos = itens.filter(x => x.tipo_item === 'NOVO');
-    const totPecas = itens.reduce((acc, it) => acc + it.quantidade, 0);
-
-    doc.setFillColor(241, 245, 249);
-    doc.rect(14, y, 182, 14, 'F');
-    doc.setFontSize(8.5);
-    doc.setTextColor(30, 41, 59);
-    doc.setFont('helvetica', 'bold');
-    doc.text(`Total da Remessa: ${totPecas} peças  |  Itens a Repor (Venda): ${itensRepor.length}  |  Itens Novos: ${itensNovos.length}`, 18, y + 6);
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(7.5);
-    doc.text(`* Itens em destaque indicam peças que saíram na venda e devem ser repostas para completar a remessa total.`, 18, y + 11);
-
-    y += 18;
-
-    // Cabeçalho da Tabela
-    const desenharCabecalhoTabela = (curY) => {
-        doc.setFillColor(30, 41, 59);
-        doc.rect(14, curY, 182, 6.5, 'F');
-        doc.setFont('helvetica', 'bold');
-        doc.setFontSize(7.5);
-        doc.setTextColor(255, 255, 255);
-        doc.text("SKU", 16, curY + 4.5);
-        doc.text("Descrição do Livro / Produto", 38, curY + 4.5);
-        doc.text("Status", 108, curY + 4.5, { align: 'center' });
-        doc.text("Estoque Matriz", 132, curY + 4.5, { align: 'center' });
-        doc.text("Repor", 152, curY + 4.5, { align: 'center' });
-        doc.text("Total", 168, curY + 4.5, { align: 'center' });
-        doc.text("Visto", 188, curY + 4.5, { align: 'center' });
-    };
-
-    desenharCabecalhoTabela(y);
-    y += 6.5;
-
-    itens.forEach((it, idx) => {
-        if (y > 275) {
-            doc.addPage();
-            y = 15;
-            desenharCabecalhoTabela(y);
-            y += 6.5;
-        }
-
-        const isRepor = (it.qtd_vendida_acerto > 0);
-        const isNovo = (it.tipo_item === 'NOVO');
-
-        // Cores de fundo das linhas: Reposição (amarelo), Novo (azul), Par (cinza claro), Ímpar (branco)
-        if (isRepor) {
-            doc.setFillColor(254, 243, 199); // Amarelo suave destaque reposição
-            doc.rect(14, y, 182, 5.8, 'F');
-        } else if (isNovo) {
-            doc.setFillColor(224, 242, 254); // Azul suave novos itens
-            doc.rect(14, y, 182, 5.8, 'F');
-        } else if (idx % 2 === 1) {
-            doc.setFillColor(248, 250, 252);
-            doc.rect(14, y, 182, 5.8, 'F');
-        }
-
-        doc.setFont('helvetica', isRepor ? 'bold' : 'normal');
-        doc.setFontSize(7.2);
-        doc.setTextColor(30, 41, 59);
-
-        // SKU
-        doc.text(it.sku || '-', 16, y + 4);
-
-        // Descrição
-        const descTrunc = (it.descricao || '').length > 44 ? (it.descricao || '').substring(0, 44) + '...' : (it.descricao || '');
-        doc.text(descTrunc, 38, y + 4);
-
-        // Status
-        if (isRepor) {
-            doc.setTextColor(180, 83, 9);
-            doc.text(`REPOR (${it.qtd_vendida_acerto})`, 108, y + 4, { align: 'center' });
-        } else if (isNovo) {
-            doc.setTextColor(2, 132, 199);
-            doc.text("NOVO", 108, y + 4, { align: 'center' });
-        } else {
-            doc.setTextColor(100, 116, 139);
-            doc.text("Manter", 108, y + 4, { align: 'center' });
-        }
-
-        // Saldo Matriz
-        const estDisp = parseInt(it.estoque_matriz) || 0;
-        if (estDisp >= it.quantidade) {
-            doc.setTextColor(22, 163, 74);
-            doc.text(`${estDisp} un`, 132, y + 4, { align: 'center' });
-        } else {
-            doc.setTextColor(220, 38, 38);
-            doc.text(`${estDisp} un (Baixo)`, 132, y + 4, { align: 'center' });
-        }
-
-        // Qtd a Repor
-        doc.setTextColor(30, 41, 59);
-        doc.setFont('helvetica', isRepor ? 'bold' : 'normal');
-        doc.text(isRepor ? String(it.qtd_vendida_acerto) : '-', 152, y + 4, { align: 'center' });
-
-        // Qtd Total Nova Remessa
-        doc.setFont('helvetica', 'bold');
-        doc.text(String(it.quantidade), 168, y + 4, { align: 'center' });
-
-        // Visto de Separação
-        doc.setFont('helvetica', 'normal');
-        doc.setTextColor(148, 163, 184);
-        doc.text("[   ]", 188, y + 4, { align: 'center' });
-
-        y += 5.8;
-    });
-
-    // Rodapé de Conferência
-    if (y > 265) {
-        doc.addPage();
-        y = 15;
-    }
-    y += 10;
-    doc.setDrawColor(203, 213, 225);
-    doc.line(14, y, 196, y);
-    y += 8;
-    doc.setFontSize(8);
-    doc.setTextColor(100, 116, 139);
-    doc.text("Separado por: ____________________________     Data: ____/____/2026     Conferido por: ____________________________", 14, y);
-
-    doc.save(`romaneio_reposicao_${(nomeCliente || 'cliente').replace(/[^a-z0-9]/gi, '_')}.pdf`);
-}
-
-// Exportações globais
-window.gerarPdfRomaneioNovaRemessa = gerarPdfRomaneioNovaRemessa; existentes
 window.verificarAutenticacaoApp = verificarAutenticacaoApp;
 window.abrirModalLoginApp = abrirModalLoginApp;
 window.fecharModalLoginApp = fecharModalLoginApp;

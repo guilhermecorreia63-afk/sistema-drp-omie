@@ -195,11 +195,11 @@ def sincronizar_rastreios_correios():
             is_entrega_propria = forma_envio_ped in ["ENTREGA_PROPRIA", "ENTREGADOR_PROPRIO", "ROBERTO_SOUZA"] or (not is_jt and eh_fortaleza and "CORREIOS" not in forma_envio_ped)
 
             if "PRD00379" in sku:
-                tipo_envio = f"1º Envio (Jan a Março/2027) - Pedido Omie #{ped}"
+                tipo_envio = f"Lote 1 (Jan a Março/2027) - Pedido Omie #{ped}"
             elif "000223" in sku:
-                tipo_envio = f"1º Envio (Dezembro/2026) - Pedido Omie #{ped}"
+                tipo_envio = f"Lote 1 (Jan, Fev e Mar/2027) - Pedido Omie #{ped}"
             else:
-                tipo_envio = f"1º Envio (Inicial) - Pedido Omie #{ped}"
+                tipo_envio = f"Lote 1 (Jan a Março/2027) - Pedido Omie #{ped}"
 
             if is_jt:
                 tipo_envio += " (Envio J&T Express)"
@@ -383,11 +383,11 @@ def sincronizar_rastreios_correios():
 
         if assinante_match.get("origem_tipo") == "PEDIDO_OMIE":
             if "PRD00379" in sku:
-                tipo_envio = f"1º Envio (Jan a Março/2027) - Pedido Omie #{ped_ref}"
+                tipo_envio = f"Lote 1 (Jan a Março/2027) - Pedido Omie #{ped_ref}"
             elif "000223" in sku:
-                tipo_envio = f"1º Envio (Dezembro/2026) - Pedido Omie #{ped_ref}"
+                tipo_envio = f"Lote 1 (Jan, Fev e Mar/2027) - Pedido Omie #{ped_ref}"
             else:
-                tipo_envio = f"1º Envio (Inicial) - Pedido Omie #{ped_ref}"
+                tipo_envio = f"Lote 1 (Jan a Março/2027) - Pedido Omie #{ped_ref}"
         else:
             tipo_envio = "Lote 1 (Jan, Fev e Março/2027)"
 

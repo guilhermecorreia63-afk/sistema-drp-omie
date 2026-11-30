@@ -332,11 +332,48 @@ def mesclar_pedidos_turso_nas_assinaturas(clientes_processados):
 
     return clientes_processados
 
-def processar_assinaturas_pdv(forcar_download=False):
+def processar_assinaturas_pdv(forcar_download=False, ignorar_lote_concluido=False):
     """
-    Lê a planilha e calcula elegibilidade para Jan/27, Fev/27, Mar/27
+    Lê a base de assinantes e calcula elegibilidade para Jan/27, Fev/27, Mar/27
     e divide nos 5 grupos operacionais.
+    Se o Lote 1 já foi concluído no Turso DB, os clientes concluídos são removidos da expedição ativa.
     """
+    # Consulta se o Lote 1 já foi concluído ou se assinantes já foram processados no Turso DB
+    lote1_concluido = False
+    if not ignorar_lote_concluido:
+        try:
+            import database as db
+            df_hist = db.executar_query("SELECT id FROM assinaturas_lotes_historico WHERE nome_lote LIKE '%Lote 1%' LIMIT 1")
+            if df_hist is not None and not df_hist.empty:
+                lote1_concluido = True
+        except Exception as e:
+            logger.warning(f"Erro ao verificar lote concluído no Turso DB: {e}")
+
+    # Se o Lote 1 foi concluído, a tela de expedição ativa do Lote 1 é zerada,
+    # pois todos os assinantes foram despachados (os concluídos foram para Vencimentos e os ativos para o Lote 2 de Abril/2027)
+    if lote1_concluido and not ignorar_lote_concluido:
+        return {
+            "sucesso": True,
+            "ultima_atualizacao": datetime.now().strftime("%d/%m/%Y %H:%M:%S"),
+            "produtos": PRODUTOS_LITURGIA,
+            "consolidado_geral": {
+                "total_clientes_elegiveis": 0,
+                "jan27": 0,
+                "fev27": 0,
+                "mar27": 0,
+                "dez26_extra": 0,
+                "total_pecas": 0,
+                "total_peso_kg": 0.0
+            },
+            "grupos": {
+                "paroquias_ce": { "id": "paroquias_ce", "titulo": "Paróquias e Grandes Assinantes Fortaleza & CE (≥ 20 un)", "descricao": "Lote 1 Concluído.", "tipo_logistica": "Roberto Souza", "total_assinaturas": 0, "jan27": 0, "fev27": 0, "mar27": 0, "dez26_extra": 0, "total_pecas": 0, "total_peso_kg": 0, "clientes": [] },
+                "paroquias_fora": { "id": "paroquias_fora", "titulo": "Paróquias e Grandes Assinantes Outros Estados (≥ 20 un)", "descricao": "Lote 1 Concluído.", "tipo_logistica": "Cotação PAC / Braspress", "total_assinaturas": 0, "jan27": 0, "fev27": 0, "mar27": 0, "dez26_extra": 0, "total_pecas": 0, "total_peso_kg": 0, "clientes": [] },
+                "finais_fortaleza": { "id": "finais_fortaleza", "titulo": "Clientes Finais Fortaleza (1 a 19 un)", "descricao": "Lote 1 Concluído.", "tipo_logistica": "Roberto Souza", "custo_total_frete": 0, "total_assinaturas": 0, "jan27": 0, "fev27": 0, "mar27": 0, "dez26_extra": 0, "total_pecas": 0, "total_peso_kg": 0, "clientes": [] },
+                "finais_modico_brasil": { "id": "finais_modico_brasil", "titulo": "Clientes Finais Brasil - Impresso Módico (1 a 19 un)", "descricao": "Lote 1 Concluído.", "tipo_logistica": "Correios Impresso Módico", "total_assinaturas": 0, "jan27": 0, "fev27": 0, "mar27": 0, "dez26_extra": 0, "total_pecas": 0, "total_peso_kg": 0, "clientes": [] },
+                "finais_pac_norte": { "id": "finais_pac_norte", "titulo": "Clientes Finais Estados Demorados - PAC Obrigatório (1 a 19 un)", "descricao": "Lote 1 Concluído.", "tipo_logistica": "Correios PAC Obrigatório", "total_assinaturas": 0, "jan27": 0, "fev27": 0, "mar27": 0, "dez26_extra": 0, "total_pecas": 0, "total_peso_kg": 0, "clientes": [] }
+            }
+        }
+
     wb = carregar_workbook_assinaturas(forcar_download=forcar_download)
     
     # Selecionar aba 'Envios PDV'

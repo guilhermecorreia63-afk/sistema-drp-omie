@@ -14,6 +14,12 @@ import sys
 from datetime import datetime
 from urllib.parse import parse_qs, urlparse
 
+try:
+    from dotenv import load_dotenv
+    load_dotenv()
+except Exception:
+    pass
+
 # Garante importação dos módulos do projeto
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 if hasattr(sys.stdout, 'reconfigure'):
@@ -112,6 +118,16 @@ class DRPRequestHandler(http.server.SimpleHTTPRequestHandler):
             self.handle_api_assinaturas_listar_pedidos_proximo_envio()
         elif url_path == '/api/assinaturas/sincronizar_pedidos_omie':
             self.handle_api_assinaturas_sincronizar_pedidos_omie()
+        elif url_path == '/api/assinaturas/sincronizar_cancelados_omie':
+            self.handle_api_assinaturas_sincronizar_cancelados_omie()
+        elif url_path == '/api/jt/preparar_lote_xmls':
+            self.handle_api_jt_preparar_lote_xmls()
+        elif url_path == '/api/jt/listar_xmls_pendentes':
+            self.handle_api_jt_listar_xmls_pendentes()
+        elif url_path == '/api/jt/abrir_portal_vip':
+            self.handle_api_jt_abrir_portal_vip()
+        elif url_path == '/api/jt/abrir_pasta_xmls':
+            self.handle_api_jt_abrir_pasta_xmls()
         elif url_path == '/api/assinaturas/metadados':
             self.handle_api_assinaturas_metadados()
         elif url_path == '/api/assinaturas/buscar_clientes':
@@ -142,6 +158,8 @@ class DRPRequestHandler(http.server.SimpleHTTPRequestHandler):
             self.handle_api_assinaturas_relatorio_pdf()
         elif url_path == '/api/assinaturas/rastreios':
             self.handle_api_assinaturas_listar_rastreios()
+        elif url_path == '/api/faturas/listar':
+            self.handle_api_faturas_listar()
         elif url_path == '/api/assinaturas/lote_ativo':
             self.handle_api_assinaturas_obter_lote_ativo()
         elif url_path == '/api/assinaturas/vencimentos':
@@ -150,6 +168,8 @@ class DRPRequestHandler(http.server.SimpleHTTPRequestHandler):
             self.handle_api_usuarios_listar()
         elif url_path == '/api/correios/sro_rastrear':
             self.handle_api_correios_sro_rastrear()
+        elif url_path == '/api/correios/validar_cep':
+            self.handle_api_correios_validar_cep()
         elif url_path == '/api/destaques':
             self.handle_api_destaques_get()
         elif url_path.startswith('/.netlify/functions/') or url_path.startswith('/api/correios_bridge/'):
@@ -254,6 +274,16 @@ class DRPRequestHandler(http.server.SimpleHTTPRequestHandler):
             self.handle_api_assinaturas_cadastrar_pedido_proximo_envio()
         elif url_path == '/api/assinaturas/sincronizar_pedidos_omie':
             self.handle_api_assinaturas_sincronizar_pedidos_omie()
+        elif url_path == '/api/assinaturas/sincronizar_cancelados_omie':
+            self.handle_api_assinaturas_sincronizar_cancelados_omie()
+        elif url_path == '/api/jt/preparar_lote_xmls':
+            self.handle_api_jt_preparar_lote_xmls()
+        elif url_path == '/api/jt/listar_xmls_pendentes':
+            self.handle_api_jt_listar_xmls_pendentes()
+        elif url_path == '/api/jt/abrir_portal_vip':
+            self.handle_api_jt_abrir_portal_vip()
+        elif url_path == '/api/jt/abrir_pasta_xmls':
+            self.handle_api_jt_abrir_pasta_xmls()
         elif url_path == '/api/assinaturas/excluir_pedido_proximo_envio':
             self.handle_api_assinaturas_excluir_pedido_proximo_envio()
         elif url_path == '/api/assinaturas/lancar_pedido_venda_omie':
@@ -266,6 +296,12 @@ class DRPRequestHandler(http.server.SimpleHTTPRequestHandler):
             self.handle_api_assinaturas_gerar_remessa_paroquia()
         elif url_path == '/api/assinaturas/concluir_lote':
             self.handle_api_assinaturas_concluir_lote()
+        elif url_path == '/api/faturas/importar':
+            self.handle_api_faturas_importar()
+        elif url_path == '/api/faturas/listar':
+            self.handle_api_faturas_listar()
+        elif url_path == '/api/total_express/tracking_api':
+            self.handle_api_total_express_tracking()
         elif url_path == '/api/assinaturas/salvar_rastreio':
             self.handle_api_assinaturas_salvar_rastreio()
         elif url_path == '/api/assinaturas/atualizar_status_rastreio':
@@ -2920,7 +2956,7 @@ class DRPRequestHandler(http.server.SimpleHTTPRequestHandler):
 
     def handle_api_assinaturas_listar_pedidos_proximo_envio(self):
         try:
-            sql = "SELECT * FROM assinaturas_pedidos_proximo_envio ORDER BY id DESC LIMIT 100"
+            sql = "SELECT * FROM assinaturas_pedidos_proximo_envio ORDER BY id DESC LIMIT 1000"
             df = db.executar_query(sql)
             rows = []
             if df is not None and not df.empty:
@@ -2934,7 +2970,37 @@ class DRPRequestHandler(http.server.SimpleHTTPRequestHandler):
                     entregues_raw = int(d.get("exemplares_entregues") or 0)
                     entregues_por_ass = (entregues_raw // qtd_ass) if qtd_ass > 0 else entregues_raw
 
-                    if "PRD00379" in sku_p:
+                    # Se o registro já possui exemplares_entregues e total_exemplares_contratados gravados no banco
+                    if d.get("exemplares_entregues") is not None and d.get("total_exemplares_contratados") is not None:
+                        entregues_bd = int(d.get("exemplares_entregues") or 0)
+                        total_bd = int(d.get("total_exemplares_contratados") or 0)
+                        restantes_bd = max(0, total_bd - entregues_bd)
+                        status_bd = str(d.get("status_assinatura") or ("CONCLUIDO" if restantes_bd == 0 else "ATIVO")).upper()
+                        
+                        d["exemplares_entregues"] = entregues_bd
+                        d["total_exemplares_contratados"] = total_bd
+                        d["exemplares_restantes"] = restantes_bd
+                        d["status_assinatura"] = status_bd
+
+                        etapas_bd = []
+                        if status_bd == 'CONCLUIDO':
+                            etapas_bd.append({"ciclo": "Ciclos Anteriores (2026)", "status": "ENVIADO", "badge": "success", "obs": "Exemplares entregues", "qtd": max(0, total_bd - (3 * qtd_ass))})
+                            etapas_bd.append({"ciclo": "Jan, Fev, Mar/2027 (Lote 1)", "status": "ENVIADO", "badge": "success", "obs": "Lote 1 despachado — Contrato 100% Concluído (12/12)", "qtd": min(total_bd, 3 * qtd_ass)})
+                        else:
+                            etapas_bd.append({"ciclo": "Exemplares Entregues (2026 + Lote 1)", "status": "ENVIADO", "badge": "success", "obs": f"Já enviados e computados: {entregues_bd} exemplares", "qtd": entregues_bd})
+                            etapas_bd.append({"ciclo": "Lote 2 (Abril/2027)", "status": "PENDENTE", "badge": "primary", "obs": f"Próxima remessa agendada ({min(restantes_bd, 3 * qtd_ass)} un)", "qtd": min(restantes_bd, 3 * qtd_ass)})
+                            if restantes_bd > 3 * qtd_ass:
+                                etapas_bd.append({"ciclo": "Lotes Futuros (Julho/2027 em diante)", "status": "PENDENTE", "badge": "secondary", "obs": f"Saldo restante para encerramento ({restantes_bd - (3 * qtd_ass)} un)", "qtd": restantes_bd - (3 * qtd_ass)})
+
+                        d["ciclos_info"] = {
+                            "total_contratado": total_bd,
+                            "ja_recebidos": entregues_bd,
+                            "neste_lote": 0 if status_bd == 'CONCLUIDO' else min(restantes_bd, 3 * qtd_ass),
+                            "restantes_futuros": restantes_bd,
+                            "origem": d.get("observacao") or f"Pedido Omie #{num_ped}",
+                            "etapas": etapas_bd
+                        }
+                    elif "PRD00379" in sku_p:
                         # Combo PRD00379: Jan, Fev e Mar/2027 já foram enviados no faturamento do pedido Omie
                         # Se entregues_raw já foi salvo como total de exemplares (ex: 165 = 3 * 55)
                         if entregues_raw > 3:
@@ -3045,9 +3111,127 @@ class DRPRequestHandler(http.server.SimpleHTTPRequestHandler):
             print(f"[API ASSINATURAS] Erro ao concluir lote: {e}")
             self._send_json({"success": False, "message": str(e)}, status=500)
 
+    def handle_api_faturas_listar(self):
+        try:
+            from urllib.parse import urlparse, parse_qs
+            qs = parse_qs(urlparse(self.path).query)
+            limite_por_transp = int(qs.get("limit_per_transp", [500])[0]) if qs.get("limit_per_transp") else 500
+
+            # Trazer os registros mais recentes de cada transportadora sem duplicar codigo_rastreio
+            sql = f"""
+            SELECT * FROM (
+                SELECT *, ROW_NUMBER() OVER (PARTITION BY transportadora, codigo_rastreio ORDER BY id DESC) as rn_dedup
+                FROM fretes_transportadoras_faturados
+            ) WHERE rn_dedup = 1
+            ORDER BY id DESC
+            LIMIT {limite_por_transp * 4}
+            """
+            df = db.executar_query(sql)
+            rows = []
+            if df is not None and not df.empty:
+                for _, r in df.iterrows():
+                    d = dict(r)
+                    d.pop("rn_dedup", None)
+                    rows.append(d)
+
+            # Buscar resumo de última importação por transportadora
+            sql_meta = """
+            SELECT transportadora, MAX(criado_em) as ultima_importacao, COUNT(DISTINCT codigo_rastreio) as total_registros
+            FROM fretes_transportadoras_faturados
+            GROUP BY transportadora
+            """
+            df_meta = db.executar_query(sql_meta)
+            meta = {}
+            if df_meta is not None and not df_meta.empty:
+                for _, r in df_meta.iterrows():
+                    t_nome = str(r["transportadora"]).upper()
+                    meta[t_nome] = {
+                        "ultima_importacao": str(r["ultima_importacao"] or ""),
+                        "total_registros": int(r["total_registros"] or 0)
+                    }
+
+            self._send_json({"sucesso": True, "total": len(rows), "faturados": rows, "metadados": meta})
+        except Exception as e:
+            print(f"[API FATURAS] Erro ao listar faturas: {e}")
+            self._send_json({"sucesso": False, "erro": str(e)}, status=500)
+
+    def handle_api_faturas_importar(self):
+        try:
+            import base64
+            from services.importador_faturas_service import ImportadorFaturasService
+            body = self._read_body()
+            tipo = str(body.get("tipo") or "JT").upper()
+            nome_arquivo = str(body.get("nome_arquivo") or "fatura")
+            conteudo_base64 = body.get("conteudo_base64") or ""
+            conteudo_texto = body.get("conteudo_texto") or ""
+
+            if tipo == "JT":
+                is_excel = nome_arquivo.lower().endswith(".xlsx") or nome_arquivo.lower().endswith(".xls")
+                if conteudo_base64:
+                    raw_bytes = base64.b64decode(conteudo_base64)
+                    if is_excel:
+                        conteudo_jt = raw_bytes
+                    else:
+                        try:
+                            conteudo_jt = raw_bytes.decode('utf-8')
+                        except UnicodeDecodeError:
+                            conteudo_jt = raw_bytes.decode('latin-1', errors='replace')
+                else:
+                    conteudo_jt = conteudo_texto
+
+                res = ImportadorFaturasService.importar_csv_jt(conteudo_jt, nome_arquivo)
+                self._send_json(res)
+            elif tipo == "TOTAL":
+                if not conteudo_base64:
+                    return self._send_json({"sucesso": False, "erro": "Arquivo PDF da Total Express não enviado em base64."}, status=400)
+                pdf_bytes = base64.b64decode(conteudo_base64)
+                res = ImportadorFaturasService.importar_pdf_total(pdf_bytes, nome_arquivo)
+                self._send_json(res)
+            else:
+                self._send_json({"sucesso": False, "erro": f"Tipo de importação desconhecido: {tipo}"}, status=400)
+        except Exception as e:
+            import traceback
+            traceback.print_exc()
+            self._send_json({"sucesso": False, "erro": str(e)}, status=500)
+
+    def handle_api_total_express_tracking(self):
+        try:
+            import requests
+            body = self._read_body()
+            awbs = body.get("awbs") or []
+            pedidos = body.get("pedidos") or []
+            
+            user = os.getenv("TOTAL_EXPRESS_USER")
+            pwd = os.getenv("TOTAL_EXPRESS_PASSWORD")
+            if not user or not pwd:
+                return self._send_json({"sucesso": False, "erro": "Credenciais da Total Express não configuradas no .env."}, status=500)
+
+            url = "https://apis.totalexpress.com.br/ics-edi-lv/v1/tracking"
+            payload = {}
+            if awbs:
+                payload["awbs"] = awbs
+            if pedidos:
+                payload["pedidos"] = pedidos
+            payload["comprovanteEntrega"] = bool(body.get("comprovanteEntrega", False))
+
+            res = requests.post(url, json=payload, auth=(user, pwd), timeout=15)
+            self._send_json({"status_code": res.status_code, "resposta": res.json() if res.status_code == 200 else res.text})
+        except Exception as e:
+            self._send_json({"sucesso": False, "erro": str(e)}, status=500)
+
     def handle_api_assinaturas_listar_rastreios(self):
         try:
-            sql = "SELECT * FROM assinaturas_rastreios ORDER BY id DESC LIMIT 200"
+            sql = """
+                SELECT r.*, 
+                       COALESCE(f.valor_frete, p.valor_frete, 0.0) as valor_frete,
+                       COALESCE(f.transportadora, CASE WHEN r.codigo_rastreio LIKE '888%' THEN 'JT_EXPRESS' WHEN r.codigo_rastreio LIKE 'TXAQ%' THEN 'TOTAL_EXPRESS' WHEN r.codigo_rastreio LIKE 'SZ%' THEN 'SOUZA' ELSE 'CORREIOS' END) as transportadora_faturada
+                FROM assinaturas_rastreios r
+                LEFT JOIN fretes_transportadoras_faturados f 
+                    ON (r.codigo_rastreio = f.codigo_rastreio OR (r.numero_pedido IS NOT NULL AND r.numero_pedido != '' AND r.numero_pedido = f.numero_pedido))
+                LEFT JOIN assinaturas_pedidos_proximo_envio p 
+                    ON (r.numero_pedido = p.numero_pedido)
+                ORDER BY r.id DESC
+            """
             df = db.executar_query(sql)
             rows = []
             if df is not None and not df.empty:
@@ -3170,6 +3354,24 @@ class DRPRequestHandler(http.server.SimpleHTTPRequestHandler):
         except Exception as e:
             print(f"[API SRO RASTREIO] Erro: {e}")
             self._send_json({"sucesso": False, "mensagem": str(e)}, status=500)
+
+    def handle_api_correios_validar_cep(self):
+        try:
+            import urllib.parse
+            parsed = urllib.parse.urlparse(self.path)
+            params = urllib.parse.parse_qs(parsed.query)
+            cep = params.get('cep', [''])[0]
+            if not cep:
+                self._send_json({"sucesso": False, "valido": False, "mensagem": "Informe o parâmetro 'cep'."}, status=400)
+                return
+
+            from services.cep_validador_service import CepValidadorService
+            res = CepValidadorService.validar_e_buscar(cep)
+            res["sucesso"] = res.get("valido", False)
+            self._send_json(res)
+        except Exception as e:
+            print(f"[API VALIDAR CEP] Erro: {e}")
+            self._send_json({"sucesso": False, "valido": False, "mensagem": str(e)}, status=500)
 
     def handle_api_assinaturas_excluir_rastreio(self):
         try:
@@ -3326,6 +3528,140 @@ class DRPRequestHandler(http.server.SimpleHTTPRequestHandler):
         except Exception as e:
             print(f"[API ASSINATURAS] Erro ao sincronizar pedidos Omie: {e}")
             self._send_json({"success": False, "message": str(e)}, status=500)
+
+    def handle_api_assinaturas_sincronizar_cancelados_omie(self):
+        try:
+            from services.pedidos_assinaturas import PedidosAssinaturasService
+            srv = PedidosAssinaturasService()
+            res = srv.sincronizar_status_pedidos_faturados_locais()
+            self._send_json(res)
+        except Exception as e:
+            print(f"[API ASSINATURAS] Erro ao sincronizar cancelamentos Omie: {e}")
+            self._send_json({"success": False, "message": str(e)}, status=500)
+
+    def handle_api_jt_preparar_lote_xmls(self):
+        try:
+            body = self._read_body()
+            pedidos = body.get("pedidos", [])
+            from services.jt_automacao_service import JtAutomacaoService
+            res = JtAutomacaoService.preparar_lote_xmls(pedidos)
+            self._send_json(res)
+        except Exception as e:
+            print(f"[API JT XMLS] Erro: {e}")
+            self._send_json({"sucesso": False, "erro": str(e)}, status=500)
+
+    def handle_api_jt_listar_xmls_pendentes(self):
+        try:
+            import glob
+            dir_temp = os.path.join(os.path.dirname(__file__), "data", "temp_xmls_jt")
+            xml_files = glob.glob(os.path.join(dir_temp, "*.xml"))
+            itens = []
+            for f in xml_files:
+                nome = os.path.basename(f)
+                with open(f, "r", encoding="utf-8") as arq:
+                    conteudo = arq.read()
+                itens.append({"nome": nome, "conteudo": conteudo})
+            # Garantir cabeçalhos CORS explícitos para requisições de extensões/outras origens
+            self.send_response(200)
+            self.send_header('Content-Type', 'application/json; charset=utf-8')
+            self.send_header('Access-Control-Allow-Origin', '*')
+            self.send_header('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
+            self.send_header('Access-Control-Allow-Headers', '*')
+            self.end_headers()
+            import json
+            self.wfile.write(json.dumps({"sucesso": True, "arquivos": itens}, ensure_ascii=False).encode('utf-8'))
+        except Exception as e:
+            self._send_json({"sucesso": False, "erro": str(e)}, status=500)
+
+    def handle_api_jt_abrir_portal_vip(self):
+        """
+        Aciona o Agente Local J&T na porta 8899.
+        Se o serviço local 8899 estiver ativo, despacha via HTTP evitando abrir processos redundantes.
+        Se o serviço 8899 não estiver rodando, inicia com verificação estrita de instância única.
+        """
+        try:
+            import subprocess
+            import sys
+            import os
+            import urllib.request
+            import json
+
+            body = self._read_body()
+            job_id = body.get("job_id")
+            modo = body.get("modo", "lote")
+
+            # 1. Tentar despachar diretamente para o Agente Local (porta 8899)
+            url_agente = "http://127.0.0.1:8899/executar_lote" if modo == "lote" else "http://127.0.0.1:8899/diagnostico"
+            try:
+                payload = json.dumps({"job_id": job_id}).encode("utf-8") if modo == "lote" else b"{}"
+                req = urllib.request.Request(url_agente, data=payload, headers={"Content-Type": "application/json"})
+                with urllib.request.urlopen(req, timeout=3) as resp:
+                    resp_data = json.loads(resp.read().decode("utf-8"))
+                    self._send_json(resp_data)
+                    return
+            except urllib.error.HTTPError as he:
+                if he.code == 409:
+                    err_msg = json.loads(he.read().decode("utf-8")).get("erro", "Agente local já está processando outro lote.")
+                    self._send_json({"sucesso": False, "erro": err_msg}, status=409)
+                    return
+            except Exception:
+                # Serviço 8899 não está respondendo, prosseguir para inicialização assistida
+                pass
+
+            # 2. Verificar se já existe outro processo usando o perfil dedicado antes de disparar
+            perfil_dir = os.path.join(os.environ.get("LOCALAPPDATA", "C:\\temp"), "DRP_JT_Agent_Dedicated")
+            lock_path = os.path.join(perfil_dir, "lockfile")
+            
+            # Se o lockfile estiver aberto e travado por outro Chrome, não tentar abrir simultaneamente
+            if os.path.exists(lock_path):
+                try:
+                    with open(lock_path, "r+b"):
+                        pass
+                except IOError:
+                    self._send_json({
+                        "sucesso": False,
+                        "erro": "O perfil do Google Chrome já está em uso por outra janela da J&T Express. Conclua ou feche a janela anterior antes de iniciar novo lote."
+                    }, status=409)
+                    return
+
+            agent_script = os.path.join(os.path.dirname(__file__), "agent_jt", "jt_local_agent.py")
+            log_agent = os.path.join(os.path.dirname(__file__), "agent_jt", "agent_runner.log")
+            
+            cmd = [sys.executable, agent_script, "--modo", modo]
+            if job_id:
+                cmd.extend(["--job_id", str(job_id)])
+
+            out_file = open(log_agent, "a", encoding="utf-8")
+            
+            DETACHED_PROCESS = 0x00000008
+            CREATE_NEW_PROCESS_GROUP = 0x00000200
+
+            p = subprocess.Popen(
+                cmd,
+                stdout=out_file,
+                stderr=subprocess.STDOUT,
+                creationflags=DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP,
+                close_fds=True
+            )
+            self._send_json({
+                "sucesso": True,
+                "pid": p.pid,
+                "job_id": job_id,
+                "modo": modo,
+                "mensagem": f"Agente Local J&T iniciado com sucesso para o lote {job_id or 'avulso'}."
+            })
+        except Exception as e:
+            print(f"[API JT VIP AGENTE] Erro: {e}")
+            self._send_json({"sucesso": False, "erro": str(e)}, status=500)
+
+    def handle_api_jt_abrir_pasta_xmls(self):
+        try:
+            from services.jt_automacao_service import JtAutomacaoService
+            res = JtAutomacaoService.abrir_pasta_xmls()
+            self._send_json(res)
+        except Exception as e:
+            print(f"[API JT PASTA] Erro: {e}")
+            self._send_json({"sucesso": False, "erro": str(e)}, status=500)
 
 
     def handle_api_assinaturas_excluir_pedido_proximo_envio(self):
