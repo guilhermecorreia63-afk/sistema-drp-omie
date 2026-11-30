@@ -1294,6 +1294,19 @@ class JtLocalAgent:
                         jms=jms_item,
                         pdf_baixado=True
                     )
+                    # Salvar PDF Base64 no Turso DB com expiração de 30 dias e limpar expirados
+                    try:
+                        import base64
+                        with open(caminho_ind, "rb") as f_b64:
+                            b64_pdf = base64.b64encode(f_b64.read()).decode("utf-8")
+                        from services.correios_hub_service import execute_turso_query
+                        execute_turso_query(
+                            "UPDATE prepostagens SET rotulo_pdf_base64 = ?, arquivo_expires_at = datetime('now', '+30 days') WHERE codigo_objeto = ? OR (pedido = ? AND ? != '')",
+                            [b64_pdf, jms_item or "", num_ped or "", num_ped or ""]
+                        )
+                        execute_turso_query("UPDATE prepostagens SET rotulo_pdf_base64 = NULL WHERE arquivo_expires_at IS NOT NULL AND arquivo_expires_at < datetime('now')")
+                    except Exception as eB64:
+                        logger.warning(f"Aviso ao salvar PDF Base64 no Turso: {eB64}")
                     total_recuperados += 1
                     logger.info(f"Etiqueta {idx+1}/{len(reader.pages)} vinculada com sucesso: Pedido={num_ped}, NF={num_nf_final}, JMS={jms_item}")
 

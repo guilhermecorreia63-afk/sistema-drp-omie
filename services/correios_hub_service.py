@@ -1738,7 +1738,7 @@ class CorreiosHubService:
                     SELECT id, pedido, numero_nf, chave_nfe, id_prepostagem, codigo_objeto, id_recibo_atual,
                            servico, destinatario, cidade, uf, cep, status_rotulo, status_impressao, cancelado, created_at,
                            dados_fiscais_json, cpf_cnpj_destinatario, logradouro, numero, complemento, bairro, obs_entrega,
-                           valor_frete, status_entrega, tipo_item, descricao_avulsa
+                           valor_frete, status_entrega, tipo_item, descricao_avulsa, rotulo_pdf_base64
                     FROM prepostagens
                     WHERE cancelado = 0
                     ORDER BY id DESC LIMIT 150
@@ -1772,7 +1772,8 @@ class CorreiosHubService:
                         "valor_frete": float(_cell_val(r[23]) or 0.0) if len(r) > 23 else 0.0,
                         "status_entrega": _cell_val(r[24]) if len(r) > 24 else "EM_COLETA",
                         "tipo_item": _cell_val(r[25]) if len(r) > 25 else "PEDIDO",
-                        "descricao_avulsa": _cell_val(r[26]) if len(r) > 26 else ""
+                        "descricao_avulsa": _cell_val(r[26]) if len(r) > 26 else "",
+                        "rotulo_pdf_base64": _cell_val(r[27]) if len(r) > 27 else None
                     })
                 return 200, {"prepostagens": prepostagens}
 

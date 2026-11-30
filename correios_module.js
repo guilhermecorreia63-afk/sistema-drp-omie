@@ -2154,7 +2154,12 @@ async function obterPdfRotulo(item, btnElement = null) {
     const numPed = item.pedido || item.dadosPedido?.numero_pedido || item.numero_pedido || "";
     const numNf = item.numero_nf || item.dadosPedido?.numero_nf || "";
 
-    // 1. Tentar primeiro resgatar o PDF oficial baixado pelo Agente Local em data/etiquetas_jt
+    // 0. Tentar primeiro resgatar o PDF salvo no banco Turso DB (rotulo_pdf_base64)
+    if (item.rotulo_pdf_base64 && String(item.rotulo_pdf_base64).length > 50) {
+      return item.rotulo_pdf_base64;
+    }
+
+    // 1. Tentar resgatar o PDF oficial baixado pelo Agente Local em data/etiquetas_jt
     try {
       const termoArq = numPed || numNf || billCode;
       if (termoArq) {
