@@ -1296,7 +1296,10 @@ class JtLocalAgent:
                     )
                     # Salvar PDF Base64 no Turso DB com expiração de 30 dias e limpar expirados
                     try:
-                        import base64
+                        import base64, sys
+                        _raiz_proj = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+                        if _raiz_proj not in sys.path:
+                            sys.path.insert(0, _raiz_proj)
                         with open(caminho_ind, "rb") as f_b64:
                             b64_pdf = base64.b64encode(f_b64.read()).decode("utf-8")
                         from services.correios_hub_service import execute_turso_query
