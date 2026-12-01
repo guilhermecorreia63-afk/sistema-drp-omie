@@ -1427,9 +1427,63 @@ class CorreiosHubService:
                 except Exception as e_tab:
                     logger.warning(f"Erro ao consultar tabela_frete_propria: {e_tab}")
 
+                # 1b. Tabela J&T Express (Origem CE - data/jt_tabela_ce.json)
+                try:
+                    jt_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "data", "jt_tabela_ce.json")
+                    if os.path.exists(jt_path):
+                        with open(jt_path, "r", encoding="utf-8") as f_jt:
+                            jt_data = json.load(f_jt)
+                        cep_int = int(cep_dest)
+                        geo_match = None
+                        risco_match = 0
+                        for ci, cf, geo, ris in jt_data.get("faixas", []):
+                            if ci <= cep_int <= cf:
+                                geo_match = geo
+                                risco_match = ris
+                                break
+                        if geo_match and geo_match in jt_data.get("precos", {}):
+                            tab_g = jt_data["precos"][geo_match]
+                            pesos_ord = sorted(float(k) for k in tab_g.keys())
+                            val_base = None
+                            for p_lim in pesos_ord:
+                                if peso_kg <= p_lim:
+                                    val_base = float(tab_g[str(p_lim)])
+                                    break
+                            if val_base is None and pesos_ord:
+                                max_p = pesos_ord[-1]
+                                val_base = float(tab_g[str(max_p)])
+                                exc = max(0.0, peso_kg - max_p)
+                                adic = float(jt_data.get("adicional", {}).get(geo_match) or 0.0)
+                                val_base += exc * adic
+                            if val_base is not None:
+                                adv = valor_nf * (0.004 if risco_match else 0.002)
+                                gris = valor_nf * (0.010 if risco_match else 0.004)
+                                total_jt = round(val_base + adv + gris, 2)
+                                cotacoes.append({
+                                    "transportadora": "J&T Express",
+                                    "servico": f"Standard ({geo_match})",
+                                    "valor": total_jt,
+                                    "prazo_dias": 3 if "CE-" in geo_match else 6,
+                                    "origem": "Tabela J&T Matriz CE"
+                                })
+                except Exception as e_jt:
+                    logger.warning(f"Erro ao cotar J&T tabela: {e_jt}")
+
                 # 2. Correios API Preço v3 (PAC 03298 e SEDEX 03220)
                 try:
-                    tok = CorreiosHubService.get_cws_token()
+                    cws_user = os.getenv("CORREIOS_CWS_USER") or os.getenv("CORREIOS_USER") or ""
+                    cws_pass = os.getenv("CORREIOS_CWS_PASSWORD") or os.getenv("CORREIOS_PASS") or ""
+                    cws_cartao = os.getenv("CORREIOS_CARTAO_POSTAGEM") or ""
+                    tok = None
+                    if cws_user and cws_pass and cws_cartao:
+                        r_tok = requests.post(
+                            "https://api.correios.com.br/token/v1/autentica/cartaopostagem",
+                            auth=(cws_user, cws_pass),
+                            json={"numero": cws_cartao},
+                            timeout=8,
+                        )
+                        if r_tok.status_code in (200, 201):
+                            tok = (r_tok.json() or {}).get("token")
                     if tok:
                         cep_orig = "61700000"
                         peso_g = str(max(100, int(round(peso_kg * 1000))))
