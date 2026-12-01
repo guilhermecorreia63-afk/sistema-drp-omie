@@ -1482,6 +1482,7 @@ class CorreiosHubService:
                                 "coProduto": cod_p,
                                 "nuRequisicao": str(idx_p + 1),
                                 "nuContrato": contrato_cor,
+                                "nuDR": 12,
                                 "cepOrigem": cep_orig,
                                 "cepDestino": cep_dest,
                                 "psObjeto": peso_g,
