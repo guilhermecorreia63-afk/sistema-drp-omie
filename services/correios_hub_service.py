@@ -1469,54 +1469,79 @@ class CorreiosHubService:
                 except Exception as e_jt:
                     logger.warning(f"Erro ao cotar J&T tabela: {e_jt}")
 
-                # 2. Correios API Preço v3 (PAC 03298, SEDEX 03220, MINI ENVIOS 04227)
+                # 2. Correios API Preço v3 + Prazo v3 (PAC 03298, SEDEX 03220, MINI ENVIOS 04227)
                 try:
-                    cws_user = os.getenv("CORREIOS_USERNAME_PORTALPOSTAL") or os.getenv("CORREIOS_CWS_USER") or ""
-                    cws_pass = os.getenv("CORREIOS_PASSWORD_PORTALPOSTAL") or os.getenv("CORREIOS_CWS_PASSWORD") or ""
-                    cws_cartao = os.getenv("CARTAO_POSTAGEM_CORREIOS") or os.getenv("CORREIOS_CARTAO_POSTAGEM") or ""
-                    tok = None
-                    if cws_user and cws_pass and cws_cartao:
-                        r_tok = requests.post(
-                            "https://api.correios.com.br/token/v1/autentica/cartaopostagem",
-                            auth=(cws_user, cws_pass),
-                            json={"numero": cws_cartao},
-                            timeout=8,
-                        )
-                        if r_tok.status_code in (200, 201):
-                            tok = (r_tok.json() or {}).get("token")
+                    tok = os.getenv("CWS_TOKEN_SRO") or ""
+                    contrato_cor = os.getenv("CONTRATO_CORREIOS") or ""
                     if tok:
                         cep_orig = "61700000"
                         peso_g = str(max(100, int(round(peso_kg * 1000))))
-                        for cod_prod, nome_prod in [("03298", "PAC"), ("03220", "SEDEX"), ("04227", "MINI ENVIOS")]:
-                            try:
-                                r_cor = requests.get(
-                                    f"https://api.correios.com.br/preco/v1/nacional/{cod_prod}",
-                                    params={
-                                        "cepOrigem": cep_orig,
-                                        "cepDestino": cep_dest,
-                                        "psObjeto": peso_g,
-                                        "tpObjeto": "2",
-                                        "comprimento": "20",
-                                        "largura": "16",
-                                        "altura": "10",
-                                    },
-                                    headers={"Authorization": f"Bearer {tok}"},
-                                    timeout=8,
-                                )
-                                if r_cor.status_code == 200:
-                                    d_cor = r_cor.json() or {}
-                                    pc_str = str(d_cor.get("pcFinal") or d_cor.get("pcBase") or "0").replace(",", ".")
+                        prods_cor = [("03298", "PAC"), ("03220", "SEDEX"), ("04227", "MINI ENVIOS")]
+                        params_preco = [
+                            {
+                                "coProduto": cod_p,
+                                "nuRequisicao": str(idx_p + 1),
+                                "nuContrato": contrato_cor,
+                                "cepOrigem": cep_orig,
+                                "cepDestino": cep_dest,
+                                "psObjeto": peso_g,
+                                "tpObjeto": "2",
+                                "comprimento": "20",
+                                "largura": "16",
+                                "altura": "10",
+                            }
+                            for idx_p, (cod_p, _) in enumerate(prods_cor)
+                        ]
+                        r_cor = requests.post(
+                            "https://api.correios.com.br/preco/v1/nacional",
+                            json={"idLote": "1", "parametrosProduto": params_preco},
+                            headers={"Authorization": f"Bearer {tok}", "Content-Type": "application/json"},
+                            timeout=10,
+                        )
+                        prazos_map = {}
+                        try:
+                            r_prz = requests.post(
+                                "https://api.correios.com.br/prazo/v1/nacional",
+                                json={
+                                    "idLote": "1",
+                                    "parametrosPrazo": [
+                                        {
+                                            "coProduto": cod_p,
+                                            "nuRequisicao": str(idx_p + 1),
+                                            "cepOrigem": cep_orig,
+                                            "cepDestino": cep_dest,
+                                            "dataPostagem": datetime.now().strftime("%Y-%m-%d"),
+                                        }
+                                        for idx_p, (cod_p, _) in enumerate(prods_cor)
+                                    ],
+                                },
+                                headers={"Authorization": f"Bearer {tok}", "Content-Type": "application/json"},
+                                timeout=8,
+                            )
+                            if r_prz.status_code == 200:
+                                for item_pz in (r_prz.json() or []):
+                                    if item_pz.get("coProduto") and item_pz.get("prazoEntrega"):
+                                        prazos_map[item_pz["coProduto"]] = int(item_pz["prazoEntrega"])
+                        except Exception:
+                            pass
+
+                        if r_cor.status_code == 200:
+                            nome_map = dict(prods_cor)
+                            for item_pc in (r_cor.json() or []):
+                                cod_p = item_pc.get("coProduto")
+                                pc_str = str(item_pc.get("pcFinal") or item_pc.get("pcBase") or "0").replace(",", ".")
+                                try:
                                     val_cor = float(pc_str)
-                                    if val_cor > 0:
-                                        cotacoes.append({
-                                            "transportadora": "Correios",
-                                            "servico": nome_prod,
-                                            "valor": round(val_cor, 2),
-                                            "prazo_dias": int(d_cor.get("prazoEntrega") or (7 if nome_prod == "PAC" else 3)),
-                                            "origem": "API Oficial Correios"
-                                        })
-                            except Exception:
-                                pass
+                                except Exception:
+                                    val_cor = 0.0
+                                if val_cor > 0 and cod_p in nome_map:
+                                    cotacoes.append({
+                                        "transportadora": "Correios",
+                                        "servico": nome_map[cod_p],
+                                        "valor": round(val_cor, 2),
+                                        "prazo_dias": prazos_map.get(cod_p, 7 if cod_p == "03298" else 3),
+                                        "origem": "API Oficial Correios"
+                                    })
                 except Exception as e_cor:
                     logger.warning(f"Erro ao cotar Correios API: {e_cor}")
 
