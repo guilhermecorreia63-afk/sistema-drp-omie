@@ -2938,10 +2938,11 @@ class CorreiosHubService:
         if ids_pre or cods_obj:
             url = "https://api.correios.com.br/prepostagem/v1/prepostagens/assincrona"
             payload_fetch = {"idsPrePostagens": ids_pre} if ids_pre else {"codigosObjetos": cods_obj}
-        elif id_pre:
+        elif id_pre and not re.match(r"^[A-Z]{2}\d{9}[A-Z]{2}$", str(id_pre).strip().upper()):
             url = f"https://api.correios.com.br/prepostagem/v1/prepostagens/{id_pre}?idCorreiosSolicitanteCancelamento={solicitante}"
-        elif cod_obj:
-            url = f"https://api.correios.com.br/prepostagem/v1/prepostagens/objeto/{cod_obj}?idCorreiosSolicitanteCancelamento={solicitante}"
+        elif cod_obj or id_pre:
+            alvo_obj = (cod_obj or id_pre).strip().upper()
+            url = f"https://api.correios.com.br/prepostagem/v1/prepostagens/objeto/{alvo_obj}?idCorreiosSolicitanteCancelamento={solicitante}"
         else:
             return 400, {"error": "Informe idPrePostagem ou codigoObjeto."}
 
