@@ -10300,7 +10300,7 @@ function renderizarTabelaRastreios(lista) {
         );
 
         let badgeStatus = `<span class="badge" style="background: rgba(56, 189, 248, 0.15); color: #38bdf8; border: 1px solid rgba(56,189,248,0.3); font-size: 0.72rem; white-space: nowrap;"><i class="fa-solid fa-truck-fast"></i> Em Trânsito</span>`;
-        if (st.includes('ENTREG')) {
+        if (st.includes('ENTREG') || st.includes('ASSINATURA') || st.includes('FINALIZADO')) {
             badgeStatus = `<span class="badge" style="background: rgba(16, 185, 129, 0.15); color: #34d399; border: 1px solid rgba(16,185,129,0.3); font-size: 0.72rem; white-space: nowrap;"><i class="fa-solid fa-circle-check"></i> Entregue</span>`;
         } else if (isJT) {
             badgeStatus = `<span class="badge" style="background: rgba(249, 115, 22, 0.15); color: #fb923c; border: 1px solid rgba(249,115,22,0.3); font-size: 0.72rem; white-space: nowrap;"><i class="fa-solid fa-truck-ramp-box"></i> Enviado</span>`;
@@ -10382,7 +10382,7 @@ function renderizarTabelaRastreios(lista) {
         `;
 
         if (isEntregaPropria || isJT) {
-            if (st.includes('ENTREG')) {
+            if (st.includes('ENTREG') || st.includes('ASSINATURA') || st.includes('FINALIZADO')) {
                 acaoBtn = `
                     <button class="btn btn-xs" onclick="alternarStatusEntregaPropria(${r.id}, 'Enviado')" style="background: rgba(148, 163, 184, 0.15); border: 1px solid rgba(148,163,184,0.3); color: #94a3b8; border-radius: 4px; padding: 4px 8px; font-size: 0.72rem; margin-right: 4px; cursor: pointer;" title="Voltar para status Enviado">
                         <i class="fa-solid fa-rotate-left"></i> Desmarcar
