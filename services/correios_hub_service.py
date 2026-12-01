@@ -1383,6 +1383,34 @@ class CorreiosHubService:
                 dados_fiscais_str = json.dumps(dados_fiscais, ensure_ascii=False) if isinstance(dados_fiscais, (dict, list)) else (str(dados_fiscais) if dados_fiscais else None)
 
                 obs_entrega_val = b.get("obs_entrega") or ""
+
+                # Enriquecer destinatário e endereço automaticamente a partir de omie_expedicoes_prata se vier vazio
+                if not b.get("destinatario") or str(b.get("destinatario")).strip() in ("", "Cliente", "-"):
+                    ch_busca = str(b.get("chave_nfe") or "").strip()
+                    ped_busca = str(b.get("pedido") or "").strip()
+                    nf_busca = str(b.get("numero_nf") or "").strip().lstrip("0")
+                    res_enr = execute_turso_query(
+                        """
+                        SELECT cliente_nome, cliente_cpf_cnpj, logradouro, numero, complemento, bairro, cidade, uf, cep
+                        FROM omie_expedicoes_prata
+                        WHERE (chave_nfe = ? AND ? != '')
+                           OR (numero_pedido = ? AND ? != '')
+                           OR (LTRIM(numero_nf, '0') = ? AND ? != '')
+                        ORDER BY id DESC LIMIT 1
+                        """,
+                        [ch_busca, ch_busca, ped_busca, ped_busca, nf_busca, nf_busca]
+                    )
+                    if res_enr and res_enr.get("rows"):
+                        r_e = res_enr["rows"][0]
+                        b["destinatario"] = _cell_val(r_e[0]) or b.get("destinatario")
+                        b["cpf_cnpj_destinatario"] = _cell_val(r_e[1]) or b.get("cpf_cnpj_destinatario")
+                        b["logradouro"] = _cell_val(r_e[2]) or b.get("logradouro")
+                        b["numero"] = _cell_val(r_e[3]) or b.get("numero")
+                        b["complemento"] = _cell_val(r_e[4]) or b.get("complemento")
+                        b["bairro"] = _cell_val(r_e[5]) or b.get("bairro")
+                        b["cidade"] = _cell_val(r_e[6]) or b.get("cidade")
+                        b["uf"] = _cell_val(r_e[7]) or b.get("uf")
+                        b["cep"] = _cell_val(r_e[8]) or b.get("cep")
                 v_frete = float(b.get("valor_frete") or 0.0)
                 t_item = str(b.get("tipo_item") or "PEDIDO")
                 desc_avulsa = str(b.get("descricao_avulsa") or "")
