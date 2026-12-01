@@ -1520,19 +1520,49 @@ class CorreiosHubService:
                 except Exception as e_cor:
                     logger.warning(f"Erro ao cotar Correios API: {e_cor}")
 
-                # 3. Total Express API (se configurado)
+                # 3. Total Express API (webservice_calculo_frete_v2.php)
                 try:
-                    from services.total_express_service import TotalExpressService
-                    if hasattr(TotalExpressService, "cotar_frete"):
-                        res_te = TotalExpressService.cotar_frete(cep_dest, peso_kg, valor_nf)
-                        if res_te and res_te.get("sucesso") and res_te.get("valor"):
-                            cotacoes.append({
-                                "transportadora": "Total Express",
-                                "servico": res_te.get("servico") or "EXP",
-                                "valor": round(float(res_te["valor"]), 2),
-                                "prazo_dias": int(res_te.get("prazo") or 5),
-                                "origem": "API Oficial Total Express"
-                            })
+                    te_user = os.getenv("TOTAL_EXPRESS_USER") or ""
+                    te_pass = os.getenv("TOTAL_EXPRESS_PASSWORD") or ""
+                    if te_user and te_pass:
+                        import base64 as _b64
+                        auth_b64 = _b64.b64encode(f"{te_user}:{te_pass}".encode("utf-8")).decode("utf-8")
+                        peso_fmt = f"{peso_kg:.2f}".replace(".", ",")
+                        val_fmt = f"{valor_nf:.2f}".replace(".", ",")
+                        for tipo_srv in ("EXP", "STD"):
+                            xml_te = f"""<soapenv:Envelope xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:urn="urn:calcularFrete">
+  <soapenv:Header/>
+  <soapenv:Body>
+    <urn:calcularFrete soapenv:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">
+      <calcularFreteRequest xsi:type="web:calcularFreteRequest" xmlns:web="http://edi.totalexpress.com.br/soap/webservice_calculo_frete.total">
+        <TipoServico xsi:type="xsd:string">{tipo_srv}</TipoServico>
+        <CepDestino xsi:type="xsd:nonNegativeInteger">{int(cep_dest)}</CepDestino>
+        <Peso xsi:type="xsd:string">{peso_fmt}</Peso>
+        <ValorDeclarado xsi:type="xsd:string">{val_fmt}</ValorDeclarado>
+        <TipoEntrega xsi:type="xsd:nonNegativeInteger">0</TipoEntrega>
+      </calcularFreteRequest>
+    </urn:calcularFrete>
+  </soapenv:Body>
+</soapenv:Envelope>"""
+                            r_te = requests.post(
+                                "https://edi.totalexpress.com.br/webservice_calculo_frete_v2.php",
+                                data=xml_te.encode("utf-8"),
+                                headers={"Content-Type": "text/xml", "Authorization": f"Basic {auth_b64}"},
+                                timeout=8,
+                            )
+                            if r_te.status_code == 200 and "<CodigoProc" in r_te.text and ">1<" in r_te.text:
+                                m_val = re.search(r"<ValorServico[^>]*>([^<]+)</ValorServico>", r_te.text)
+                                m_prz = re.search(r"<Prazo[^>]*>([^<]+)</Prazo>", r_te.text)
+                                if m_val:
+                                    val_te = float(m_val.group(1).strip().replace(".", "").replace(",", "."))
+                                    prz_te = int(m_prz.group(1).strip()) if m_prz else 5
+                                    cotacoes.append({
+                                        "transportadora": "Total Express",
+                                        "servico": "Expresso (EXP)" if tipo_srv == "EXP" else "Standard (STD)",
+                                        "valor": round(val_te, 2),
+                                        "prazo_dias": prz_te,
+                                        "origem": "API Oficial Total Express"
+                                    })
                 except Exception as e_te:
                     logger.warning(f"Erro ao cotar Total Express: {e_te}")
 
