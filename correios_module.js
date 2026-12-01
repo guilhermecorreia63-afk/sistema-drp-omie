@@ -6900,3 +6900,58 @@ async function salvarApenasAlteracaoModal() {
   alert("✅ Alterações salvas com sucesso!");
 }
 window.salvarApenasAlteracaoModal = salvarApenasAlteracaoModal;
+
+async function cotarFreteProprioAba10() {
+  const cep = (document.getElementById("aba10Cep")?.value || "").replace(/\D/g, "");
+  const peso = parseFloat(document.getElementById("aba10Peso")?.value) || 1.0;
+  const valorNf = parseFloat(document.getElementById("aba10ValorNf")?.value) || 100.0;
+  const btn = document.getElementById("btnCotarProprioAba10");
+  const container = document.getElementById("aba10ResultadoCotacao");
+
+  if (!cep || cep.length !== 8) {
+    alert("Informe um CEP válido com 8 dígitos.");
+    return;
+  }
+  if (btn) { btn.disabled = true; btn.textContent = "⏳ Cotando..."; }
+  if (container) container.innerHTML = `<p style="color:#94a3b8;text-align:center;padding:24px;">Consultando tabelas próprias e APIs oficiais...</p>`;
+
+  try {
+    const res = await fetch(`/.netlify/functions/turso-db?action=cotar_frete_proprio&cep=${cep}&peso=${peso}&valor_nf=${valorNf}`);
+    const data = await safeFetchJson(res);
+    const cotacoes = (data && data.cotacoes) || [];
+    if (!cotacoes.length) {
+      if (container) container.innerHTML = `<p style="color:#f59e0b;text-align:center;padding:24px;">Nenhuma transportadora retornou cotação para o CEP ${cep} e peso ${peso} kg.</p>`;
+      return;
+    }
+    const rowsHtml = cotacoes.map((c, idx) => `
+      <tr style="border-bottom: 1px solid #334155; ${idx === 0 ? 'background: rgba(16, 185, 129, 0.08);' : ''}">
+        <td style="padding: 12px; color: #f8fafc; font-weight: 600;">${c.transportadora} ${idx === 0 ? '<span style="background:#10b981;color:#022c22;font-size:0.7rem;padding:2px 6px;border-radius:4px;margin-left:6px;">MAIS BARATO</span>' : ''}</td>
+        <td style="padding: 12px; color: #cbd5e1;">${c.servico}</td>
+        <td style="padding: 12px; color: #38bdf8; font-weight: 700;">R$ ${Number(c.valor).toFixed(2).replace('.', ',')}</td>
+        <td style="padding: 12px; color: #cbd5e1;">${c.prazo_dias} dia(s) úteis</td>
+        <td style="padding: 12px; color: #94a3b8; font-size: 0.82rem;">${c.origem}</td>
+      </tr>
+    `).join("");
+    if (container) {
+      container.innerHTML = `
+        <table style="width: 100%; border-collapse: collapse; background: #1e293b; border-radius: 8px; overflow: hidden;">
+          <thead>
+            <tr style="background: #0f172a; color: #94a3b8; text-align: left; font-size: 0.8rem; text-transform: uppercase;">
+              <th style="padding: 12px;">Transportadora</th>
+              <th style="padding: 12px;">Serviço / Faixa</th>
+              <th style="padding: 12px;">Valor</th>
+              <th style="padding: 12px;">Prazo</th>
+              <th style="padding: 12px;">Fonte</th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+      `;
+    }
+  } catch (err) {
+    if (container) container.innerHTML = `<p style="color:#ef4444;text-align:center;padding:24px;">Erro ao cotar: ${err.message}</p>`;
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "⚡ Cotar Todas Transportadoras"; }
+  }
+}
+window.cotarFreteProprioAba10 = cotarFreteProprioAba10;

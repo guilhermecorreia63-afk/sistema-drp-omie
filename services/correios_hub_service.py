@@ -932,23 +932,48 @@ class CorreiosHubService:
                         p.id, p.pedido, p.numero_nf, p.destinatario, p.cidade, p.uf,
                         CASE WHEN UPPER(p.servico) IN ('EXP', 'STD') THEN 'TOTAL_EXPRESS' ELSE p.servico END as servico,
                         p.status_entrega, p.valor_frete, p.created_at,
-                        ROUND((julianday('now') - julianday(p.created_at)), 1) as dias_aberto
+                        ROUND((julianday('now') - julianday(p.created_at)), 1) as dias_aberto,
+                        p.codigo_objeto
                     FROM prepostagens p
                     WHERE p.cancelado = 0 {where_sla_transp}
                       AND (p.status_entrega = 'EM_COLETA' OR p.status_entrega = 'EM_TRANSPORTE')
-                      AND NOT EXISTS (
-                        SELECT 1 FROM fretes_transportadoras_faturados f
-                        WHERE f.codigo_rastreio = p.codigo_objeto
-                          AND (UPPER(f.status_operacao) LIKE '%ENTREG%' OR UPPER(f.status_operacao) LIKE '%ASSINATURA%' OR UPPER(f.status_operacao) LIKE '%FINALIZADO%')
-                      )
                       AND (
                         ((p.servico IN ('ENTREGA_PROPRIA', 'SOUZA_TRANSLATINO') OR p.servico LIKE '%SOUZA%') AND (julianday('now') - julianday(p.created_at)) >= 2.0)
                         OR
                         ((p.servico NOT IN ('ENTREGA_PROPRIA', 'SOUZA_TRANSLATINO') AND p.servico NOT LIKE '%SOUZA%') AND (julianday('now') - julianday(p.created_at)) >= 7.0)
                       )
                     ORDER BY dias_aberto DESC
-                    LIMIT 30
+                    LIMIT 50
                 """)
+                entregues_set = set()
+                try:
+                    df_ent = db.executar_query("""
+                        SELECT codigo_rastreio FROM fretes_transportadoras_faturados
+                        WHERE UPPER(status_operacao) LIKE '%ENTREG%'
+                           OR UPPER(status_operacao) LIKE '%ASSINATURA%'
+                           OR UPPER(status_operacao) LIKE '%FINALIZADO%'
+                    """)
+                    if df_ent is not None and not df_ent.empty:
+                        entregues_set = set(str(x).strip().upper() for x in df_ent["codigo_rastreio"].dropna().tolist())
+                except Exception:
+                    pass
+                pendencias_antigas = [
+                    {
+                        "id": int(_cell_val(r[0])),
+                        "pedido": str(_cell_val(r[1]) or ""),
+                        "numero_nf": str(_cell_val(r[2]) or ""),
+                        "destinatario": str(_cell_val(r[3]) or ""),
+                        "cidade": str(_cell_val(r[4]) or ""),
+                        "uf": str(_cell_val(r[5]) or ""),
+                        "servico": str(_cell_val(r[6]) or ""),
+                        "status_entrega": str(_cell_val(r[7]) or ""),
+                        "valor_frete": float(_cell_val(r[8]) or 0.0),
+                        "data_criacao": str(_cell_val(r[9]) or ""),
+                        "dias_aberto": float(_cell_val(r[10]) or 0.0)
+                    }
+                    for r in ((q_pendencias or {}).get("rows") or [])
+                    if str(_cell_val(r[11]) or "").strip().upper() not in entregues_set
+                ][:30]
                 pendencias_antigas = [
                     {
                         "id": int(_cell_val(r[0])),
@@ -1364,6 +1389,101 @@ class CorreiosHubService:
                     for r in ((res or {}).get("rows") or [])
                 ]
                 return 200, {"success": True, "duplicados": duplicados}
+
+            # --- ACTION: cotar_frete_proprio (Motor Próprio: Souza + Impresso Módico + Correios API + Total Express) ---
+            if action == "cotar_frete_proprio":
+                cep_dest = re.sub(r"\D", "", str(b.get("cep") or (query_params.get("cep", [""])[0]) or ""))
+                peso_kg = float(b.get("peso") or (query_params.get("peso", ["1.0"])[0]) or 1.0)
+                valor_nf = float(b.get("valor_nf") or (query_params.get("valor_nf", ["100.0"])[0]) or 100.0)
+                if len(cep_dest) != 8:
+                    return 400, {"sucesso": False, "erro": "Informe um CEP válido com 8 dígitos."}
+
+                cotacoes = []
+
+                # 1. Tabela Própria Turso DB (Souza Fortaleza + Impresso Módico)
+                try:
+                    q_tab = execute_turso_query(
+                        """
+                        SELECT transportadora, nome_faixa, valor_fixo, prazo_dias
+                        FROM tabela_frete_propria
+                        WHERE ? >= cep_de AND ? <= cep_ate
+                          AND ? >= peso_de AND ? <= peso_ate
+                        ORDER BY valor_fixo ASC
+                        """,
+                        [cep_dest, cep_dest, peso_kg, peso_kg]
+                    )
+                    for r in ((q_tab or {}).get("rows") or []):
+                        tr = str(_cell_val(r[0]) or "")
+                        faixa = str(_cell_val(r[1]) or "")
+                        val = float(_cell_val(r[2]) or 0.0)
+                        prazo = int(_cell_val(r[3]) or 2)
+                        cotacoes.append({
+                            "transportadora": "Roberto Souza (Entrega Local)" if tr == "SOUZA" else "Correios (Tabela Módico)",
+                            "servico": faixa,
+                            "valor": round(val, 2),
+                            "prazo_dias": prazo,
+                            "origem": "Tabela Própria (Turso DB)"
+                        })
+                except Exception as e_tab:
+                    logger.warning(f"Erro ao consultar tabela_frete_propria: {e_tab}")
+
+                # 2. Correios API Preço v3 (PAC 03298 e SEDEX 03220)
+                try:
+                    tok = CorreiosHubService.get_cws_token()
+                    if tok:
+                        cep_orig = "61700000"
+                        peso_g = str(max(100, int(round(peso_kg * 1000))))
+                        for cod_prod, nome_prod in [("03298", "PAC"), ("03220", "SEDEX")]:
+                            try:
+                                r_cor = requests.get(
+                                    f"https://api.correios.com.br/preco/v1/nacional/{cod_prod}",
+                                    params={
+                                        "cepOrigem": cep_orig,
+                                        "cepDestino": cep_dest,
+                                        "psObjeto": peso_g,
+                                        "tpObjeto": "2",
+                                        "comprimento": "20",
+                                        "largura": "16",
+                                        "altura": "10",
+                                    },
+                                    headers={"Authorization": f"Bearer {tok}"},
+                                    timeout=8,
+                                )
+                                if r_cor.status_code == 200:
+                                    d_cor = r_cor.json() or {}
+                                    pc_str = str(d_cor.get("pcFinal") or d_cor.get("pcBase") or "0").replace(",", ".")
+                                    val_cor = float(pc_str)
+                                    if val_cor > 0:
+                                        cotacoes.append({
+                                            "transportadora": "Correios",
+                                            "servico": nome_prod,
+                                            "valor": round(val_cor, 2),
+                                            "prazo_dias": int(d_cor.get("prazoEntrega") or (7 if nome_prod == "PAC" else 3)),
+                                            "origem": "API Oficial Correios"
+                                        })
+                            except Exception:
+                                pass
+                except Exception as e_cor:
+                    logger.warning(f"Erro ao cotar Correios API: {e_cor}")
+
+                # 3. Total Express API (se configurado)
+                try:
+                    from services.total_express_service import TotalExpressService
+                    if hasattr(TotalExpressService, "cotar_frete"):
+                        res_te = TotalExpressService.cotar_frete(cep_dest, peso_kg, valor_nf)
+                        if res_te and res_te.get("sucesso") and res_te.get("valor"):
+                            cotacoes.append({
+                                "transportadora": "Total Express",
+                                "servico": res_te.get("servico") or "EXP",
+                                "valor": round(float(res_te["valor"]), 2),
+                                "prazo_dias": int(res_te.get("prazo") or 5),
+                                "origem": "API Oficial Total Express"
+                            })
+                except Exception as e_te:
+                    logger.warning(f"Erro ao cotar Total Express: {e_te}")
+
+                cotacoes.sort(key=lambda x: x["valor"])
+                return 200, {"sucesso": True, "cep": cep_dest, "peso": peso_kg, "cotacoes": cotacoes}
 
             # --- ACTION: update_expedicao_prata ---
             if action == "update_expedicao_prata":

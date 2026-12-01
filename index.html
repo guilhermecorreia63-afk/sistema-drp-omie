@@ -185,6 +185,10 @@
                         <span class="nav-icon">📱</span>
                         <span>9. App Motorista (Souza)</span>
                     </button>
+                    <button class="nav-tab" id="nav-btn-cotacao-propria" data-tab="tab-cotacao-propria" onclick="navegarParaAba('tab-cotacao-propria')" style="border-left: 3px solid #38bdf8;">
+                        <span class="nav-icon">🧮</span>
+                        <span>10. Cotação Própria</span>
+                    </button>
                 </div>
 
                 <!-- MÓDULO 4: PRODUTOS & IMPRESSÃO DE ETIQUETAS -->
@@ -547,6 +551,39 @@
                  ABA 10: APP MOBILE INDEPENDENTE MOTORISTA (ROBERTO SOUZA)
                  Acesso dedicado para o entregador gerenciar rotas e finalizar entregas
                  ========================================================================== -->
+            <section id="tab-cotacao-propria" class="tab-content">
+                <div class="card" style="background: #0f172a; border: 1px solid #334155; border-radius: 12px; padding: 24px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; flex-wrap: wrap; gap: 12px;">
+                        <div>
+                            <h2 style="margin: 0; color: #f8fafc; font-size: 1.3rem;">🧮 10. Motor Próprio de Cotações (Sem Frenet)</h2>
+                            <p style="margin: 4px 0 0 0; color: #94a3b8; font-size: 0.88rem;">Consulta simultânea: Tabela Souza (Fortaleza) + Tabela Impresso Módico + API Correios (PAC/SEDEX) + API Total Express</p>
+                        </div>
+                    </div>
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; align-items: end; margin-bottom: 20px; background: #1e293b; padding: 16px; border-radius: 10px;">
+                        <div>
+                            <label style="display: block; color: #cbd5e1; font-size: 0.8rem; margin-bottom: 4px;">CEP Destino *</label>
+                            <input type="text" id="aba10Cep" placeholder="Ex: 60842340" maxlength="9" style="width: 100%; padding: 9px 12px; border-radius: 6px; border: 1px solid #475569; background: #0f172a; color: #fff;">
+                        </div>
+                        <div>
+                            <label style="display: block; color: #cbd5e1; font-size: 0.8rem; margin-bottom: 4px;">Peso (kg) *</label>
+                            <input type="number" id="aba10Peso" value="1.0" step="0.1" min="0.1" style="width: 100%; padding: 9px 12px; border-radius: 6px; border: 1px solid #475569; background: #0f172a; color: #fff;">
+                        </div>
+                        <div>
+                            <label style="display: block; color: #cbd5e1; font-size: 0.8rem; margin-bottom: 4px;">Valor NF (R$)</label>
+                            <input type="number" id="aba10ValorNf" value="100.00" step="0.01" min="0" style="width: 100%; padding: 9px 12px; border-radius: 6px; border: 1px solid #475569; background: #0f172a; color: #fff;">
+                        </div>
+                        <div>
+                            <button type="button" id="btnCotarProprioAba10" onclick="cotarFreteProprioAba10()" class="btn" style="width: 100%; background: #0284c7; color: #fff; font-weight: 700; padding: 10px 16px; border-radius: 6px; border: none; cursor: pointer;">
+                                ⚡ Cotar Todas Transportadoras
+                            </button>
+                        </div>
+                    </div>
+                    <div id="aba10ResultadoCotacao" style="overflow-x: auto;">
+                        <p style="color: #64748b; text-align: center; padding: 24px;">Informe o CEP e o Peso acima para comparar os fretes sem depender da Frenet.</p>
+                    </div>
+                </div>
+            </section>
+
             <section id="tab-motorista-souza" class="tab-content">
                 <!-- Cabeçalho Mobile do Motorista -->
                 <div style="background: linear-gradient(135deg, #0f172a, #1e293b); border: 1px solid #334155; border-radius: 12px; padding: 16px 20px; margin-bottom: 20px; box-shadow: 0 10px 25px rgba(0,0,0,0.4);">
