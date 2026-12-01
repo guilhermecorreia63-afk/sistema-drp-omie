@@ -347,7 +347,7 @@ class PedidosAssinaturasService:
             print(f"[ASSINATURAS] Exceção ao lançar pedido Omie: {e}")
             return {"success": False, "message": f"Falha na comunicação com Omie ERP: {str(e)}"}
 
-    def sincronizar_pedidos_faturados_omie(self, dias_retroativos: int = 0, dias_atras: int = None, numero_pedido_especifico: str = None, max_paginas: int = 3) -> Dict[str, Any]:
+    def sincronizar_pedidos_faturados_omie(self, dias_retroativos: int = 7, dias_atras: int = None, numero_pedido_especifico: str = None, max_paginas: int = 10) -> Dict[str, Any]:
         """
         Consulta pedidos faturados / concluídos no Omie ERP que contenham os combos de assinatura:
         - 000223 (Kit Pão da Vida Padrão, ID 1863902383)
@@ -389,22 +389,34 @@ class PedidosAssinaturasService:
                 lista_batches = [[pv]]
             else:
                 lista_batches = []
-                for pag in range(1, max_paginas + 1):
-                    payload = {
-                        "pagina": pag,
-                        "registros_por_pagina": 50,
-                        "apenas_importado_api": "N",
-                        "filtrar_por_data_de": data_inicio,
-                        "filtrar_apenas_inclusao": "S"
-                    }
-                    res = self.client.executar("produtos/pedido/", "ListarPedidos", [payload])
-                    lista_ped = res.get("pedido_venda_produto", [])
-                    if not lista_ped:
-                        break
-                    lista_batches.append(lista_ped)
-                    tot_pags = int(res.get("total_de_paginas") or 1)
-                    if pag >= tot_pags:
-                        break
+                payload_p1 = {
+                    "pagina": 1,
+                    "registros_por_pagina": 50,
+                    "apenas_importado_api": "N",
+                    "filtrar_por_data_de": data_inicio,
+                    "filtrar_apenas_inclusao": "S"
+                }
+                res1 = self.client.executar("produtos/pedido/", "ListarPedidos", [payload_p1])
+                tot_pags = int(res1.get("total_de_paginas") or 1)
+                if tot_pags <= max_paginas:
+                    lista_ped1 = res1.get("pedido_venda_produto", [])
+                    if lista_ped1:
+                        lista_batches.append(lista_ped1)
+                    for pag in range(2, tot_pags + 1):
+                        payload = dict(payload_p1, pagina=pag)
+                        res = self.client.executar("produtos/pedido/", "ListarPedidos", [payload])
+                        lista_ped = res.get("pedido_venda_produto", [])
+                        if not lista_ped:
+                            break
+                        lista_batches.append(lista_ped)
+                else:
+                    start_pag = max(1, tot_pags - max_paginas + 1)
+                    for pag in range(tot_pags, start_pag - 1, -1):
+                        payload = dict(payload_p1, pagina=pag)
+                        res = self.client.executar("produtos/pedido/", "ListarPedidos", [payload])
+                        lista_ped = res.get("pedido_venda_produto", [])
+                        if lista_ped:
+                            lista_batches.append(lista_ped)
 
             for batch in lista_batches:
                 total_analisados += len(batch)
