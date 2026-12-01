@@ -613,21 +613,25 @@ class JtLocalAgent:
             except Exception:
                 pass
 
-            # Localização da postagem pela Chave Fiscal no DOM da tabela
-            logger.info(f"Localizando postagem pela Chave Fiscal exata na aba '{rotulo_tab}': '{chave_nfe}'...")
-            resultado_busca = page.evaluate("""(targetChave) => {
-                const selectorSpan = targetChave ? `span[title="${targetChave}"]` : null;
-                let targetSpan = selectorSpan ? document.querySelector(selectorSpan) : null;
-                
-                if (!targetSpan && targetChave) {
-                    const spans = Array.from(document.querySelectorAll('.el-table span[title]'));
-                    targetSpan = spans.find(s => (s.getAttribute('title') || '').trim() === targetChave);
-                }
-
-                if (!targetSpan && targetChave) {
-                    const cells = Array.from(document.querySelectorAll('.el-table td'));
-                    const cAlvo = cells.find(c => (c.innerText || '').includes(targetChave));
-                    if (cAlvo) targetSpan = cAlvo;
+            # Localização da postagem por Chave Fiscal, Remessa (888...), Pedido J&T ou NF no DOM da tabela
+            termos_busca = [t for t in [chave_nfe, numero_pedido, numero_nf] if t and str(t).strip()]
+            logger.info(f"Localizando postagem na aba '{rotulo_tab}' pelos termos: {termos_busca}...")
+            resultado_busca = page.evaluate("""(termos) => {
+                let targetSpan = null;
+                for (const termo of (termos || [])) {
+                    if (!termo) continue;
+                    const selectorSpan = `span[title="${termo}"]`;
+                    targetSpan = document.querySelector(selectorSpan);
+                    if (!targetSpan) {
+                        const spans = Array.from(document.querySelectorAll('.el-table span[title]'));
+                        targetSpan = spans.find(s => (s.getAttribute('title') || '').trim() === termo);
+                    }
+                    if (!targetSpan) {
+                        const cells = Array.from(document.querySelectorAll('.el-table td'));
+                        const cAlvo = cells.find(c => (c.innerText || '').includes(termo));
+                        if (cAlvo) targetSpan = cAlvo;
+                    }
+                    if (targetSpan) break;
                 }
 
                 if (!targetSpan) {
@@ -704,7 +708,7 @@ class JtLocalAgent:
                     textoLinha: rowText,
                     checkboxMarcado: checkboxMarcado
                 };
-            }""", chave_nfe or "")
+            }""", termos_busca)
 
             if resultado_busca.get("sucesso"):
                 logger.info(f"Postagem localizada com sucesso na aba '{rotulo_tab}'! Remessa: {resultado_busca.get('remessa')}")
@@ -859,7 +863,8 @@ class JtLocalAgent:
                 numero_nf=numero_nf,
                 chave_nfe=chave_nfe,
                 jms=jms_encontrado,
-                pdf_baixado=pdf_baixado
+                pdf_baixado=pdf_baixado,
+                caminho_pdf=caminho_etiqueta_pdf if pdf_baixado else None
             )
 
         status_result = "ETIQUETA_BAIXADA" if pdf_baixado else ("JMS_IDENTIFICADO" if jms_encontrado else "ERRO_RECUPERACAO_ETIQUETA")
@@ -875,7 +880,7 @@ class JtLocalAgent:
             "etapa": status_result
         }
 
-    def _salvar_prepostagem_turso(self, pedido: Optional[str], numero_nf: Optional[str], chave_nfe: Optional[str], jms: Optional[str], pdf_baixado: bool = True):
+    def _salvar_prepostagem_turso(self, pedido: Optional[str], numero_nf: Optional[str], chave_nfe: Optional[str], jms: Optional[str], pdf_baixado: bool = True, caminho_pdf: Optional[str] = None):
         """
         Salva ou atualiza a pré-postagem J&T no Turso DB com dados completos do destinatário
         extraídos dos XMLs temporários ou da consulta de expedições prata.
@@ -978,13 +983,40 @@ class JtLocalAgent:
                 "status_rotulo": "GERADO" if pdf_baixado else "PENDENTE",
                 "status_impressao": "PRONTO" if pdf_baixado else "PENDENTE"
             }
-            req = urllib.request.Request(
-                "http://127.0.0.1:8889/.netlify/functions/turso-db?action=save_prepostagem",
-                data=json.dumps(payload_turso).encode("utf-8"),
-                headers={"Content-Type": "application/json"}
-            )
-            with urllib.request.urlopen(req, timeout=5) as resp:
-                logger.info(f"Pré-postagem J&T sincronizada no Turso para Aba 2 (Pedido {pedido}, NF {numero_nf}, JMS {jms}, Dest: {dest_nome})")
+            try:
+                req = urllib.request.Request(
+                    "http://127.0.0.1:8889/.netlify/functions/turso-db?action=save_prepostagem",
+                    data=json.dumps(payload_turso).encode("utf-8"),
+                    headers={"Content-Type": "application/json"}
+                )
+                with urllib.request.urlopen(req, timeout=3) as resp:
+                    logger.info(f"Pré-postagem J&T sincronizada no Turso para Aba 2 (Pedido {pedido}, NF {numero_nf}, JMS {jms}, Dest: {dest_nome})")
+            except Exception:
+                import sys as _sys
+                _raiz = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+                if _raiz not in _sys.path:
+                    _sys.path.insert(0, _raiz)
+                from services.correios_hub_service import CorreiosHubService
+                CorreiosHubService.handle_turso_db("POST", {"action": ["save_prepostagem"]}, payload_turso)
+                logger.info(f"Pré-postagem J&T salva diretamente no Turso DB (modo nuvem/outro desktop) para Aba 2 (NF {numero_nf}, JMS {jms})")
+
+            # Se caminho_pdf foi informado, salvar também o Base64 no Turso DB (validade 30 dias)
+            if caminho_pdf and os.path.exists(caminho_pdf):
+                try:
+                    import base64 as _b64, sys as _sys2
+                    _raiz2 = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+                    if _raiz2 not in _sys2.path:
+                        _sys2.path.insert(0, _raiz2)
+                    with open(caminho_pdf, "rb") as _fp:
+                        _b64_str = _b64.b64encode(_fp.read()).decode("utf-8")
+                    from services.correios_hub_service import execute_turso_query
+                    execute_turso_query(
+                        "UPDATE prepostagens SET rotulo_pdf_base64 = ?, arquivo_expires_at = datetime('now', '+30 days') WHERE codigo_objeto = ? OR (pedido = ? AND ? != '')",
+                        [_b64_str, jms or "", pedido or "", pedido or ""]
+                    )
+                    logger.info(f"PDF Base64 salvo no Turso DB (30 dias) para JMS={jms}")
+                except Exception as ePdfB64:
+                    logger.warning(f"Aviso ao salvar PDF Base64 na recuperação: {ePdfB64}")
         except Exception as eTurso:
             logger.warning(f"Aviso ao salvar pré-postagem no Turso: {eTurso}")
 
@@ -1484,24 +1516,25 @@ class JtLocalAgent:
 
         # 2.1 Método 1: Clicar com Playwright nativo no item lateral 'Importação de XML em lote'
         try:
-            # Expandir 'Meu pedido' se estiver fechado
-            sub_meu_pedido = page.locator(".el-submenu").filter(has_text="Meu pedido").first
+            # Expandir 'Meu pedido' / 'My Order' se estiver fechado
+            import re as _re
+            sub_meu_pedido = page.locator(".el-submenu").filter(has_text=_re.compile(r"Meu pedido|My Order", _re.I)).first
             if sub_meu_pedido.count() > 0:
                 is_aberto = page.evaluate("""() => {
-                    const el = Array.from(document.querySelectorAll('.el-submenu')).find(s => (s.innerText || '').includes('Meu pedido'));
+                    const el = Array.from(document.querySelectorAll('.el-submenu')).find(s => /Meu pedido|My Order/i.test(s.innerText || ''));
                     return el && el.classList.contains('is-opened');
                 }""")
                 if not is_aberto:
                     title_btn = sub_meu_pedido.locator(".el-submenu__title").first
                     if title_btn.count() > 0:
-                        title_btn.click()
+                        title_btn.click(force=True)
                         page.wait_for_timeout(800)
 
-            # Clicar nativamente no item de menu 'Importação de XML em lote'
-            menu_item_xml = page.locator(".el-menu-item").filter(has_text="Importação de XML em lote").first
+            # Clicar nativamente no item de menu 'Importação de XML em lote' (ou 'XML')
+            menu_item_xml = page.locator(".el-menu-item").filter(has_text=_re.compile(r"Importação de XML|XML", _re.I)).first
             if menu_item_xml.count() > 0:
                 logger.info("Clicando nativamente no item de menu lateral 'Importação de XML em lote'...")
-                menu_item_xml.click()
+                menu_item_xml.click(force=True)
                 page.wait_for_timeout(2000)
         except Exception as eMenuClick:
             logger.debug(f"Aviso ao clicar no menu lateral XML: {eMenuClick}")
@@ -1513,6 +1546,15 @@ class JtLocalAgent:
                 logger.info("Clicando nativamente na aba superior 'Importação de XML em lote'...")
                 aba_superior.click()
                 page.wait_for_timeout(1500)
+        except Exception:
+            pass
+
+        # 2.3 Método 3: Fallback direto pela URL oficial de Importação de XML em lote
+        try:
+            if page.locator("button:has-text('Importar XML'), span:has-text('Importar XML')").count() == 0:
+                logger.info("Navegando diretamente para https://vip.jtjms-br.com/#/batchImport...")
+                page.goto("https://vip.jtjms-br.com/#/batchImport", wait_until="domcontentloaded", timeout=15000)
+                page.wait_for_timeout(2000)
         except Exception as eTabClick:
             logger.debug(f"Aviso ao clicar na aba superior XML: {eTabClick}")
 
@@ -1573,6 +1615,17 @@ class JtLocalAgent:
                     pass
 
             page.wait_for_timeout(1000)
+
+        # Se não encontrou de imediato, aguardar até 30s caso o operador clique manualmente em 'Importação de XML em lote'
+        if not btn_importar_elemento:
+            logger.info("Aguardando até 30s pelo botão 'Importar XML' (clique em Meu pedido -> Importação de XML em lote se necessário)...")
+            atualizar_estado("NAVEGANDO_XML", "Aguardando tela 'Importação de XML em lote'...", navegador_aberto=True, job_id=job_id)
+            for _ in range(30):
+                page.wait_for_timeout(1000)
+                loc_wait = page.locator("button:has-text('Importar XML'), span:has-text('Importar XML')").first
+                if loc_wait.count() > 0 and loc_wait.is_visible():
+                    btn_importar_elemento = loc_wait
+                    break
 
         # Se mesmo assim o botão não estiver visível na página, salvar screenshot para diagnóstico
         if not btn_importar_elemento:
