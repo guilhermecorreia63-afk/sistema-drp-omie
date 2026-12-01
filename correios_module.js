@@ -4600,6 +4600,15 @@ async function atualizarFretePrepostagemItem(idPrepostagem, novoValor, idx) {
   }
 }
 
+function selecionarCotacaoSouzaFrenet(cotacoes) {
+  if (!Array.isArray(cotacoes) || !cotacoes.length) return null;
+  return cotacoes.find(c => {
+    const s = (c.servico || "").toUpperCase();
+    const t = (c.transportadora || "").toUpperCase();
+    return s.includes("FORTALEZA") || s.includes("SOUZA") || t.includes("SOUZA") || t.includes("PERSONALIZADA") || s.includes("ENTREGA PR");
+  }) || null;
+}
+
 async function cotarFrenetLinha(idPrepostagem, cep, idx) {
   if (!cep) { alert("Este item não possui CEP para cotação."); return; }
   const cepLimpo = cep.replace(/\D/g, "");
@@ -4609,13 +4618,10 @@ async function cotarFrenetLinha(idPrepostagem, cep, idx) {
     const cotacoes = data.cotacoes || [];
     if (!cotacoes.length) throw new Error(data.error || "Nenhum frete retornado pela Frenet");
 
-    // Procura Entrega Economica / Souza (padrao R$ 11.50) ou primeira cotacao
-    let sel = cotacoes.find(c => {
-      const s = (c.servico || "").toUpperCase();
-      const t = (c.transportadora || "").toUpperCase();
-      return s.includes("ECON") || s.includes("SOUZA") || t.includes("SOUZA") || t.includes("PERSONALIZADA");
-    });
-    if (!sel) sel = cotacoes[0];
+    const sel = selecionarCotacaoSouzaFrenet(cotacoes);
+    if (!sel) {
+      throw new Error("Serviço 'Fortaleza' (Entregador Próprio / Souza) não retornado pela Frenet para este CEP.");
+    }
 
     const valFrete = parseFloat(sel.valor !== undefined ? sel.valor : (sel.preco || 11.50)) || 11.50;
     await atualizarFretePrepostagemItem(idPrepostagem, valFrete, idx);
@@ -4645,12 +4651,8 @@ async function cotarFretesPendentesFrenet() {
       const data = await safeFetchJson(res);
       const cotacoes = data.cotacoes || [];
       if (cotacoes.length > 0) {
-        let sel = cotacoes.find(c => {
-          const s = (c.servico || "").toUpperCase();
-          const t = (c.transportadora || "").toUpperCase();
-          return s.includes("ECON") || s.includes("SOUZA") || t.includes("SOUZA") || t.includes("PERSONALIZADA");
-        });
-        if (!sel) sel = cotacoes[0];
+        const sel = selecionarCotacaoSouzaFrenet(cotacoes);
+        if (!sel) continue;
         const valFrete = parseFloat(sel.valor !== undefined ? sel.valor : (sel.preco || 11.50)) || 11.50;
         await fetch("/.netlify/functions/turso-db?action=update_frete_prepostagem", {
           method: "POST",
@@ -5632,12 +5634,11 @@ async function cotarFreteAvulsoFrenet() {
       return;
     }
 
-    let sel = cotacoes.find(c => {
-      const s = (c.servico || "").toUpperCase();
-      const t = (c.transportadora || "").toUpperCase();
-      return s.includes("ECON") || s.includes("SOUZA") || t.includes("SOUZA") || t.includes("PERSONALIZADA");
-    });
-    if (!sel) sel = cotacoes[0];
+    const sel = selecionarCotacaoSouzaFrenet(cotacoes);
+    if (!sel) {
+      alert("Serviço 'Fortaleza' (Entregador Próprio / Souza) não disponível na Frenet para este CEP. Mantendo valor atual.");
+      return;
+    }
 
     const valFrete = parseFloat(sel.valor !== undefined ? sel.valor : (sel.preco || 11.50)) || 11.50;
     if (document.getElementById("abaAvulsaValorFrete")) {

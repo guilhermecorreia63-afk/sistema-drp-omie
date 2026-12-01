@@ -929,12 +929,18 @@ class CorreiosHubService:
                 # 4. Alertas de Entregas Atrasadas (> 48h para Souza; > 7 dias para transportadoras interestaduais)
                 q_pendencias = execute_turso_query(f"""
                     SELECT 
-                        p.id, p.pedido, p.numero_nf, p.destinatario, p.cidade, p.uf, p.servico, 
+                        p.id, p.pedido, p.numero_nf, p.destinatario, p.cidade, p.uf,
+                        CASE WHEN UPPER(p.servico) IN ('EXP', 'STD') THEN 'TOTAL_EXPRESS' ELSE p.servico END as servico,
                         p.status_entrega, p.valor_frete, p.created_at,
                         ROUND((julianday('now') - julianday(p.created_at)), 1) as dias_aberto
                     FROM prepostagens p
                     WHERE p.cancelado = 0 {where_sla_transp}
                       AND (p.status_entrega = 'EM_COLETA' OR p.status_entrega = 'EM_TRANSPORTE')
+                      AND NOT EXISTS (
+                        SELECT 1 FROM fretes_transportadoras_faturados f
+                        WHERE f.codigo_rastreio = p.codigo_objeto
+                          AND (UPPER(f.status_operacao) LIKE '%ENTREG%' OR UPPER(f.status_operacao) LIKE '%ASSINATURA%' OR UPPER(f.status_operacao) LIKE '%FINALIZADO%')
+                      )
                       AND (
                         ((p.servico IN ('ENTREGA_PROPRIA', 'SOUZA_TRANSLATINO') OR p.servico LIKE '%SOUZA%') AND (julianday('now') - julianday(p.created_at)) >= 2.0)
                         OR
