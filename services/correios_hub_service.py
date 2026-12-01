@@ -1359,6 +1359,39 @@ class CorreiosHubService:
                 ]
                 return 200, {"success": True, "duplicados": duplicados}
 
+            # --- ACTION: update_expedicao_prata ---
+            if action == "update_expedicao_prata":
+                ped = str(b.get("numero_pedido") or "").strip()
+                nf = str(b.get("numero_nf") or "").strip()
+                chave = str(b.get("chave_nfe") or "").strip()
+                if not (ped or nf or chave):
+                    return 400, {"error": "Informe numero_pedido, numero_nf ou chave_nfe."}
+                transp = str(b.get("transportadora") or "").strip()
+                nome = str(b.get("cliente_nome") or "").strip()
+                cep = str(b.get("cep") or "").strip()
+                logradouro = str(b.get("logradouro") or "").strip()
+                numero = str(b.get("numero") or "").strip()
+                cidade = str(b.get("cidade") or "").strip()
+                uf = str(b.get("uf") or "").strip()
+                execute_turso_query(
+                    """
+                    UPDATE omie_expedicoes_prata
+                    SET transportadora = COALESCE(NULLIF(?, ''), transportadora),
+                        transportadora_normalizada = COALESCE(NULLIF(?, ''), transportadora_normalizada),
+                        cliente_nome = COALESCE(NULLIF(?, ''), cliente_nome),
+                        cep = COALESCE(NULLIF(?, ''), cep),
+                        logradouro = COALESCE(NULLIF(?, ''), logradouro),
+                        numero = COALESCE(NULLIF(?, ''), numero),
+                        cidade = COALESCE(NULLIF(?, ''), cidade),
+                        uf = COALESCE(NULLIF(?, ''), uf)
+                    WHERE (chave_nfe = ? AND ? != '')
+                       OR (numero_pedido = ? AND ? != '')
+                       OR (numero_nf = ? AND ? != '')
+                    """,
+                    [transp, transp, nome, cep, logradouro, numero, cidade, uf, chave, chave, ped, ped, nf, nf]
+                )
+                return 200, {"success": True}
+
             # --- ACTION: save_prepostagem ---
             if action == "save_prepostagem":
                 servico = str(b.get("servico") or "PAC")

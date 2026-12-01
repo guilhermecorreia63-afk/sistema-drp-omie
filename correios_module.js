@@ -6850,7 +6850,7 @@ async function puxarPedidoEspecificoOmie() {
 }
 window.puxarPedidoEspecificoOmie = puxarPedidoEspecificoOmie;
 
-function salvarApenasAlteracaoModal() {
+async function salvarApenasAlteracaoModal() {
   if (typeof itemModalAtual !== "undefined" && itemModalAtual) {
     const transpSel = document.getElementById("modalDetTransp")?.value;
     if (transpSel) {
@@ -6869,12 +6869,33 @@ function salvarApenasAlteracaoModal() {
     if (cid) itemModalAtual.cidade = cid;
     const uf = document.getElementById("modalDetUf")?.value;
     if (uf) itemModalAtual.uf = uf;
+
+    try {
+      await fetch("/.netlify/functions/turso-db?action=update_expedicao_prata", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          numero_pedido: itemModalAtual.numero_pedido || itemModalAtual.pedido || "",
+          numero_nf: itemModalAtual.numero_nf || "",
+          chave_nfe: itemModalAtual.chave_nfe || "",
+          transportadora: transpSel || "",
+          cliente_nome: nome || "",
+          cep: cep || "",
+          logradouro: log || "",
+          numero: num || "",
+          cidade: cid || "",
+          uf: uf || ""
+        })
+      });
+    } catch (e) {
+      console.warn("Aviso ao persistir alteração no Turso:", e);
+    }
   }
   const modal = document.getElementById("modalDetalhesPedido");
   if (modal) modal.style.display = "none";
   if (typeof renderTabelaFaturados === "function") {
     renderTabelaFaturados();
   }
-  alert("✅ Alterações salvas na tela! Agora você já pode emitir normalmente.");
+  alert("✅ Alterações salvas com sucesso!");
 }
 window.salvarApenasAlteracaoModal = salvarApenasAlteracaoModal;
