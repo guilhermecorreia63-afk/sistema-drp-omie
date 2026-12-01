@@ -712,6 +712,12 @@ class JtLocalAgent:
 
             if resultado_busca.get("sucesso"):
                 logger.info(f"Postagem localizada com sucesso na aba '{rotulo_tab}'! Remessa: {resultado_busca.get('remessa')}")
+                if not chave_nfe:
+                    m_ch = re.search(r"\b(\d{44})\b", str(resultado_busca.get("textoLinha") or ""))
+                    if m_ch:
+                        chave_nfe = m_ch.group(1)
+                        if not numero_nf or numero_nf == numero_pedido:
+                            numero_nf = chave_nfe[25:34].lstrip("0") or numero_nf
                 break
 
         logger.info(f"Resultado final da localização no DOM: {resultado_busca}")
