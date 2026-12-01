@@ -1469,11 +1469,11 @@ class CorreiosHubService:
                 except Exception as e_jt:
                     logger.warning(f"Erro ao cotar J&T tabela: {e_jt}")
 
-                # 2. Correios API Preço v3 (PAC 03298 e SEDEX 03220)
+                # 2. Correios API Preço v3 (PAC 03298, SEDEX 03220, MINI ENVIOS 04227)
                 try:
-                    cws_user = os.getenv("CORREIOS_CWS_USER") or os.getenv("CORREIOS_USER") or ""
-                    cws_pass = os.getenv("CORREIOS_CWS_PASSWORD") or os.getenv("CORREIOS_PASS") or ""
-                    cws_cartao = os.getenv("CORREIOS_CARTAO_POSTAGEM") or ""
+                    cws_user = os.getenv("CORREIOS_USERNAME_PORTALPOSTAL") or os.getenv("CORREIOS_CWS_USER") or ""
+                    cws_pass = os.getenv("CORREIOS_PASSWORD_PORTALPOSTAL") or os.getenv("CORREIOS_CWS_PASSWORD") or ""
+                    cws_cartao = os.getenv("CARTAO_POSTAGEM_CORREIOS") or os.getenv("CORREIOS_CARTAO_POSTAGEM") or ""
                     tok = None
                     if cws_user and cws_pass and cws_cartao:
                         r_tok = requests.post(
@@ -1487,7 +1487,7 @@ class CorreiosHubService:
                     if tok:
                         cep_orig = "61700000"
                         peso_g = str(max(100, int(round(peso_kg * 1000))))
-                        for cod_prod, nome_prod in [("03298", "PAC"), ("03220", "SEDEX")]:
+                        for cod_prod, nome_prod in [("03298", "PAC"), ("03220", "SEDEX"), ("04227", "MINI ENVIOS")]:
                             try:
                                 r_cor = requests.get(
                                     f"https://api.correios.com.br/preco/v1/nacional/{cod_prod}",
