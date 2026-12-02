@@ -6905,6 +6905,9 @@ async function cotarFreteProprioAba10() {
   const cep = (document.getElementById("aba10Cep")?.value || "").replace(/\D/g, "");
   const peso = parseFloat(document.getElementById("aba10Peso")?.value) || 1.0;
   const valorNf = parseFloat(document.getElementById("aba10ValorNf")?.value) || 100.0;
+  const comp = parseFloat(document.getElementById("aba10Comp")?.value) || 25;
+  const larg = parseFloat(document.getElementById("aba10Larg")?.value) || 18;
+  const alt = parseFloat(document.getElementById("aba10Alt")?.value) || 8;
   const btn = document.getElementById("btnCotarProprioAba10");
   const container = document.getElementById("aba10ResultadoCotacao");
 
@@ -6916,7 +6919,7 @@ async function cotarFreteProprioAba10() {
   if (container) container.innerHTML = `<p style="color:#94a3b8;text-align:center;padding:24px;">Consultando tabelas próprias e APIs oficiais...</p>`;
 
   try {
-    const res = await fetch(`/.netlify/functions/turso-db?action=cotar_frete_proprio&cep=${cep}&peso=${peso}&valor_nf=${valorNf}`);
+    const res = await fetch(`/.netlify/functions/turso-db?action=cotar_frete_proprio&cep=${cep}&peso=${peso}&valor_nf=${valorNf}&comprimento=${comp}&largura=${larg}&altura=${alt}`);
     const data = await safeFetchJson(res);
     const cotacoes = (data && data.cotacoes) || [];
     if (!cotacoes.length) {

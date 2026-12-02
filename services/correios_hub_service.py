@@ -1422,7 +1422,7 @@ class CorreiosHubService:
                             "servico": faixa,
                             "valor": round(val, 2),
                             "prazo_dias": prazo,
-                            "origem": "Tabela Própria (Turso DB)"
+                            "origem": "Tabela contratual interna (Souza Fortaleza)" if tr == "SOUZA" else "Tabela contratual interna (Vigência 12/04/2026)"
                         })
                 except Exception as e_tab:
                     logger.warning(f"Erro ao consultar tabela_frete_propria: {e_tab}")
@@ -1463,8 +1463,8 @@ class CorreiosHubService:
                                     "transportadora": "J&T Express",
                                     "servico": f"Standard ({geo_match})",
                                     "valor": total_jt,
-                                    "prazo_dias": 3 if "CE-" in geo_match else 6,
-                                    "origem": "Tabela J&T Matriz CE"
+                                    "prazo_dias": (3 if "CE-" in geo_match else 6) + 2,
+                                    "origem": "Tabela contratual interna (Matriz CE — 21/10/2024)"
                                 })
                 except Exception as e_jt:
                     logger.warning(f"Erro ao cotar J&T tabela: {e_jt}")
@@ -1473,10 +1473,21 @@ class CorreiosHubService:
                 try:
                     tok = os.getenv("CWS_TOKEN_SRO") or ""
                     contrato_cor = os.getenv("CONTRATO_CORREIOS") or ""
-                    if tok:
+                    comp_cm = float(b.get("comprimento") or (query_params.get("comprimento", ["20"])[0]) or 20)
+                    larg_cm = float(b.get("largura") or (query_params.get("largura", ["16"])[0]) or 16)
+                    alt_cm = float(b.get("altura") or (query_params.get("altura", ["10"])[0]) or 10)
+                    peso_g_int = max(100, int(round(peso_kg * 1000)))
+                    if tok and contrato_cor:
                         cep_orig = "61700000"
-                        peso_g = str(max(100, int(round(peso_kg * 1000))))
-                        prods_cor = [("03298", "PAC"), ("03220", "SEDEX"), ("04227", "MINI ENVIOS")]
+                        prods_cor = [("03298", "PAC"), ("03220", "SEDEX")]
+                        mini_ok = (
+                            peso_g_int <= 300
+                            and 11 <= comp_cm <= 24
+                            and 6 <= larg_cm <= 16
+                            and 0.4 <= alt_cm <= 4
+                        )
+                        if mini_ok:
+                            prods_cor.append(("04227", "MINI ENVIOS"))
                         params_preco = [
                             {
                                 "coProduto": cod_p,
@@ -1485,18 +1496,18 @@ class CorreiosHubService:
                                 "nuDR": 12,
                                 "cepOrigem": cep_orig,
                                 "cepDestino": cep_dest,
-                                "psObjeto": peso_g,
+                                "psObjeto": str(peso_g_int),
                                 "tpObjeto": "2",
-                                "comprimento": "20",
-                                "largura": "16",
-                                "altura": "10",
+                                "comprimento": str(int(round(comp_cm))),
+                                "largura": str(int(round(larg_cm))),
+                                "altura": str(int(round(alt_cm))),
                             }
                             for idx_p, (cod_p, _) in enumerate(prods_cor)
                         ]
                         r_cor = requests.post(
                             "https://api.correios.com.br/preco/v1/nacional",
                             json={"idLote": "1", "parametrosProduto": params_preco},
-                            headers={"Authorization": f"Bearer {tok}", "Content-Type": "application/json"},
+                            headers={"Authorization": f"Bearer {tok}", "Content-Type": "application/json", "Accept": "application/json"},
                             timeout=10,
                         )
                         prazos_map = {}
@@ -1516,17 +1527,17 @@ class CorreiosHubService:
                                         for idx_p, (cod_p, _) in enumerate(prods_cor)
                                     ],
                                 },
-                                headers={"Authorization": f"Bearer {tok}", "Content-Type": "application/json"},
+                                headers={"Authorization": f"Bearer {tok}", "Content-Type": "application/json", "Accept": "application/json"},
                                 timeout=8,
                             )
-                            if r_prz.status_code == 200:
+                            if r_prz.status_code in (200, 206):
                                 for item_pz in (r_prz.json() or []):
                                     if item_pz.get("coProduto") and item_pz.get("prazoEntrega"):
                                         prazos_map[item_pz["coProduto"]] = int(item_pz["prazoEntrega"])
                         except Exception:
                             pass
 
-                        if r_cor.status_code == 200:
+                        if r_cor.status_code in (200, 206):
                             nome_map = dict(prods_cor)
                             for item_pc in (r_cor.json() or []):
                                 cod_p = item_pc.get("coProduto")
@@ -1541,20 +1552,23 @@ class CorreiosHubService:
                                         "servico": nome_map[cod_p],
                                         "valor": round(val_cor, 2),
                                         "prazo_dias": prazos_map.get(cod_p, 7 if cod_p == "03298" else 3),
-                                        "origem": "API Oficial Correios"
+                                        "origem": "API oficial — tempo real"
                                     })
                 except Exception as e_cor:
                     logger.warning(f"Erro ao cotar Correios API: {e_cor}")
 
                 # 3. Total Express API (webservice_calculo_frete_v2.php)
                 try:
-                    te_user = os.getenv("TOTAL_EXPRESS_USER") or ""
-                    te_pass = os.getenv("TOTAL_EXPRESS_PASSWORD") or ""
+                    te_user = os.getenv("EDI_TOTAL_EXPRESS_USER") or ""
+                    te_pass = os.getenv("EDI_TOTAL_EXPRESS_SENHA") or ""
                     if te_user and te_pass:
                         import base64 as _b64
                         auth_b64 = _b64.b64encode(f"{te_user}:{te_pass}".encode("utf-8")).decode("utf-8")
                         peso_fmt = f"{peso_kg:.2f}".replace(".", ",")
                         val_fmt = f"{valor_nf:.2f}".replace(".", ",")
+                        alt_int = max(1, int(round(alt_cm)))
+                        larg_int = max(1, int(round(larg_cm)))
+                        comp_int = max(1, int(round(comp_cm)))
                         for tipo_srv in ("EXP", "STD"):
                             xml_te = f"""<soapenv:Envelope xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:urn="urn:calcularFrete">
   <soapenv:Header/>
@@ -1566,6 +1580,9 @@ class CorreiosHubService:
         <Peso xsi:type="xsd:string">{peso_fmt}</Peso>
         <ValorDeclarado xsi:type="xsd:string">{val_fmt}</ValorDeclarado>
         <TipoEntrega xsi:type="xsd:nonNegativeInteger">0</TipoEntrega>
+        <Altura xsi:type="xsd:nonNegativeInteger">{alt_int}</Altura>
+        <Largura xsi:type="xsd:nonNegativeInteger">{larg_int}</Largura>
+        <Profundidade xsi:type="xsd:nonNegativeInteger">{comp_int}</Profundidade>
       </calcularFreteRequest>
     </urn:calcularFrete>
   </soapenv:Body>
@@ -1573,8 +1590,12 @@ class CorreiosHubService:
                             r_te = requests.post(
                                 "https://edi.totalexpress.com.br/webservice_calculo_frete_v2.php",
                                 data=xml_te.encode("utf-8"),
-                                headers={"Content-Type": "text/xml", "Authorization": f"Basic {auth_b64}"},
-                                timeout=8,
+                                headers={
+                                    "Content-Type": "text/xml; charset=UTF-8",
+                                    "SOAPAction": "urn:simulaFrete#calcularFrete",
+                                    "Authorization": f"Basic {auth_b64}",
+                                },
+                                timeout=10,
                             )
                             if r_te.status_code == 200 and "<CodigoProc" in r_te.text and ">1<" in r_te.text:
                                 m_val = re.search(r"<ValorServico[^>]*>([^<]+)</ValorServico>", r_te.text)
@@ -1586,8 +1607,8 @@ class CorreiosHubService:
                                         "transportadora": "Total Express",
                                         "servico": "Expresso (EXP)" if tipo_srv == "EXP" else "Standard (STD)",
                                         "valor": round(val_te, 2),
-                                        "prazo_dias": prz_te,
-                                        "origem": "API Oficial Total Express"
+                                        "prazo_dias": prz_te + 2,
+                                        "origem": "API oficial — tempo real"
                                     })
                 except Exception as e_te:
                     logger.warning(f"Erro ao cotar Total Express: {e_te}")
