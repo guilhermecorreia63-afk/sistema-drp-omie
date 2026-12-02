@@ -1638,8 +1638,7 @@ class CorreiosHubService:
                 execute_turso_query(
                     """
                     UPDATE omie_expedicoes_prata
-                    SET transportadora = COALESCE(NULLIF(?, ''), transportadora),
-                        transportadora_normalizada = COALESCE(NULLIF(?, ''), transportadora_normalizada),
+                    SET transportadora_normalizada = COALESCE(NULLIF(?, ''), transportadora_normalizada),
                         servico_correios = COALESCE(NULLIF(?, ''), servico_correios),
                         cliente_nome = COALESCE(NULLIF(?, ''), cliente_nome),
                         cep = COALESCE(NULLIF(?, ''), cep),
@@ -1651,7 +1650,7 @@ class CorreiosHubService:
                        OR (numero_pedido = ? AND ? != '')
                        OR (numero_nf = ? AND ? != '')
                     """,
-                    [transp, transp, transp, nome, cep, logradouro, numero, cidade, uf, chave, chave, ped, ped, nf, nf]
+                    [transp, transp, nome, cep, logradouro, numero, cidade, uf, chave, chave, ped, ped, nf, nf]
                 )
                 return 200, {"success": True}
 
