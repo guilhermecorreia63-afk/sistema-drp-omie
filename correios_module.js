@@ -6857,6 +6857,7 @@ async function salvarApenasAlteracaoModal() {
     if (transpSel) {
       itemModalAtual.transportadora_normalizada = transpSel;
       itemModalAtual.transportadora = transpSel;
+      itemModalAtual.servico_correios = transpSel;
     }
     const nome = document.getElementById("modalDetNome")?.value;
     if (nome) itemModalAtual.cliente_nome = nome;
