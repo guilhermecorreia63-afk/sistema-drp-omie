@@ -6895,7 +6895,9 @@ async function salvarApenasAlteracaoModal() {
   }
   const modal = document.getElementById("modalDetalhesPedido");
   if (modal) modal.style.display = "none";
-  if (typeof renderTabelaFaturados === "function") {
+  if (typeof carregarExpedicoesTurso === "function") {
+    await carregarExpedicoesTurso();
+  } else if (typeof renderTabelaFaturados === "function") {
     renderTabelaFaturados();
   }
   alert("✅ Alterações salvas com sucesso!");
