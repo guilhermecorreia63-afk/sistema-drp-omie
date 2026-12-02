@@ -963,11 +963,15 @@ class ConsignacaoService:
             try:
                 cache = self._carregar_produtos_cache()
                 det_produtos = []
+                vistos_ncod = set()
                 for idx, it in enumerate(itens_vendidos, 1):
                     sku = str(it.get("sku") or "").strip()
                     ncod = int(it.get("codigo_produto_omie") or it.get("codigo_produto") or it.get("id_produto") or 0)
                     if ncod <= 0 and sku:
                         ncod = int(cache.get("by_sku", {}).get(sku, {}).get("id_produto") or 0)
+                    if ncod <= 0 or ncod in vistos_ncod:
+                        continue
+                    vistos_ncod.add(ncod)
                     qtd = int(it.get("qtd_vendida"))
                     preco_tab = float(it.get("preco_unitario") or 0.0)
                     desc_pct = float(it.get("desconto_pct") or 30.0)
