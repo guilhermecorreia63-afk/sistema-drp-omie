@@ -553,6 +553,11 @@ class CorreiosHubService:
                             unidade_atual, json.dumps(eventos, ensure_ascii=False), dt_ultimo
                         ])
                         consultados += 1
+                        if str(grupo_status or "").upper() == "ENTREGUE" or any(k in str(desc_status or "").upper() for k in ("ENTREG", "ASSINATURA", "FINALIZADO")):
+                            execute_turso_query(
+                                "UPDATE prepostagens SET status_entrega = 'ENTREGUE' WHERE codigo_objeto = ? AND status_entrega != 'ENTREGUE'",
+                                [codigo_objeto]
+                            )
                     except Exception as e_obj:
                         detalhes_erros.append({"codigo": codigo_objeto, "catchErr": str(e_obj)})
                         erros += 1
