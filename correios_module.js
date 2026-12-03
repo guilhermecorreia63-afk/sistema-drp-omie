@@ -1797,7 +1797,9 @@ function initArquivoTab() {
 
   const btnFiltrar = document.getElementById("btnFiltrarArquivo");
   if (btnFiltrar) {
-    btnFiltrar.addEventListener("click", aplicarFiltrosArquivo);
+    btnFiltrar.addEventListener("click", async () => {
+      await carregarArquivoTurso();
+    });
   }
 
   const inputBusca = document.getElementById("filterArqBusca");
@@ -1885,7 +1887,12 @@ function initArquivoTab() {
 
 async function carregarArquivoTurso() {
   try {
-    const res = await fetch("/.netlify/functions/turso-db?action=list_prepostagens");
+    const dtIni = document.getElementById("filterArqDataInicio")?.value || "";
+    const dtFim = document.getElementById("filterArqDataFim")?.value || "";
+    const qs = new URLSearchParams({ action: "list_prepostagens", limit: "500" });
+    if (dtIni) qs.append("data_inicio", dtIni);
+    if (dtFim) qs.append("data_fim", dtFim);
+    const res = await fetch(`/.netlify/functions/turso-db?${qs.toString()}`);
     const data = await safeFetchJson(res);
     if (!res.ok || data.ok === false || data.error) {
       console.error("Erro ao carregar arquivo Turso:", data);
@@ -1978,24 +1985,47 @@ function aplicarFiltrosArquivo() {
       if (servicoSel === "ENTREGA_PROPRIA" && !s.includes("SOUZA") && !s.includes("ENTREGA") && !s.includes("GUARITA") && !s.includes("ESTOQUE")) return false;
     }
 
-    // Filtro Data (Fuso de Brasília America/Sao_Paulo)
-    if (dtInicioStr || dtFimStr) {
-      const dtItemISO = getDataBrasiliaISO(item.createdAt);
-      if (dtInicioStr && dtItemISO && dtItemISO < dtInicioStr) return false;
-      if (dtFimStr && dtItemISO && dtItemISO > dtFimStr) return false;
-      if ((dtInicioStr || dtFimStr) && !dtItemISO) return false;
-    }
-
+    // Filtro Data já aplicado diretamente no backend (list_prepostagens)
     return true;
   });
 
   renderEtiquetasArquivo(etiquetasArquivoFiltrados);
 }
 
+let paginaAtualArquivo = 1;
+let itensPorPaginaArquivo = 25;
+
+function mudarLimiteArquivo() {
+  const sel = document.getElementById("selLimitArquivo");
+  itensPorPaginaArquivo = parseInt(sel ? sel.value : "25", 10) || 25;
+  paginaAtualArquivo = 1;
+  renderEtiquetasArquivo(etiquetasArquivoFiltrados);
+}
+window.mudarLimiteArquivo = mudarLimiteArquivo;
+
+function mudarPaginaArquivo(delta) {
+  const totalPags = Math.max(1, Math.ceil((etiquetasArquivoFiltrados || []).length / itensPorPaginaArquivo));
+  const nova = paginaAtualArquivo + delta;
+  if (nova >= 1 && nova <= totalPags) {
+    paginaAtualArquivo = nova;
+    renderEtiquetasArquivo(etiquetasArquivoFiltrados);
+  }
+}
+window.mudarPaginaArquivo = mudarPaginaArquivo;
+
 function renderEtiquetasArquivo(lista) {
   const tbody = document.getElementById("tableBodyArquivo");
   const countSpan = document.getElementById("totalCountArquivo");
   if (countSpan) countSpan.textContent = lista.length;
+
+  const totalPags = Math.max(1, Math.ceil(lista.length / itensPorPaginaArquivo));
+  if (paginaAtualArquivo > totalPags) paginaAtualArquivo = totalPags;
+  const infoSpan = document.getElementById("infoPaginacaoArquivo");
+  if (infoSpan) infoSpan.textContent = `Página ${paginaAtualArquivo} de ${totalPags}`;
+  const btnPrev = document.getElementById("btnPrevArquivo");
+  const btnNext = document.getElementById("btnNextArquivo");
+  if (btnPrev) btnPrev.disabled = paginaAtualArquivo <= 1;
+  if (btnNext) btnNext.disabled = paginaAtualArquivo >= totalPags;
 
   if (!tbody) return;
 
@@ -2006,7 +2036,10 @@ function renderEtiquetasArquivo(lista) {
     return;
   }
 
-  tbody.innerHTML = lista.map((e, idx) => {
+  const inicio = (paginaAtualArquivo - 1) * itensPorPaginaArquivo;
+  const paginaLista = lista.slice(inicio, inicio + itensPorPaginaArquivo);
+
+  tbody.innerHTML = paginaLista.map((e, idx) => {
     const pedNum = e.dadosPedido?.numero_pedido || e.nf || '-';
     const nfStr = e.nf ? (' / NF ' + e.nf) : '';
     const pedNfDisplay = 'Ped #' + pedNum + nfStr;
@@ -2665,11 +2698,11 @@ async function consultarPortalPostalIndependente() {
 
   if (btn) {
     btn.disabled = true;
-    btn.textContent = "⏳ Consultando Portal Postal...";
+    btn.textContent = "⏳ Consulta Geral...";
   }
 
   if (tbody) {
-    tbody.innerHTML = `<tr><td colspan="10" class="empty-state">Consultando serviço Portal Postal...</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="10" class="empty-state">Consultando transportadoras (Correios, Total Express e Banco)...</td></tr>`;
   }
 
   try {
@@ -2694,6 +2727,11 @@ async function consultarPortalPostalIndependente() {
     } catch (ePortal) {
       console.warn("Timeout/erro ao consultar Portal Postal (seguindo com base local/Turso):", ePortal);
     }
+
+    // Sincronizar Total Express pendentes via API antes de listar faturas
+    try {
+      await fetch('/.netlify/functions/turso-db?action=sincronizar_total_express_pendentes');
+    } catch (eTx) {}
 
     // Mesclar rastreios e fretes das outras transportadoras (Total Express & J&T Express) gravados no banco
     try {
@@ -2759,7 +2797,7 @@ async function consultarPortalPostalIndependente() {
   } finally {
     if (btn) {
       btn.disabled = false;
-      btn.textContent = "🔍 Consultar Portal Postal";
+      btn.textContent = "🔍 Consultar";
     }
   }
 }
@@ -6904,7 +6942,55 @@ async function salvarApenasAlteracaoModal() {
 }
 window.salvarApenasAlteracaoModal = salvarApenasAlteracaoModal;
 
+function selecionarUnidadeAba10(unidade) {
+  const un = unidade === "CD_SP" ? "CD_SP" : "MATRIZ";
+  const elUn = document.getElementById("aba10Unidade");
+  const elOrig = document.getElementById("aba10CepOrigem");
+  const elSub = document.getElementById("aba10SubtituloUnidade");
+  const btnM = document.getElementById("btnUnidadeMatriz");
+  const btnS = document.getElementById("btnUnidadeCdSp");
+  const container = document.getElementById("aba10ResultadoCotacao");
+  if (elUn) elUn.value = un;
+  if (elOrig) elOrig.value = un === "CD_SP" ? "07181-160" : "61700-000";
+  if (elSub) {
+    elSub.textContent = un === "CD_SP"
+      ? "Origem: CD_SP — São Paulo (07181-160) | Entregador Próprio + SmartEnvios + Impresso Módico + Correios + Total Express"
+      : "Origem: MATRIZ — Ceará (61700-000) | Souza + Impresso Módico + J&T + Correios + Total Express";
+  }
+  if (btnM && btnS) {
+    const ativo = "padding: 8px 16px; border-radius: 8px; border: 2px solid #10b981; background: rgba(16,185,129,0.18); color: #f8fafc; font-weight: 700; cursor: pointer;";
+    const inativo = "padding: 8px 16px; border-radius: 8px; border: 1px solid #475569; background: #1e293b; color: #cbd5e1; font-weight: 600; cursor: pointer;";
+    btnM.style.cssText = un === "MATRIZ" ? ativo : inativo;
+    btnS.style.cssText = un === "CD_SP" ? ativo : inativo;
+  }
+  if (container) {
+    container.innerHTML = `<p style="color: #94a3b8; text-align: center; padding: 24px;">Unidade alterada para <strong>${un}</strong>. Clique em <strong>Cotar Todas Transportadoras</strong> para consultar.</p>`;
+  }
+}
+window.selecionarUnidadeAba10 = selecionarUnidadeAba10;
+
+function selecionarFormatoAba10(formato) {
+  const fmt = ["ENVELOPE", "CAIXA", "CILINDRO"].includes(formato) ? formato : "CAIXA";
+  const elFmt = document.getElementById("aba10Formato");
+  if (elFmt) elFmt.value = fmt;
+  const ativo = "padding: 6px 14px; border-radius: 6px; border: 2px solid #38bdf8; background: rgba(56,189,248,0.18); color: #f8fafc; font-size: 0.85rem; font-weight: 700; cursor: pointer;";
+  const inativo = "padding: 6px 14px; border-radius: 6px; border: 1px solid #475569; background: #1e293b; color: #cbd5e1; font-size: 0.85rem; cursor: pointer;";
+  const bEnv = document.getElementById("btnFormatoEnvelope");
+  const bCxa = document.getElementById("btnFormatoCaixa");
+  const bCil = document.getElementById("btnFormatoCilindro");
+  if (bEnv) bEnv.style.cssText = fmt === "ENVELOPE" ? ativo : inativo;
+  if (bCxa) bCxa.style.cssText = fmt === "CAIXA" ? ativo : inativo;
+  if (bCil) bCil.style.cssText = fmt === "CILINDRO" ? ativo : inativo;
+  const wrapAlt = document.getElementById("wrapAba10Alt");
+  const lblLarg = document.getElementById("lblAba10Larg");
+  if (wrapAlt) wrapAlt.style.display = fmt === "ENVELOPE" ? "none" : "block";
+  if (lblLarg) lblLarg.textContent = fmt === "CILINDRO" ? "Diâmetro (cm)" : "Larg. (cm)";
+}
+window.selecionarFormatoAba10 = selecionarFormatoAba10;
+
 async function cotarFreteProprioAba10() {
+  const unidade = document.getElementById("aba10Unidade")?.value || "MATRIZ";
+  const formato = document.getElementById("aba10Formato")?.value || "CAIXA";
   const cep = (document.getElementById("aba10Cep")?.value || "").replace(/\D/g, "");
   const peso = parseFloat(document.getElementById("aba10Peso")?.value) || 1.0;
   const valorNf = parseFloat(document.getElementById("aba10ValorNf")?.value) || 100.0;
@@ -6919,30 +7005,34 @@ async function cotarFreteProprioAba10() {
     return;
   }
   if (btn) { btn.disabled = true; btn.textContent = "⏳ Cotando..."; }
-  if (container) container.innerHTML = `<p style="color:#94a3b8;text-align:center;padding:24px;">Consultando tabelas próprias e APIs oficiais...</p>`;
+  if (container) container.innerHTML = `<p style="color:#94a3b8;text-align:center;padding:24px;">Consultando ${unidade} (${formato})...</p>`;
 
   try {
-    const res = await fetch(`/.netlify/functions/turso-db?action=cotar_frete_proprio&cep=${cep}&peso=${peso}&valor_nf=${valorNf}&comprimento=${comp}&largura=${larg}&altura=${alt}`);
+    const res = await fetch(`/.netlify/functions/turso-db?action=cotar_frete_proprio&unidade=${unidade}&formato=${formato}&cep=${cep}&peso=${peso}&valor_nf=${valorNf}&comprimento=${comp}&largura=${larg}&altura=${alt}`);
     const data = await safeFetchJson(res);
     const cotacoes = (data && data.cotacoes) || [];
     if (!cotacoes.length) {
-      if (container) container.innerHTML = `<p style="color:#f59e0b;text-align:center;padding:24px;">Nenhuma transportadora retornou cotação para o CEP ${cep} e peso ${peso} kg.</p>`;
+      if (container) container.innerHTML = `<p style="color:#f59e0b;text-align:center;padding:24px;">Nenhuma transportadora retornou cotação para ${unidade}, CEP ${cep} e peso ${peso} kg.</p>`;
       return;
     }
-    const rowsHtml = cotacoes.map((c, idx) => `
+    const rowsHtml = cotacoes.map((c, idx) => {
+      const prazoTxt = (c.prazo_dias !== null && c.prazo_dias !== undefined) ? `${c.prazo_dias} dia(s) úteis` : `<span style="color:#f59e0b;">A confirmar</span>`;
+      return `
       <tr style="border-bottom: 1px solid #334155; ${idx === 0 ? 'background: rgba(16, 185, 129, 0.08);' : ''}">
+        <td style="padding: 12px; color: #94a3b8; font-size: 0.8rem; font-weight: 700;">${c.unidade || unidade}</td>
         <td style="padding: 12px; color: #f8fafc; font-weight: 600;">${c.transportadora} ${idx === 0 ? '<span style="background:#10b981;color:#022c22;font-size:0.7rem;padding:2px 6px;border-radius:4px;margin-left:6px;">MAIS BARATO</span>' : ''}</td>
         <td style="padding: 12px; color: #cbd5e1;">${c.servico}</td>
         <td style="padding: 12px; color: #38bdf8; font-weight: 700;">R$ ${Number(c.valor).toFixed(2).replace('.', ',')}</td>
-        <td style="padding: 12px; color: #cbd5e1;">${c.prazo_dias} dia(s) úteis</td>
+        <td style="padding: 12px; color: #cbd5e1;">${prazoTxt}</td>
         <td style="padding: 12px; color: #94a3b8; font-size: 0.82rem;">${c.origem}</td>
       </tr>
-    `).join("");
+    `;}).join("");
     if (container) {
       container.innerHTML = `
         <table style="width: 100%; border-collapse: collapse; background: #1e293b; border-radius: 8px; overflow: hidden;">
           <thead>
             <tr style="background: #0f172a; color: #94a3b8; text-align: left; font-size: 0.8rem; text-transform: uppercase;">
+              <th style="padding: 12px;">Unidade</th>
               <th style="padding: 12px;">Transportadora</th>
               <th style="padding: 12px;">Serviço / Faixa</th>
               <th style="padding: 12px;">Valor</th>

@@ -556,10 +556,26 @@
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; flex-wrap: wrap; gap: 12px;">
                         <div>
                             <h2 style="margin: 0; color: #f8fafc; font-size: 1.3rem;">🧮 10. Motor Próprio de Cotações (Sem Frenet)</h2>
-                            <p style="margin: 4px 0 0 0; color: #94a3b8; font-size: 0.88rem;">Consulta simultânea: Tabela Souza (Fortaleza) + Tabela Impresso Módico + API Correios (PAC/SEDEX) + API Total Express</p>
+                            <p id="aba10SubtituloUnidade" style="margin: 4px 0 0 0; color: #94a3b8; font-size: 0.88rem;">Origem: MATRIZ — Ceará (61700-000) | Souza + Impresso Módico + J&amp;T + Correios + Total Express</p>
+                        </div>
+                        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                            <button type="button" id="btnUnidadeMatriz" onclick="selecionarUnidadeAba10('MATRIZ')" style="padding: 8px 16px; border-radius: 8px; border: 2px solid #10b981; background: rgba(16,185,129,0.18); color: #f8fafc; font-weight: 700; cursor: pointer;">🏭 MATRIZ — CE</button>
+                            <button type="button" id="btnUnidadeCdSp" onclick="selecionarUnidadeAba10('CD_SP')" style="padding: 8px 16px; border-radius: 8px; border: 1px solid #475569; background: #1e293b; color: #cbd5e1; font-weight: 600; cursor: pointer;">🏢 CD_SP — SP</button>
                         </div>
                     </div>
-                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; align-items: end; margin-bottom: 20px; background: #1e293b; padding: 16px; border-radius: 10px;">
+                    <input type="hidden" id="aba10Unidade" value="MATRIZ">
+                    <input type="hidden" id="aba10Formato" value="CAIXA">
+                    <div style="display: flex; gap: 10px; align-items: center; margin-bottom: 14px; flex-wrap: wrap;">
+                        <span style="color: #cbd5e1; font-size: 0.82rem; font-weight: 600;">Formato da Embalagem:</span>
+                        <button type="button" id="btnFormatoEnvelope" onclick="selecionarFormatoAba10('ENVELOPE')" style="padding: 6px 14px; border-radius: 6px; border: 1px solid #475569; background: #1e293b; color: #cbd5e1; font-size: 0.85rem; cursor: pointer;">✉️ Envelope</button>
+                        <button type="button" id="btnFormatoCaixa" onclick="selecionarFormatoAba10('CAIXA')" style="padding: 6px 14px; border-radius: 6px; border: 2px solid #38bdf8; background: rgba(56,189,248,0.18); color: #f8fafc; font-size: 0.85rem; font-weight: 700; cursor: pointer;">📦 Caixa</button>
+                        <button type="button" id="btnFormatoCilindro" onclick="selecionarFormatoAba10('CILINDRO')" style="padding: 6px 14px; border-radius: 6px; border: 1px solid #475569; background: #1e293b; color: #cbd5e1; font-size: 0.85rem; cursor: pointer;">🧻 Cilindro</button>
+                    </div>
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; align-items: end; margin-bottom: 20px; background: #1e293b; padding: 16px; border-radius: 10px;">
+                        <div>
+                            <label style="display: block; color: #94a3b8; font-size: 0.8rem; margin-bottom: 4px;">CEP Origem</label>
+                            <input type="text" id="aba10CepOrigem" value="61700-000" readonly style="width: 100%; padding: 9px 12px; border-radius: 6px; border: 1px solid #334155; background: #0b1120; color: #38bdf8; font-weight: 700; cursor: not-allowed;">
+                        </div>
                         <div>
                             <label style="display: block; color: #cbd5e1; font-size: 0.8rem; margin-bottom: 4px;">CEP Destino *</label>
                             <input type="text" id="aba10Cep" placeholder="Ex: 60842340" maxlength="9" style="width: 100%; padding: 9px 12px; border-radius: 6px; border: 1px solid #475569; background: #0f172a; color: #fff;">
@@ -577,10 +593,10 @@
                             <input type="number" id="aba10Comp" value="25" min="1" style="width: 100%; padding: 9px 12px; border-radius: 6px; border: 1px solid #475569; background: #0f172a; color: #fff;">
                         </div>
                         <div>
-                            <label style="display: block; color: #cbd5e1; font-size: 0.8rem; margin-bottom: 4px;">Larg. (cm)</label>
+                            <label id="lblAba10Larg" style="display: block; color: #cbd5e1; font-size: 0.8rem; margin-bottom: 4px;">Larg. (cm)</label>
                             <input type="number" id="aba10Larg" value="18" min="1" style="width: 100%; padding: 9px 12px; border-radius: 6px; border: 1px solid #475569; background: #0f172a; color: #fff;">
                         </div>
-                        <div>
+                        <div id="wrapAba10Alt">
                             <label style="display: block; color: #cbd5e1; font-size: 0.8rem; margin-bottom: 4px;">Alt. (cm)</label>
                             <input type="number" id="aba10Alt" value="8" min="1" style="width: 100%; padding: 9px 12px; border-radius: 6px; border: 1px solid #475569; background: #0f172a; color: #fff;">
                         </div>
@@ -3295,7 +3311,15 @@
       <div class="table-card">
         <div class="card-header" style="display: flex; justify-content: space-between; align-items: center;">
           <h2>Etiquetas Reimpressão (<span id="totalCountArquivo">0</span>)</h2>
-          <div class="header-actions">
+          <div class="header-actions" style="display: flex; gap: 10px; align-items: center;">
+            <label style="color: #94a3b8; font-size: 0.85rem;">Exibir:
+              <select id="selLimitArquivo" onchange="mudarLimiteArquivo()" style="background: #0f172a; color: #f8fafc; border: 1px solid #475569; padding: 5px 8px; border-radius: 6px; margin-left: 4px;">
+                <option value="25" selected>25 registros</option>
+                <option value="50">50 registros</option>
+                <option value="100">100 registros</option>
+                <option value="150">150 registros</option>
+              </select>
+            </label>
             <button id="btnReimprimirSelecionados" class="btn btn-primary">Reimprimir Selecionados</button>
           </div>
         </div>
@@ -3319,6 +3343,13 @@
               </tr>
             </tbody>
           </table>
+        </div>
+        <div style="display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; border-top: 1px solid #1e293b;">
+          <span id="infoPaginacaoArquivo" style="color: #94a3b8; font-size: 0.85rem;">Página 1 de 1</span>
+          <div style="display: flex; gap: 8px;">
+            <button type="button" id="btnPrevArquivo" onclick="mudarPaginaArquivo(-1)" class="btn btn-sm" style="background: #1e293b; color: #e2e8f0; border: 1px solid #334155;">← Anterior</button>
+            <button type="button" id="btnNextArquivo" onclick="mudarPaginaArquivo(1)" class="btn btn-sm" style="background: #1e293b; color: #e2e8f0; border: 1px solid #334155;">Próxima →</button>
+          </div>
         </div>
       </div>
     </section>
@@ -5371,7 +5402,7 @@
     </div>
 
     <script src="app.js?v=20261123_v2"></script>
-    <script src="correios_module.js?v=1795456056"></script>
+    <script src="correios_module.js?v=20261203_v4"></script>
     <!-- Modal de Prévia de Etiquetas Térmicas (70x50mm) -->
     <div id="modal-previa-etiqueta" class="modal-backdrop" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.75); z-index: 9999; justify-content: center; align-items: center;">
         <div class="modal-box" style="max-width: 900px; width: 95%; max-height: 85vh; background: #0b1120; border: 1px solid #38bdf8; border-radius: 12px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 20px 50px rgba(0,0,0,0.6);">
@@ -5567,6 +5598,13 @@
             <tbody id="tableBodyModalListaItens">
             </tbody>
           </table>
+        </div>
+        <div style="display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; border-top: 1px solid #1e293b;">
+          <span id="infoPaginacaoArquivo" style="color: #94a3b8; font-size: 0.85rem;">Página 1 de 1</span>
+          <div style="display: flex; gap: 8px;">
+            <button type="button" id="btnPrevArquivo" onclick="mudarPaginaArquivo(-1)" class="btn btn-sm" style="background: #1e293b; color: #e2e8f0; border: 1px solid #334155;">← Anterior</button>
+            <button type="button" id="btnNextArquivo" onclick="mudarPaginaArquivo(1)" class="btn btn-sm" style="background: #1e293b; color: #e2e8f0; border: 1px solid #334155;">Próxima →</button>
+          </div>
         </div>
       </div>
       <div class="modal-footer" style="margin-top: 15px; text-align: right; display: flex; justify-content: flex-end; gap: 10px;">

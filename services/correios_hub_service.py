@@ -1395,17 +1395,135 @@ class CorreiosHubService:
                 ]
                 return 200, {"success": True, "duplicados": duplicados}
 
-            # --- ACTION: cotar_frete_proprio (Motor Próprio: Souza + Impresso Módico + Correios API + Total Express) ---
+            # --- ACTION: sincronizar_total_express_pendentes ---
+            if action == "sincronizar_total_express_pendentes":
+                q_tx = execute_turso_query(
+                    "SELECT id, codigo_objeto FROM prepostagens WHERE cancelado = 0 AND UPPER(codigo_objeto) LIKE 'TX%' AND status_entrega != 'ENTREGUE' ORDER BY id DESC LIMIT 50",
+                    []
+                )
+                rows_tx = (q_tx or {}).get("rows") or []
+                pre_map_tx = {str(_cell_val(r[1]) or "").strip(): int(_cell_val(r[0]) or 0) for r in rows_tx if _cell_val(r[1])}
+                cods = list(pre_map_tx.keys())
+                atualizados = 0
+                ocorrencias = 0
+                if cods:
+                    try:
+                        import base64 as _b64
+                        te_u = os.getenv("TOTAL_EXPRESS_USER") or ""
+                        te_p = os.getenv("TOTAL_EXPRESS_PASSWORD") or ""
+                        if te_u and te_p:
+                            auth_b64 = _b64.b64encode(f"{te_u}:{te_p}".encode("utf-8")).decode("utf-8")
+                            r_tr = requests.post(
+                                "https://apis.totalexpress.com.br/ics-tracking-encomenda-lv/v1/tracking",
+                                json={"awbs": cods, "comprovanteEntrega": False},
+                                headers={"Content-Type": "application/json", "Authorization": f"Basic {auth_b64}"},
+                                timeout=15,
+                            )
+                            if r_tr.status_code == 200:
+                                for item_tx in ((r_tr.json() or {}).get("data") or []):
+                                    awb = str(item_tx.get("awb") or "").strip()
+                                    evs = item_tx.get("tracking") or []
+                                    if not awb or not evs:
+                                        continue
+                                    ult = evs[-1]
+                                    desc = str(ult.get("descricao") or "").strip()
+                                    desc_u = desc.upper()
+                                    prev = str(item_tx.get("previsaoEntregaAtualizada") or item_tx.get("previsaoEntrega") or "")
+                                    dt_ult = str(ult.get("data") or "")
+                                    cid_u = str(ult.get("cidade") or "")
+                                    uf_u = str(ult.get("uf") or "")
+                                    if any(k in desc_u for k in ("ENTREG", "REALIZADA", "FINALIZADO")):
+                                        grp = "ENTREGUE"
+                                        execute_turso_query("UPDATE prepostagens SET status_entrega = 'ENTREGUE' WHERE codigo_objeto = ?", [awb])
+                                        atualizados += 1
+                                    elif any(k in desc_u for k in ("DEVOL", "REMETENTE")):
+                                        grp = "DEVOLUCAO"
+                                        ocorrencias += 1
+                                    elif any(k in desc_u for k in ("ENDERE", "AUSENTE", "RECUSAD", "INSUFICIENTE", "NAO LOCALIZADO", "PROBLEMA", "OCORR")):
+                                        grp = "OCORRENCIA"
+                                        ocorrencias += 1
+                                    else:
+                                        grp = "EM_TRANSITO"
+                                    execute_turso_query(
+                                        """
+                                        INSERT INTO objeto_rastreamento (
+                                          prepostagem_id, codigo_objeto, transportadora, codigo_evento, tipo_evento,
+                                          descricao_status, grupo_status, previsao_entrega, cidade_atual,
+                                          uf_atual, unidade_atual, eventos_json, data_ultimo_evento,
+                                          ultima_consulta_at, updated_at
+                                        ) VALUES (?, ?, 'TOTAL_EXPRESS', ?, 'TX', ?, ?, ?, ?, ?, '', ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+                                        ON CONFLICT(codigo_objeto) DO UPDATE SET
+                                          descricao_status = excluded.descricao_status,
+                                          grupo_status = excluded.grupo_status,
+                                          previsao_entrega = excluded.previsao_entrega,
+                                          cidade_atual = excluded.cidade_atual,
+                                          uf_atual = excluded.uf_atual,
+                                          eventos_json = excluded.eventos_json,
+                                          data_ultimo_evento = excluded.data_ultimo_evento,
+                                          ultima_consulta_at = CURRENT_TIMESTAMP,
+                                          updated_at = CURRENT_TIMESTAMP
+                                        """,
+                                        [
+                                            pre_map_tx.get(awb, 0), awb, str(ult.get("status") or ""),
+                                            desc, grp, prev, cid_u, uf_u,
+                                            json.dumps(evs, ensure_ascii=False), dt_ult
+                                        ]
+                                    )
+                    except Exception as e_tx:
+                        logger.warning(f"Erro sincronizar_total_express_pendentes: {e_tx}")
+                return 200, {"sucesso": True, "verificados": len(cods), "atualizados": atualizados, "ocorrencias": ocorrencias}
+
+            # --- ACTION: cotar_frete_proprio (Motor Próprio: Matriz CE + CD_SP) ---
             if action == "cotar_frete_proprio":
+                unidade = str(b.get("unidade") or (query_params.get("unidade", ["MATRIZ"])[0]) or "MATRIZ").strip().upper()
+                if unidade not in ("MATRIZ", "CD_SP"):
+                    unidade = "MATRIZ"
+                formato = str(b.get("formato") or (query_params.get("formato", ["CAIXA"])[0]) or "CAIXA").strip().upper()
+                if formato not in ("CAIXA", "ENVELOPE", "CILINDRO"):
+                    formato = "CAIXA"
+                tp_objeto_map = {"ENVELOPE": "1", "CAIXA": "2", "CILINDRO": "3"}
+                tp_objeto = tp_objeto_map[formato]
+
                 cep_dest = re.sub(r"\D", "", str(b.get("cep") or (query_params.get("cep", [""])[0]) or ""))
                 peso_kg = float(b.get("peso") or (query_params.get("peso", ["1.0"])[0]) or 1.0)
                 valor_nf = float(b.get("valor_nf") or (query_params.get("valor_nf", ["100.0"])[0]) or 100.0)
+                comp_cm = float(b.get("comprimento") or (query_params.get("comprimento", ["25"])[0]) or 25)
+                larg_cm = float(b.get("largura") or (query_params.get("largura", ["18"])[0]) or 18)
+                alt_cm = float(b.get("altura") or (query_params.get("altura", ["8"])[0]) or 8)
                 if len(cep_dest) != 8:
                     return 400, {"sucesso": False, "erro": "Informe um CEP válido com 8 dígitos."}
 
+                UNIDADE_CONFIG = {
+                    "MATRIZ": {
+                        "cep_origem": "61700000",
+                        "correios_token": os.getenv("CWS_TOKEN_SRO") or "",
+                        "correios_contrato": os.getenv("CONTRATO_CORREIOS") or "",
+                        "correios_nu_dr": 12,
+                        "total_user": os.getenv("EDI_TOTAL_EXPRESS_USER") or "",
+                        "total_pass": os.getenv("EDI_TOTAL_EXPRESS_SENHA") or "",
+                        "total_cubagem": float(os.getenv("EDI_TOTAL_EXPRESS_CUBAGEM") or 167),
+                        "transportadoras": {"SOUZA", "IMPRESSO_MODICO", "JT_EXPRESS", "CORREIOS", "TOTAL_EXPRESS"},
+                    },
+                    "CD_SP": {
+                        "cep_origem": "07181160",
+                        "correios_token": os.getenv("CWS_TOKEN_SRO_CD_SP") or os.getenv("CWS_TOKEN_CD_SP") or "",
+                        "correios_contrato": os.getenv("CONTRATO_CORREIOS_CD_SP") or "",
+                        "correios_nu_dr": 12,
+                        "total_user": os.getenv("EDI_TOTAL_EXPRESS_USER_CD_SP") or "",
+                        "total_pass": os.getenv("EDI_TOTAL_EXPRESS_SENHA_CD_SP") or "",
+                        "total_cubagem": float(os.getenv("EDI_TOTAL_EXPRESS_CUBAGEM_CD_SP") or 167),
+                        "transportadoras": {"ENTREGADOR_PROPRIO_SP", "IMPRESSO_MODICO", "SMARTENVIOS_SP", "CORREIOS", "TOTAL_EXPRESS"},
+                    },
+                }
+                cfg = UNIDADE_CONFIG[unidade]
+                cep_orig = cfg["cep_origem"]
+                habilitadas = cfg["transportadoras"]
+                consultado_em = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+                peso_cubico_est = round((comp_cm * larg_cm * alt_cm * cfg["total_cubagem"]) / 1_000_000, 3)
+
                 cotacoes = []
 
-                # 1. Tabela Própria Turso DB (Souza Fortaleza + Impresso Módico)
+                # 1. Tabela Própria Turso DB (Souza Fortaleza, Impresso Módico, Entregador Próprio SP)
                 try:
                     q_tab = execute_turso_query(
                         """
@@ -1419,163 +1537,256 @@ class CorreiosHubService:
                     )
                     for r in ((q_tab or {}).get("rows") or []):
                         tr = str(_cell_val(r[0]) or "")
+                        if tr not in habilitadas:
+                            continue
                         faixa = str(_cell_val(r[1]) or "")
                         val = float(_cell_val(r[2]) or 0.0)
-                        prazo = int(_cell_val(r[3]) or 2)
+                        prz_raw = _cell_val(r[3])
+                        prazo = int(prz_raw) if prz_raw is not None else None
+                        if tr == "SOUZA":
+                            nome_tr, origem_str, vig_str = "Roberto Souza (Entrega Local)", "Tabela própria — Fortaleza", ""
+                        elif tr == "ENTREGADOR_PROPRIO_SP":
+                            nome_tr, origem_str, vig_str = "Entregador Próprio — SP", "Tabela própria — CD_SP", ""
+                        else:
+                            nome_tr, origem_str, vig_str = "Correios (Tabela Módico)", "Tabela contratual interna — Vigência 12/04/2026", "12/04/2026"
                         cotacoes.append({
-                            "transportadora": "Roberto Souza (Entrega Local)" if tr == "SOUZA" else "Correios (Tabela Módico)",
+                            "unidade": unidade,
+                            "cep_origem": cep_orig,
+                            "cep_destino": cep_dest,
+                            "transportadora": nome_tr,
                             "servico": faixa,
                             "valor": round(val, 2),
+                            "prazo_original": prazo,
+                            "prazo_adicional": 0,
                             "prazo_dias": prazo,
-                            "origem": "Tabela contratual interna (Souza Fortaleza)" if tr == "SOUZA" else "Tabela contratual interna (Vigência 12/04/2026)"
+                            "peso_real_kg": peso_kg,
+                            "peso_cubico_kg": peso_cubico_est,
+                            "origem": origem_str,
+                            "vigencia": vig_str,
+                            "consultado_em": consultado_em,
                         })
                 except Exception as e_tab:
-                    logger.warning(f"Erro ao consultar tabela_frete_propria: {e_tab}")
+                    logger.warning(f"[{unidade}] Erro ao consultar tabela_frete_propria: {e_tab}")
 
-                # 1b. Tabela J&T Express (Origem CE - data/jt_tabela_ce.json)
-                try:
-                    jt_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "data", "jt_tabela_ce.json")
-                    if os.path.exists(jt_path):
-                        with open(jt_path, "r", encoding="utf-8") as f_jt:
-                            jt_data = json.load(f_jt)
-                        cep_int = int(cep_dest)
-                        geo_match = None
-                        risco_match = 0
-                        for ci, cf, geo, ris in jt_data.get("faixas", []):
-                            if ci <= cep_int <= cf:
-                                geo_match = geo
-                                risco_match = ris
-                                break
-                        if geo_match and geo_match in jt_data.get("precos", {}):
-                            tab_g = jt_data["precos"][geo_match]
-                            pesos_ord = sorted(float(k) for k in tab_g.keys())
+                # 1b. Tabela J&T Express (Exclusiva Matriz CE - data/jt_tabela_ce.json)
+                if "JT_EXPRESS" in habilitadas:
+                    try:
+                        jt_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "data", "jt_tabela_ce.json")
+                        if os.path.exists(jt_path):
+                            with open(jt_path, "r", encoding="utf-8") as f_jt:
+                                jt_data = json.load(f_jt)
+                            cep_int = int(cep_dest)
+                            geo_match = None
+                            risco_match = 0
+                            for ci, cf, geo, ris in jt_data.get("faixas", []):
+                                if ci <= cep_int <= cf:
+                                    geo_match = geo
+                                    risco_match = ris
+                                    break
+                            if geo_match and geo_match in jt_data.get("precos", {}):
+                                tab_g = jt_data["precos"][geo_match]
+                                pesos_ord = sorted(float(k) for k in tab_g.keys())
+                                val_base = None
+                                for p_lim in pesos_ord:
+                                    if peso_kg <= p_lim:
+                                        val_base = float(tab_g[str(p_lim)])
+                                        break
+                                if val_base is None and pesos_ord:
+                                    max_p = pesos_ord[-1]
+                                    val_base = float(tab_g[str(max_p)])
+                                    exc = max(0.0, peso_kg - max_p)
+                                    adic = float(jt_data.get("adicional", {}).get(geo_match) or 0.0)
+                                    val_base += exc * adic
+                                if val_base is not None:
+                                    adv = valor_nf * (0.004 if risco_match else 0.002)
+                                    gris = valor_nf * (0.010 if risco_match else 0.004)
+                                    total_jt = round(val_base + adv + gris, 2)
+                                    prz_orig_jt = 3 if "CE-" in geo_match else 6
+                                    cotacoes.append({
+                                        "unidade": unidade,
+                                        "cep_origem": cep_orig,
+                                        "cep_destino": cep_dest,
+                                        "transportadora": "J&T Express",
+                                        "servico": f"Standard ({geo_match})",
+                                        "valor": total_jt,
+                                        "prazo_original": prz_orig_jt,
+                                        "prazo_adicional": 2,
+                                        "prazo_dias": prz_orig_jt + 2,
+                                        "peso_real_kg": peso_kg,
+                                        "peso_cubico_kg": peso_cubico_est,
+                                        "origem": "Tabela contratual interna — Matriz CE",
+                                        "vigencia": "21/10/2024",
+                                        "consultado_em": consultado_em,
+                                    })
+                    except Exception as e_jt:
+                        logger.warning(f"[{unidade}] Erro ao cotar J&T tabela: {e_jt}")
+
+                # 1c. Tabela SmartEnvios (Exclusiva CD_SP - Turso DB tabela_smartenvios_sp)
+                if "SMARTENVIOS_SP" in habilitadas:
+                    try:
+                        q_se = execute_turso_query(
+                            """
+                            SELECT regiao, seguro_pct, gris_pct, exc_peso_de, exc_taxa_kg, precos_json, vigencia
+                            FROM tabela_smartenvios_sp
+                            WHERE unidade_origem = 'CD_SP' AND ? >= cep_de AND ? <= cep_ate
+                            LIMIT 1
+                            """,
+                            [cep_dest, cep_dest]
+                        )
+                        rows_se = (q_se or {}).get("rows") or []
+                        if rows_se:
+                            r_se = rows_se[0]
+                            reg_se = str(_cell_val(r_se[0]) or "Standard")
+                            seg_pct = float(_cell_val(r_se[1]) or 0.0)
+                            gris_pct = float(_cell_val(r_se[2]) or 0.0)
+                            exc_taxa = float(_cell_val(r_se[4]) or 0.0)
+                            tab_se = json.loads(str(_cell_val(r_se[5]) or "{}"))
+                            vig_se = str(_cell_val(r_se[6]) or "")
+                            pesos_ord = sorted(float(k) for k in tab_se.keys())
                             val_base = None
                             for p_lim in pesos_ord:
                                 if peso_kg <= p_lim:
-                                    val_base = float(tab_g[str(p_lim)])
+                                    k_str = str(int(p_lim)) if p_lim.is_integer() and str(int(p_lim)) in tab_se else str(p_lim)
+                                    val_base = float(tab_se[k_str])
                                     break
                             if val_base is None and pesos_ord:
                                 max_p = pesos_ord[-1]
-                                val_base = float(tab_g[str(max_p)])
-                                exc = max(0.0, peso_kg - max_p)
-                                adic = float(jt_data.get("adicional", {}).get(geo_match) or 0.0)
-                                val_base += exc * adic
+                                k_str = str(int(max_p)) if max_p.is_integer() and str(int(max_p)) in tab_se else str(max_p)
+                                val_base = float(tab_se[k_str]) + max(0.0, peso_kg - max_p) * exc_taxa
                             if val_base is not None:
-                                adv = valor_nf * (0.004 if risco_match else 0.002)
-                                gris = valor_nf * (0.010 if risco_match else 0.004)
-                                total_jt = round(val_base + adv + gris, 2)
+                                seg_v = valor_nf * (seg_pct / 100.0)
+                                gris_v = valor_nf * (gris_pct / 100.0)
+                                total_se = round(val_base + seg_v + gris_v, 2)
                                 cotacoes.append({
-                                    "transportadora": "J&T Express",
-                                    "servico": f"Standard ({geo_match})",
-                                    "valor": total_jt,
-                                    "prazo_dias": (3 if "CE-" in geo_match else 6) + 2,
-                                    "origem": "Tabela contratual interna (Matriz CE — 21/10/2024)"
+                                    "unidade": unidade,
+                                    "cep_origem": cep_orig,
+                                    "cep_destino": cep_dest,
+                                    "transportadora": "SmartEnvios",
+                                    "servico": reg_se,
+                                    "valor": total_se,
+                                    "prazo_original": None,
+                                    "prazo_adicional": 0,
+                                    "prazo_dias": None,
+                                    "peso_real_kg": peso_kg,
+                                    "peso_cubico_kg": peso_cubico_est,
+                                    "origem": "Tabela contratual interna — CD_SP",
+                                    "vigencia": vig_se,
+                                    "consultado_em": consultado_em,
                                 })
-                except Exception as e_jt:
-                    logger.warning(f"Erro ao cotar J&T tabela: {e_jt}")
+                    except Exception as e_se:
+                        logger.warning(f"[{unidade}] Erro ao cotar SmartEnvios CD_SP: {e_se}")
 
-                # 2. Correios API Preço v3 + Prazo v3 (PAC 03298, SEDEX 03220, MINI ENVIOS 04227)
-                try:
-                    tok = os.getenv("CWS_TOKEN_SRO") or ""
-                    contrato_cor = os.getenv("CONTRATO_CORREIOS") or ""
-                    comp_cm = float(b.get("comprimento") or (query_params.get("comprimento", ["20"])[0]) or 20)
-                    larg_cm = float(b.get("largura") or (query_params.get("largura", ["16"])[0]) or 16)
-                    alt_cm = float(b.get("altura") or (query_params.get("altura", ["10"])[0]) or 10)
-                    peso_g_int = max(100, int(round(peso_kg * 1000)))
-                    if tok and contrato_cor:
-                        cep_orig = "61700000"
-                        prods_cor = [("03298", "PAC"), ("03220", "SEDEX")]
-                        mini_ok = (
-                            peso_g_int <= 300
-                            and 11 <= comp_cm <= 24
-                            and 6 <= larg_cm <= 16
-                            and 0.4 <= alt_cm <= 4
-                        )
-                        if mini_ok:
-                            prods_cor.append(("04227", "MINI ENVIOS"))
-                        params_preco = [
-                            {
-                                "coProduto": cod_p,
-                                "nuRequisicao": str(idx_p + 1),
-                                "nuContrato": contrato_cor,
-                                "nuDR": 12,
-                                "cepOrigem": cep_orig,
-                                "cepDestino": cep_dest,
-                                "psObjeto": str(peso_g_int),
-                                "tpObjeto": "2",
-                                "comprimento": str(int(round(comp_cm))),
-                                "largura": str(int(round(larg_cm))),
-                                "altura": str(int(round(alt_cm))),
-                            }
-                            for idx_p, (cod_p, _) in enumerate(prods_cor)
-                        ]
-                        r_cor = requests.post(
-                            "https://api.correios.com.br/preco/v1/nacional",
-                            json={"idLote": "1", "parametrosProduto": params_preco},
-                            headers={"Authorization": f"Bearer {tok}", "Content-Type": "application/json", "Accept": "application/json"},
-                            timeout=10,
-                        )
-                        prazos_map = {}
-                        try:
-                            r_prz = requests.post(
-                                "https://api.correios.com.br/prazo/v1/nacional",
-                                json={
-                                    "idLote": "1",
-                                    "parametrosPrazo": [
-                                        {
-                                            "coProduto": cod_p,
-                                            "nuRequisicao": str(idx_p + 1),
-                                            "cepOrigem": cep_orig,
-                                            "cepDestino": cep_dest,
-                                            "dataPostagem": datetime.now().strftime("%Y-%m-%d"),
-                                        }
-                                        for idx_p, (cod_p, _) in enumerate(prods_cor)
-                                    ],
-                                },
-                                headers={"Authorization": f"Bearer {tok}", "Content-Type": "application/json", "Accept": "application/json"},
-                                timeout=8,
+                # 2. Correios API Preço v1 + Prazo v1 (PAC 03298, SEDEX 03220, MINI ENVIOS 04227)
+                if "CORREIOS" in habilitadas:
+                    try:
+                        tok = cfg["correios_token"]
+                        contrato_cor = cfg["correios_contrato"]
+                        peso_g_int = max(100, int(round(peso_kg * 1000)))
+                        if tok and contrato_cor:
+                            prods_cor = [("03298", "PAC"), ("03220", "SEDEX")]
+                            mini_ok = (
+                                formato == "CAIXA"
+                                and peso_g_int <= 300
+                                and 11 <= comp_cm <= 24
+                                and 6 <= larg_cm <= 16
+                                and 0.4 <= alt_cm <= 4
                             )
-                            if r_prz.status_code in (200, 206):
-                                for item_pz in (r_prz.json() or []):
-                                    if item_pz.get("coProduto") and item_pz.get("prazoEntrega"):
-                                        prazos_map[item_pz["coProduto"]] = int(item_pz["prazoEntrega"])
-                        except Exception:
-                            pass
+                            if mini_ok:
+                                prods_cor.append(("04227", "MINI ENVIOS"))
+                            params_preco = [
+                                {
+                                    "coProduto": cod_p,
+                                    "nuRequisicao": str(idx_p + 1),
+                                    "nuContrato": contrato_cor,
+                                    "nuDR": cfg["correios_nu_dr"],
+                                    "cepOrigem": cep_orig,
+                                    "cepDestino": cep_dest,
+                                    "psObjeto": str(peso_g_int),
+                                    "tpObjeto": tp_objeto,
+                                    "comprimento": str(int(round(comp_cm))),
+                                    "largura": str(int(round(larg_cm))),
+                                    "altura": str(int(round(alt_cm))),
+                                }
+                                for idx_p, (cod_p, _) in enumerate(prods_cor)
+                            ]
+                            r_cor = requests.post(
+                                "https://api.correios.com.br/preco/v1/nacional",
+                                json={"idLote": "1", "parametrosProduto": params_preco},
+                                headers={"Authorization": f"Bearer {tok}", "Content-Type": "application/json", "Accept": "application/json"},
+                                timeout=10,
+                            )
+                            prazos_map = {}
+                            try:
+                                r_prz = requests.post(
+                                    "https://api.correios.com.br/prazo/v1/nacional",
+                                    json={
+                                        "idLote": "1",
+                                        "parametrosPrazo": [
+                                            {
+                                                "coProduto": cod_p,
+                                                "nuRequisicao": str(idx_p + 1),
+                                                "cepOrigem": cep_orig,
+                                                "cepDestino": cep_dest,
+                                                "dataPostagem": datetime.now().strftime("%Y-%m-%d"),
+                                            }
+                                            for idx_p, (cod_p, _) in enumerate(prods_cor)
+                                        ],
+                                    },
+                                    headers={"Authorization": f"Bearer {tok}", "Content-Type": "application/json", "Accept": "application/json"},
+                                    timeout=8,
+                                )
+                                if r_prz.status_code in (200, 206):
+                                    for item_pz in (r_prz.json() or []):
+                                        if item_pz.get("coProduto") and item_pz.get("prazoEntrega"):
+                                            prazos_map[item_pz["coProduto"]] = int(item_pz["prazoEntrega"])
+                            except Exception:
+                                pass
 
-                        if r_cor.status_code in (200, 206):
-                            nome_map = dict(prods_cor)
-                            for item_pc in (r_cor.json() or []):
-                                cod_p = item_pc.get("coProduto")
-                                pc_str = str(item_pc.get("pcFinal") or item_pc.get("pcBase") or "0").replace(",", ".")
-                                try:
-                                    val_cor = float(pc_str)
-                                except Exception:
-                                    val_cor = 0.0
-                                if val_cor > 0 and cod_p in nome_map:
-                                    cotacoes.append({
-                                        "transportadora": "Correios",
-                                        "servico": nome_map[cod_p],
-                                        "valor": round(val_cor, 2),
-                                        "prazo_dias": prazos_map.get(cod_p, 7 if cod_p == "03298" else 3),
-                                        "origem": "API oficial — tempo real"
-                                    })
-                except Exception as e_cor:
-                    logger.warning(f"Erro ao cotar Correios API: {e_cor}")
+                            if r_cor.status_code in (200, 206):
+                                nome_map = dict(prods_cor)
+                                for item_pc in (r_cor.json() or []):
+                                    cod_p = item_pc.get("coProduto")
+                                    pc_str = str(item_pc.get("pcFinal") or item_pc.get("pcBase") or "0").replace(",", ".")
+                                    try:
+                                        val_cor = float(pc_str)
+                                    except Exception:
+                                        val_cor = 0.0
+                                    if val_cor > 0 and cod_p in nome_map:
+                                        prz_cor = prazos_map.get(cod_p, 7 if cod_p == "03298" else 3)
+                                        cotacoes.append({
+                                            "unidade": unidade,
+                                            "cep_origem": cep_orig,
+                                            "cep_destino": cep_dest,
+                                            "transportadora": "Correios",
+                                            "servico": nome_map[cod_p],
+                                            "valor": round(val_cor, 2),
+                                            "prazo_original": prz_cor,
+                                            "prazo_adicional": 0,
+                                            "prazo_dias": prz_cor,
+                                            "peso_real_kg": peso_kg,
+                                            "peso_cubico_kg": peso_cubico_est,
+                                            "origem": "API oficial — tempo real",
+                                            "vigencia": "",
+                                            "consultado_em": consultado_em,
+                                        })
+                    except Exception as e_cor:
+                        logger.warning(f"[{unidade}] Erro ao cotar Correios API: {e_cor}")
 
                 # 3. Total Express API (webservice_calculo_frete_v2.php)
-                try:
-                    te_user = os.getenv("EDI_TOTAL_EXPRESS_USER") or ""
-                    te_pass = os.getenv("EDI_TOTAL_EXPRESS_SENHA") or ""
-                    if te_user and te_pass:
-                        import base64 as _b64
-                        auth_b64 = _b64.b64encode(f"{te_user}:{te_pass}".encode("utf-8")).decode("utf-8")
-                        peso_fmt = f"{peso_kg:.2f}".replace(".", ",")
-                        val_fmt = f"{valor_nf:.2f}".replace(".", ",")
-                        alt_int = max(1, int(round(alt_cm)))
-                        larg_int = max(1, int(round(larg_cm)))
-                        comp_int = max(1, int(round(comp_cm)))
-                        for tipo_srv in ("EXP", "STD"):
-                            xml_te = f"""<soapenv:Envelope xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:urn="urn:calcularFrete">
+                if "TOTAL_EXPRESS" in habilitadas:
+                    try:
+                        te_user = cfg["total_user"]
+                        te_pass = cfg["total_pass"]
+                        if te_user and te_pass:
+                            import base64 as _b64
+                            auth_b64 = _b64.b64encode(f"{te_user}:{te_pass}".encode("utf-8")).decode("utf-8")
+                            peso_fmt = f"{peso_kg:.2f}".replace(".", ",")
+                            val_fmt = f"{valor_nf:.2f}".replace(".", ",")
+                            alt_int = max(1, int(round(alt_cm)))
+                            larg_int = max(1, int(round(larg_cm)))
+                            comp_int = max(1, int(round(comp_cm)))
+                            for tipo_srv in ("EXP", "STD"):
+                                xml_te = f"""<soapenv:Envelope xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:urn="urn:calcularFrete">
   <soapenv:Header/>
   <soapenv:Body>
     <urn:calcularFrete soapenv:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">
@@ -1592,34 +1803,43 @@ class CorreiosHubService:
     </urn:calcularFrete>
   </soapenv:Body>
 </soapenv:Envelope>"""
-                            r_te = requests.post(
-                                "https://edi.totalexpress.com.br/webservice_calculo_frete_v2.php",
-                                data=xml_te.encode("utf-8"),
-                                headers={
-                                    "Content-Type": "text/xml; charset=UTF-8",
-                                    "SOAPAction": "urn:simulaFrete#calcularFrete",
-                                    "Authorization": f"Basic {auth_b64}",
-                                },
-                                timeout=10,
-                            )
-                            if r_te.status_code == 200 and "<CodigoProc" in r_te.text and ">1<" in r_te.text:
-                                m_val = re.search(r"<ValorServico[^>]*>([^<]+)</ValorServico>", r_te.text)
-                                m_prz = re.search(r"<Prazo[^>]*>([^<]+)</Prazo>", r_te.text)
-                                if m_val:
-                                    val_te = float(m_val.group(1).strip().replace(".", "").replace(",", "."))
-                                    prz_te = int(m_prz.group(1).strip()) if m_prz else 5
-                                    cotacoes.append({
-                                        "transportadora": "Total Express",
-                                        "servico": "Expresso (EXP)" if tipo_srv == "EXP" else "Standard (STD)",
-                                        "valor": round(val_te, 2),
-                                        "prazo_dias": prz_te + 2,
-                                        "origem": "API oficial — tempo real"
-                                    })
-                except Exception as e_te:
-                    logger.warning(f"Erro ao cotar Total Express: {e_te}")
+                                r_te = requests.post(
+                                    "https://edi.totalexpress.com.br/webservice_calculo_frete_v2.php",
+                                    data=xml_te.encode("utf-8"),
+                                    headers={
+                                        "Content-Type": "text/xml; charset=UTF-8",
+                                        "SOAPAction": "urn:simulaFrete#calcularFrete",
+                                        "Authorization": f"Basic {auth_b64}",
+                                    },
+                                    timeout=10,
+                                )
+                                if r_te.status_code == 200 and "<CodigoProc" in r_te.text and ">1<" in r_te.text:
+                                    m_val = re.search(r"<ValorServico[^>]*>([^<]+)</ValorServico>", r_te.text)
+                                    m_prz = re.search(r"<Prazo[^>]*>([^<]+)</Prazo>", r_te.text)
+                                    if m_val:
+                                        val_te = float(m_val.group(1).strip().replace(".", "").replace(",", "."))
+                                        prz_te = int(m_prz.group(1).strip()) if m_prz else 5
+                                        cotacoes.append({
+                                            "unidade": unidade,
+                                            "cep_origem": cep_orig,
+                                            "cep_destino": cep_dest,
+                                            "transportadora": "Total Express",
+                                            "servico": "Expresso (EXP)" if tipo_srv == "EXP" else "Standard (STD)",
+                                            "valor": round(val_te, 2),
+                                            "prazo_original": prz_te,
+                                            "prazo_adicional": 2,
+                                            "prazo_dias": prz_te + 2,
+                                            "peso_real_kg": peso_kg,
+                                            "peso_cubico_kg": peso_cubico_est,
+                                            "origem": "API oficial — tempo real",
+                                            "vigencia": "",
+                                            "consultado_em": consultado_em,
+                                        })
+                    except Exception as e_te:
+                        logger.warning(f"[{unidade}] Erro ao cotar Total Express: {e_te}")
 
                 cotacoes.sort(key=lambda x: x["valor"])
-                return 200, {"sucesso": True, "cep": cep_dest, "peso": peso_kg, "cotacoes": cotacoes}
+                return 200, {"sucesso": True, "unidade": unidade, "cep_origem": cep_orig, "cep": cep_dest, "peso": peso_kg, "formato": formato, "cotacoes": cotacoes}
 
             # --- ACTION: update_expedicao_prata ---
             if action == "update_expedicao_prata":
@@ -2070,15 +2290,29 @@ class CorreiosHubService:
 
             # --- ACTION: list_prepostagens ---
             if action == "list_prepostagens":
-                res = execute_turso_query("""
-                    SELECT id, pedido, numero_nf, chave_nfe, id_prepostagem, codigo_objeto, id_recibo_atual,
-                           servico, destinatario, cidade, uf, cep, status_rotulo, status_impressao, cancelado, created_at,
-                           dados_fiscais_json, cpf_cnpj_destinatario, logradouro, numero, complemento, bairro, obs_entrega,
-                           valor_frete, status_entrega, tipo_item, descricao_avulsa, rotulo_pdf_base64
-                    FROM prepostagens
-                    WHERE cancelado = 0
-                    ORDER BY id DESC LIMIT 150
-                """)
+                lim_q = int(b.get("limit") or (query_params.get("limit", ["500"])[0]) or 500)
+                lim_q = max(50, min(lim_q, 1500))
+                dt_ini_q = str(b.get("data_inicio") or (query_params.get("data_inicio", [""])[0]) or "").strip()
+                dt_fim_q = str(b.get("data_fim") or (query_params.get("data_fim", [""])[0]) or "").strip()
+                where_dt = ""
+                args_dt = []
+                if dt_ini_q:
+                    where_dt += " AND DATE(p.created_at) >= ?"
+                    args_dt.append(dt_ini_q[:10])
+                if dt_fim_q:
+                    where_dt += " AND DATE(p.created_at) <= ?"
+                    args_dt.append(dt_fim_q[:10])
+                res = execute_turso_query(f"""
+                    SELECT p.id, p.pedido, p.numero_nf, p.chave_nfe, p.id_prepostagem, p.codigo_objeto, p.id_recibo_atual,
+                           p.servico, p.destinatario, p.cidade, p.uf, p.cep, p.status_rotulo, p.status_impressao, p.cancelado, p.created_at,
+                           p.dados_fiscais_json, p.cpf_cnpj_destinatario, p.logradouro, p.numero, p.complemento, p.bairro, p.obs_entrega,
+                           p.valor_frete, p.status_entrega, p.tipo_item, p.descricao_avulsa, p.rotulo_pdf_base64,
+                           p.lista_id, lp.numero_lista
+                    FROM prepostagens p
+                    LEFT JOIN lista_postagem lp ON lp.id = p.lista_id
+                    WHERE p.cancelado = 0 {where_dt}
+                    ORDER BY p.id DESC LIMIT {lim_q}
+                """, args_dt)
                 prepostagens = []
                 for r in ((res or {}).get("rows") or []):
                     prepostagens.append({
@@ -2109,7 +2343,9 @@ class CorreiosHubService:
                         "status_entrega": _cell_val(r[24]) if len(r) > 24 else "EM_COLETA",
                         "tipo_item": _cell_val(r[25]) if len(r) > 25 else "PEDIDO",
                         "descricao_avulsa": _cell_val(r[26]) if len(r) > 26 else "",
-                        "rotulo_pdf_base64": _cell_val(r[27]) if len(r) > 27 else None
+                        "rotulo_pdf_base64": _cell_val(r[27]) if len(r) > 27 else None,
+                        "lista_id": _cell_val(r[28]) if len(r) > 28 else None,
+                        "numero_lista": _cell_val(r[29]) if len(r) > 29 else ""
                     })
                 return 200, {"prepostagens": prepostagens}
 
