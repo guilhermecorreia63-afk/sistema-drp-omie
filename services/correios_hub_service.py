@@ -2184,6 +2184,21 @@ class CorreiosHubService:
                 final_cod = str(b.get("codigo_objeto") or "").strip()
                 final_id_pre = str(b.get("id_prepostagem") or "").strip()
 
+                # Trava de segurança J&T: não reabrir na Aba 2 etiquetas já ARQUIVADAS na Aba 3
+                if servico == "JT_EXPRESS" and not b.get("forcar_reabertura"):
+                    nf_chk = str(b.get("numero_nf") or "").strip().lstrip("0")
+                    q_arq = execute_turso_query(
+                        """
+                        SELECT id FROM prepostagens
+                        WHERE cancelado = 0 AND servico = 'JT_EXPRESS' AND status_impressao = 'ARQUIVADO'
+                          AND ((codigo_objeto = ? AND ? != '') OR (LTRIM(numero_nf, '0') = ? AND ? != ''))
+                        LIMIT 1
+                        """,
+                        [final_cod, final_cod, nf_chk, nf_chk]
+                    )
+                    if (q_arq or {}).get("rows"):
+                        return 200, {"sucesso": True, "ignorado": True, "mensagem": "Etiqueta J&T já arquivada na Aba 3."}
+
                 if servico in ("RETIRADA_GUARITA", "RETIRADA_ESTOQUE"):
                     if not final_id_pre:
                         return 400, {"error": "Identificador local obrigatorio para retirada."}

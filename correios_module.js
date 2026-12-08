@@ -2053,7 +2053,7 @@ function renderEtiquetasArquivo(lista) {
       '<td><strong>' + pedNfDisplay + '</strong></td>' +
       '<td><span class="badge badge-info">' + servStr + '</span></td>' +
       '<td>' + destStr + '</td>' +
-      '<td><span class="badge badge-secondary">Não gerada</span></td>' +
+      '<td>' + ((e.numeroLista || e.numero_lista) ? '<span class="badge badge-success" style="background:#059669;color:#fff;">Lista #' + (e.numeroLista || e.numero_lista) + '</span>' : '<span class="badge badge-secondary">Não gerada</span>') + '</td>' +
       '<td style="font-size: 0.8rem; color: #94a3b8; white-space: nowrap;">' + dataHoraStr + '</td>' +
       '<td>' +
         '<div class="btn-action-group" style="display: flex; gap: 4px; flex-wrap: wrap;">' +
