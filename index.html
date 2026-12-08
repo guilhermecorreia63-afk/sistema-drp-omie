@@ -189,6 +189,10 @@
                         <span class="nav-icon">🧮</span>
                         <span>10. Cotação Própria</span>
                     </button>
+                    <button class="nav-tab" id="nav-btn-tarefas-ia" data-tab="tab-tarefas-ia" onclick="navegarParaAba('tab-tarefas-ia'); carregarTarefasAba11();" style="border-left: 3px solid #a855f7;">
+                        <span class="nav-icon">🧠</span>
+                        <span>11. Tarefas &amp; Agente IA</span>
+                    </button>
                 </div>
 
                 <!-- MÓDULO 4: PRODUTOS & IMPRESSÃO DE ETIQUETAS -->
@@ -608,6 +612,68 @@
                     </div>
                     <div id="aba10ResultadoCotacao" style="overflow-x: auto;">
                         <p style="color: #64748b; text-align: center; padding: 24px;">Informe o CEP e o Peso acima para comparar os fretes sem depender da Frenet.</p>
+                    </div>
+                </div>
+            </section>
+
+            <section id="tab-tarefas-ia" class="tab-content">
+                <div class="card" style="background: #0f172a; border: 1px solid #334155; border-radius: 12px; padding: 24px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 12px;">
+                        <div>
+                            <h2 style="margin: 0; color: #f8fafc; font-size: 1.3rem;">🧠 11. Auxiliador de Tarefas, Melhorias DRP &amp; Agente IA</h2>
+                            <p style="margin: 4px 0 0 0; color: #94a3b8; font-size: 0.88rem;">Quadro Kanban integrado ao Turso DB + Assistente Gemini (usa GEMINI_API_KEY do .env)</p>
+                        </div>
+                        <div id="aba11Metricas" style="display: flex; gap: 10px; flex-wrap: wrap;"></div>
+                    </div>
+
+                    <!-- Formulário Nova Tarefa -->
+                    <div style="display: grid; grid-template-columns: 2fr 2fr 1fr 1fr 1fr auto; gap: 10px; align-items: end; background: #1e293b; padding: 14px; border-radius: 10px; margin-bottom: 18px;">
+                        <div>
+                            <label style="display: block; color: #cbd5e1; font-size: 0.78rem; margin-bottom: 4px;">Título da Tarefa *</label>
+                            <input type="text" id="aba11Titulo" placeholder="Ex: Identificar ala Camisas..." style="width: 100%; padding: 8px 10px; border-radius: 6px; border: 1px solid #475569; background: #0f172a; color: #fff;">
+                        </div>
+                        <div>
+                            <label style="display: block; color: #cbd5e1; font-size: 0.78rem; margin-bottom: 4px;">Descrição / Detalhes</label>
+                            <input type="text" id="aba11Desc" placeholder="Detalhes..." style="width: 100%; padding: 8px 10px; border-radius: 6px; border: 1px solid #475569; background: #0f172a; color: #fff;">
+                        </div>
+                        <div>
+                            <label style="display: block; color: #cbd5e1; font-size: 0.78rem; margin-bottom: 4px;">Coluna</label>
+                            <select id="aba11Coluna" style="width: 100%; padding: 8px 10px; border-radius: 6px; border: 1px solid #475569; background: #0f172a; color: #fff;">
+                                <option value="A_FAZER">A Fazer</option>
+                                <option value="EM_ANDAMENTO">Em Andamento</option>
+                                <option value="PENDENCIA">Pendência</option>
+                                <option value="MELHORIA_DRP">Melhoria DRP</option>
+                                <option value="CONCLUIDO">Concluído</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label style="display: block; color: #cbd5e1; font-size: 0.78rem; margin-bottom: 4px;">Prioridade</label>
+                            <select id="aba11Prio" style="width: 100%; padding: 8px 10px; border-radius: 6px; border: 1px solid #475569; background: #0f172a; color: #fff;">
+                                <option value="ALTA">Alta</option>
+                                <option value="MEDIA" selected>Média</option>
+                                <option value="BAIXA">Baixa</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label style="display: block; color: #cbd5e1; font-size: 0.78rem; margin-bottom: 4px;">Prazo</label>
+                            <input type="date" id="aba11Prazo" style="width: 100%; padding: 8px 10px; border-radius: 6px; border: 1px solid #475569; background: #0f172a; color: #fff;">
+                        </div>
+                        <button type="button" onclick="criarTarefaAba11()" style="padding: 9px 16px; border-radius: 6px; border: none; background: #10b981; color: #022c22; font-weight: 700; cursor: pointer;">+ Adicionar</button>
+                    </div>
+
+                    <!-- Quadro Kanban -->
+                    <div id="aba11Kanban" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 22px;"></div>
+
+                    <!-- Agente IA Gemini -->
+                    <div style="background: #1e293b; border: 1px solid #4c1d95; border-radius: 10px; padding: 16px;">
+                        <h3 style="margin: 0 0 10px 0; color: #e9d5ff; font-size: 1rem;">✨ Agente de IA (Gemini) — Assistente Geral &amp; Tarefas</h3>
+                        <div id="aba11ChatHistorico" style="max-height: 240px; overflow-y: auto; background: #0f172a; border-radius: 8px; padding: 12px; margin-bottom: 10px; color: #cbd5e1; font-size: 0.88rem;">
+                            <p style="color: #94a3b8; margin: 0;">Pergunte qualquer coisa sobre suas tarefas, inventário, CMC ou melhorias no DRP...</p>
+                        </div>
+                        <div style="display: flex; gap: 10px;">
+                            <input type="text" id="aba11ChatInput" placeholder="Digite sua pergunta para o Agente IA..." onkeydown="if(event.key==='Enter') enviarMensagemIAAba11()" style="flex: 1; padding: 10px 12px; border-radius: 6px; border: 1px solid #475569; background: #0f172a; color: #fff;">
+                            <button type="button" id="btnEnviarIAAba11" onclick="enviarMensagemIAAba11()" style="padding: 10px 18px; border-radius: 6px; border: none; background: #7c3aed; color: #fff; font-weight: 700; cursor: pointer;">Enviar</button>
+                        </div>
                     </div>
                 </div>
             </section>

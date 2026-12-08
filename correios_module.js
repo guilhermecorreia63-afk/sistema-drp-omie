@@ -1674,7 +1674,7 @@ function renderEtiquetasGeradas() {
       '<td>' + 
         '<div class="btn-action-group" style="display: flex; gap: 4px; flex-wrap: wrap;">' +
           '<button class="btn btn-secondary" style="padding: 3px 6px; font-size: 0.72rem;" onclick="visualizarDocumentosObjeto(' + idx + ', this)">Visualizar Rótulo</button>' + 
-          (temDanfe ? '<button class="btn btn-info" style="padding: 3px 6px; font-size: 0.72rem; background: #0284c7; color: #fff;" onclick="visualizarDanfeObjeto(' + idx + ', this)">DANFE Simplificada</button>' : '<button class="btn btn-secondary" style="padding: 3px 6px; font-size: 0.72rem; opacity: 0.5;" disabled title="Sem Nota Fiscal / Avulso">Sem NF</button>') + 
+          (temDanfe ? '<button class="btn btn-info" style="padding: 3px 6px; font-size: 0.72rem; background: #0284c7; color: #fff;" onclick="visualizarDanfeObjeto(' + idx + ', this)">DANFE Simplificada</button>' : ((/PAC|SEDEX|MINI|IMPRESSO|CORREIOS/i.test(servStr)) ? '<button class="btn btn-warning" style="padding: 3px 6px; font-size: 0.72rem; background: #d97706; color: #fff;" onclick="imprimirDaceCorreios(' + idx + ', this)" title="Imprimir DACE oficial dos Correios">📄 DACE</button>' : '<button class="btn btn-secondary" style="padding: 3px 6px; font-size: 0.72rem; opacity: 0.5;" disabled title="Sem Nota Fiscal">Sem NF</button>')) + 
           '<button class="btn btn-primary" style="padding: 3px 6px; font-size: 0.72rem;" onclick="imprimirDocumentosObjeto(' + idx + ', this)">Imprimir</button>' + 
           '<button class="btn btn-danger" style="padding: 3px 6px; font-size: 0.72rem;" onclick="cancelarPrePostagem(' + idx + ')">Cancelar</button>' + 
         '</div>' + 
@@ -2058,7 +2058,7 @@ function renderEtiquetasArquivo(lista) {
       '<td>' +
         '<div class="btn-action-group" style="display: flex; gap: 4px; flex-wrap: wrap;">' +
           '<button class="btn btn-secondary" style="padding: 3px 6px; font-size: 0.72rem;" onclick="visualizarDocumentosObjetoArquivo(' + idx + ', this)">Visualizar Rótulo</button>' +
-          '<button class="btn btn-info" style="padding: 3px 6px; font-size: 0.72rem; background: #0284c7; color: #fff;" onclick="visualizarDanfeObjetoArquivo(' + idx + ', this)">DANFE Simplificada</button>' +
+          (temDanfe ? '<button class="btn btn-info" style="padding: 3px 6px; font-size: 0.72rem; background: #0284c7; color: #fff;" onclick="visualizarDanfeObjetoArquivo(' + idx + ', this)">DANFE Simplificada</button>' : ((/PAC|SEDEX|MINI|IMPRESSO|CORREIOS/i.test(servStr)) ? '<button class="btn btn-warning" style="padding: 3px 6px; font-size: 0.72rem; background: #d97706; color: #fff;" onclick="imprimirDaceDireto(\'' + (e.codigoObjeto || e.codigo_objeto || '') + '\', \'' + (e.idPrePostagem || e.id_prepostagem || '') + '\', this)" title="Imprimir DACE oficial dos Correios">📄 DACE</button>' : '<button class="btn btn-secondary" style="padding: 3px 6px; font-size: 0.72rem; opacity: 0.5;" disabled title="Sem Nota Fiscal">Sem NF</button>')) +
           '<button class="btn btn-primary" style="padding: 3px 6px; font-size: 0.72rem;" onclick="reimprimirDocumentosObjetoArquivo(' + idx + ', this)">Reimprimir</button>' +
           '<button class="btn btn-danger" style="padding: 3px 6px; font-size: 0.72rem;" onclick="cancelarPrePostagemArquivo(' + idx + ')">Cancelar</button>' +
         '</div>' +
@@ -7051,3 +7051,172 @@ async function cotarFreteProprioAba10() {
   }
 }
 window.cotarFreteProprioAba10 = cotarFreteProprioAba10;
+
+async function carregarTarefasAba11() {
+  const board = document.getElementById("aba11Kanban");
+  const met = document.getElementById("aba11Metricas");
+  if (!board) return;
+  try {
+    const res = await fetch("/.netlify/functions/turso-db?action=list_tarefas");
+    const data = await safeFetchJson(res);
+    const tarefas = (data && data.tarefas) || [];
+    const cols = [
+      { key: "A_FAZER", label: "📋 A Fazer", cor: "#ef4444" },
+      { key: "EM_ANDAMENTO", label: "⚡ Em Andamento", cor: "#f59e0b" },
+      { key: "PENDENCIA", label: "⏳ Pendência", cor: "#f97316" },
+      { key: "MELHORIA_DRP", label: "🚀 Melhorias DRP", cor: "#38bdf8" },
+      { key: "CONCLUIDO", label: "✅ Concluído", cor: "#10b981" },
+    ];
+    if (met) {
+      const tot = tarefas.length;
+      const conc = tarefas.filter(t => t.coluna === "CONCLUIDO").length;
+      const melh = tarefas.filter(t => t.coluna === "MELHORIA_DRP").length;
+      met.innerHTML = `
+        <span style="background:#1e293b;padding:6px 12px;border-radius:8px;color:#f8fafc;font-size:0.8rem;">Total: <b>${tot}</b></span>
+        <span style="background:#1e293b;padding:6px 12px;border-radius:8px;color:#10b981;font-size:0.8rem;">Concluídas: <b>${conc}</b></span>
+        <span style="background:#1e293b;padding:6px 12px;border-radius:8px;color:#38bdf8;font-size:0.8rem;">Melhorias DRP: <b>${melh}</b></span>
+      `;
+    }
+    board.innerHTML = cols.map(c => {
+      const items = tarefas.filter(t => t.coluna === c.key);
+      const cards = items.map(t => `
+        <div style="background:#0f172a;border:1px solid #334155;border-radius:8px;padding:10px;margin-bottom:8px;">
+          <div style="display:flex;justify-content:space-between;align-items:start;gap:6px;">
+            <strong style="color:#f8fafc;font-size:0.86rem;">${t.titulo}</strong>
+            <button onclick="excluirTarefaAba11(${t.id})" title="Excluir" style="background:none;border:none;color:#ef4444;cursor:pointer;font-size:0.85rem;">✕</button>
+          </div>
+          ${t.descricao ? `<p style="color:#94a3b8;font-size:0.78rem;margin:6px 0;">${t.descricao}</p>` : ""}
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;gap:6px;">
+            <span style="font-size:0.7rem;padding:2px 6px;border-radius:4px;background:#1e293b;color:#cbd5e1;">${t.prioridade}${t.prazo ? " · " + t.prazo : ""}</span>
+            <select onchange="moverTarefaAba11(${t.id}, this.value)" style="background:#1e293b;color:#cbd5e1;border:1px solid #475569;border-radius:4px;font-size:0.72rem;padding:2px 4px;">
+              ${cols.map(o => `<option value="${o.key}" ${o.key === t.coluna ? "selected" : ""}>${o.label}</option>`).join("")}
+            </select>
+          </div>
+        </div>
+      `).join("");
+      return `
+        <div style="background:#1e293b;border-top:3px solid ${c.cor};border-radius:8px;padding:10px;min-height:180px;">
+          <div style="display:flex;justify-content:space-between;margin-bottom:10px;color:#f8fafc;font-weight:700;font-size:0.88rem;">
+            <span>${c.label}</span><span>${items.length}</span>
+          </div>
+          ${cards || '<p style="color:#64748b;font-size:0.78rem;text-align:center;">Vazio</p>'}
+        </div>
+      `;
+    }).join("");
+  } catch (e) {
+    board.innerHTML = `<p style="color:#ef4444;">Erro ao carregar tarefas: ${e.message}</p>`;
+  }
+}
+window.carregarTarefasAba11 = carregarTarefasAba11;
+
+async function criarTarefaAba11() {
+  const titulo = document.getElementById("aba11Titulo")?.value.trim();
+  const descricao = document.getElementById("aba11Desc")?.value.trim() || "";
+  const coluna = document.getElementById("aba11Coluna")?.value || "A_FAZER";
+  const prioridade = document.getElementById("aba11Prio")?.value || "MEDIA";
+  const prazo = document.getElementById("aba11Prazo")?.value || "";
+  if (!titulo) { alert("Informe o título da tarefa."); return; }
+  await fetch("/.netlify/functions/turso-db?action=save_tarefa", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ titulo, descricao, coluna, prioridade, prazo })
+  });
+  document.getElementById("aba11Titulo").value = "";
+  document.getElementById("aba11Desc").value = "";
+  carregarTarefasAba11();
+}
+window.criarTarefaAba11 = criarTarefaAba11;
+
+async function moverTarefaAba11(id, coluna) {
+  await fetch("/.netlify/functions/turso-db?action=save_tarefa", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ id, coluna })
+  });
+  carregarTarefasAba11();
+}
+window.moverTarefaAba11 = moverTarefaAba11;
+
+async function excluirTarefaAba11(id) {
+  if (!confirm("Excluir esta tarefa?")) return;
+  await fetch(`/.netlify/functions/turso-db?action=delete_tarefa&id=${id}`);
+  carregarTarefasAba11();
+}
+window.excluirTarefaAba11 = excluirTarefaAba11;
+
+async function enviarMensagemIAAba11() {
+  const inp = document.getElementById("aba11ChatInput");
+  const hist = document.getElementById("aba11ChatHistorico");
+  const btn = document.getElementById("btnEnviarIAAba11");
+  const msg = inp?.value.trim();
+  if (!msg) return;
+  inp.value = "";
+  hist.innerHTML += `<div style="margin-bottom:8px;"><strong style="color:#38bdf8;">Você:</strong> ${msg}</div>`;
+  if (btn) { btn.disabled = true; btn.textContent = "⏳..."; }
+  try {
+    const res = await fetch("/.netlify/functions/turso-db?action=ia_assistente", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ mensagem: msg })
+    });
+    const data = await safeFetchJson(res);
+    const resp = data?.resposta || data?.erro || "Sem resposta.";
+    hist.innerHTML += `<div style="margin-bottom:10px;padding:8px;background:#1e293b;border-radius:6px;"><strong style="color:#c084fc;">Agente IA:</strong> ${resp.replace(/\n/g, "<br>")}</div>`;
+    hist.scrollTop = hist.scrollHeight;
+  } catch (e) {
+    hist.innerHTML += `<div style="color:#ef4444;">Erro: ${e.message}</div>`;
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "Enviar"; }
+  }
+}
+window.enviarMensagemIAAba11 = enviarMensagemIAAba11;
+
+async function imprimirDaceDireto(cod, idPre, btn) {
+  const origTxt = btn ? btn.textContent : "";
+  if (btn) { btn.disabled = true; btn.textContent = "⏳..."; }
+  try {
+    const res = await fetch(`/.netlify/functions/turso-db?action=gerar_dace_correios&codigo_objeto=${encodeURIComponent(cod)}&id_prepostagem=${encodeURIComponent(idPre)}`);
+    const data = await safeFetchJson(res);
+    if (data && data.sucesso && data.pdf_base64) {
+      const bin = atob(data.pdf_base64);
+      const arr = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+      const blob = new Blob([arr], { type: "application/pdf" });
+      window.open(URL.createObjectURL(blob), "_blank");
+    } else {
+      alert("Erro ao gerar DACE: " + (data?.erro || "Resposta vazia"));
+    }
+  } catch (e) {
+    alert("Erro ao gerar DACE: " + e.message);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = origTxt; }
+  }
+}
+window.imprimirDaceDireto = imprimirDaceDireto;
+
+async function imprimirDaceCorreios(idx, btn) {
+  const item = (window._etiquetasImpressaoCache || [])[idx];
+  if (!item) { alert("Objeto não encontrado."); return; }
+  const cod = item.codigoObjeto || item.codigo_objeto || "";
+  const idPre = item.idPrePostagem || item.id_prepostagem || "";
+  const origTxt = btn ? btn.textContent : "";
+  if (btn) { btn.disabled = true; btn.textContent = "⏳..."; }
+  try {
+    const res = await fetch(`/.netlify/functions/turso-db?action=gerar_dace_correios&codigo_objeto=${encodeURIComponent(cod)}&id_prepostagem=${encodeURIComponent(idPre)}`);
+    const data = await safeFetchJson(res);
+    if (data && data.sucesso && data.pdf_base64) {
+      const bin = atob(data.pdf_base64);
+      const arr = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+      const blob = new Blob([arr], { type: "application/pdf" });
+      window.open(URL.createObjectURL(blob), "_blank");
+    } else {
+      alert("Erro ao gerar DACE: " + (data?.erro || "Resposta vazia"));
+    }
+  } catch (e) {
+    alert("Erro ao gerar DACE: " + e.message);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = origTxt; }
+  }
+}
+window.imprimirDaceCorreios = imprimirDaceCorreios;

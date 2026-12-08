@@ -1425,14 +1425,15 @@ class CorreiosHubService:
                                     evs = item_tx.get("tracking") or []
                                     if not awb or not evs:
                                         continue
-                                    ult = evs[-1]
+                                    ult = evs[0]
                                     desc = str(ult.get("descricao") or "").strip()
                                     desc_u = desc.upper()
                                     prev = str(item_tx.get("previsaoEntregaAtualizada") or item_tx.get("previsaoEntrega") or "")
                                     dt_ult = str(ult.get("data") or "")
                                     cid_u = str(ult.get("cidade") or "")
                                     uf_u = str(ult.get("uf") or "")
-                                    if any(k in desc_u for k in ("ENTREG", "REALIZADA", "FINALIZADO")):
+                                    tem_entrega = any(any(k in str(e.get("descricao") or "").upper() for k in ("ENTREG", "REALIZADA", "FINALIZADO")) for e in evs)
+                                    if tem_entrega:
                                         grp = "ENTREGUE"
                                         execute_turso_query("UPDATE prepostagens SET status_entrega = 'ENTREGUE' WHERE codigo_objeto = ?", [awb])
                                         atualizados += 1
@@ -1840,6 +1841,310 @@ class CorreiosHubService:
 
                 cotacoes.sort(key=lambda x: x["valor"])
                 return 200, {"sucesso": True, "unidade": unidade, "cep_origem": cep_orig, "cep": cep_dest, "peso": peso_kg, "formato": formato, "cotacoes": cotacoes}
+
+            # --- ACTION: list_tarefas / save_tarefa / delete_tarefa / ia_assistente ---
+            if action in ("list_tarefas", "save_tarefa", "delete_tarefa", "ia_assistente"):
+                execute_turso_query("""
+                    CREATE TABLE IF NOT EXISTS drp_tarefas (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        titulo TEXT NOT NULL,
+                        descricao TEXT DEFAULT '',
+                        coluna TEXT NOT NULL DEFAULT 'A_FAZER',
+                        prioridade TEXT NOT NULL DEFAULT 'MEDIA',
+                        prazo TEXT DEFAULT '',
+                        created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                        updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+                    )
+                """)
+                if action == "list_tarefas":
+                    q_cnt = execute_turso_query("SELECT COUNT(*) FROM drp_tarefas")
+                    tot_t = int(_cell_val((q_cnt.get("rows") or [[0]])[0][0]) or 0)
+                    if tot_t == 0:
+                        execute_turso_query(
+                            "INSERT INTO drp_tarefas (titulo, descricao, coluna, prioridade, prazo) VALUES (?, ?, ?, ?, ?)",
+                            ["Estruturação do Inventário (18 e 19/12)", "Endereçamento padronizado das prateleiras com nomenclaturas. Depósito 1 e Depósito 2 concluídos. Falta identificar a ala de Camisas e Acessórios no setor de Fracionados.", "EM_ANDAMENTO", "ALTA", "2026-12-18"]
+                        )
+                        execute_turso_query(
+                            "INSERT INTO drp_tarefas (titulo, descricao, coluna, prioridade, prazo) VALUES (?, ?, ?, ?, ?)",
+                            ["Ajuste no Custo CMC dos produtos", "Revisar e corrigir os produtos que estão com Custo Médio Contábil (CMC) incorreto no sistema.", "A_FAZER", "ALTA", ""]
+                        )
+                    q_list = execute_turso_query("SELECT id, titulo, descricao, coluna, prioridade, prazo, created_at FROM drp_tarefas ORDER BY id DESC")
+                    tarefas = []
+                    for r in (q_list.get("rows") or []):
+                        tarefas.append({
+                            "id": int(_cell_val(r[0]) or 0),
+                            "titulo": str(_cell_val(r[1]) or ""),
+                            "descricao": str(_cell_val(r[2]) or ""),
+                            "coluna": str(_cell_val(r[3]) or "A_FAZER"),
+                            "prioridade": str(_cell_val(r[4]) or "MEDIA"),
+                            "prazo": str(_cell_val(r[5]) or ""),
+                            "created_at": str(_cell_val(r[6]) or ""),
+                        })
+                    return 200, {"sucesso": True, "tarefas": tarefas}
+
+                if action == "save_tarefa":
+                    tid = b.get("id")
+                    titulo = str(b.get("titulo") or "").strip()
+                    desc = str(b.get("descricao") or "").strip()
+                    coluna = str(b.get("coluna") or "A_FAZER").strip().upper()
+                    prio = str(b.get("prioridade") or "MEDIA").strip().upper()
+                    prazo = str(b.get("prazo") or "").strip()
+                    if not tid and not titulo:
+                        return 400, {"sucesso": False, "erro": "Título obrigatório."}
+                    if tid:
+                        if titulo:
+                            execute_turso_query(
+                                "UPDATE drp_tarefas SET titulo=?, descricao=?, coluna=?, prioridade=?, prazo=?, updated_at=CURRENT_TIMESTAMP WHERE id=?",
+                                [titulo, desc, coluna, prio, prazo, int(tid)]
+                            )
+                        else:
+                            execute_turso_query(
+                                "UPDATE drp_tarefas SET coluna=?, updated_at=CURRENT_TIMESTAMP WHERE id=?",
+                                [coluna, int(tid)]
+                            )
+                    else:
+                        execute_turso_query(
+                            "INSERT INTO drp_tarefas (titulo, descricao, coluna, prioridade, prazo) VALUES (?, ?, ?, ?, ?)",
+                            [titulo, desc, coluna, prio, prazo]
+                        )
+                    return 200, {"sucesso": True}
+
+                if action == "delete_tarefa":
+                    tid = b.get("id") or (query_params.get("id", [None])[0])
+                    if not tid:
+                        return 400, {"sucesso": False, "erro": "ID obrigatório."}
+                    execute_turso_query("DELETE FROM drp_tarefas WHERE id = ?", [int(tid)])
+                    return 200, {"sucesso": True}
+
+                if action == "ia_assistente":
+                    pergunta = str(b.get("mensagem") or "").strip()
+                    if not pergunta:
+                        return 400, {"sucesso": False, "erro": "Mensagem vazia."}
+                    api_key = os.getenv("GEMINI_API_KEY") or ""
+                    if not api_key:
+                        return 400, {"sucesso": False, "erro": "GEMINI_API_KEY não configurada no arquivo .env."}
+                    q_list = execute_turso_query("SELECT titulo, coluna, prioridade, prazo, descricao FROM drp_tarefas ORDER BY id DESC LIMIT 30")
+                    linhas_t = [
+                        f"- [{_cell_val(r[1])}] ({_cell_val(r[2])}) {_cell_val(r[0])} | Prazo: {_cell_val(r[3]) or 'N/D'} | {_cell_val(r[4])}"
+                        for r in (q_list.get("rows") or [])
+                    ]
+                    ctx_tarefas = "\n".join(linhas_t) if linhas_t else "Nenhuma tarefa cadastrada."
+                    sys_prompt = (
+                        "Você é o Assistente de IA integrado ao DRP Omie (Shalom Logística). "
+                        "Ajude o usuário com dúvidas gerais, organização operacional, melhorias no DRP e gestão das tarefas abaixo.\n\n"
+                        f"TAREFAS ATUAIS NO DRP:\n{ctx_tarefas}"
+                    )
+                    gem_model = os.getenv("GEMINI_MODEL") or "gemini-2.5-flash"
+                    r_gem = requests.post(
+                        f"https://generativelanguage.googleapis.com/v1beta/models/{gem_model}:generateContent?key={api_key}",
+                        json={
+                            "contents": [{"role": "user", "parts": [{"text": f"{sys_prompt}\n\nPergunta do usuário: {pergunta}"}]}]
+                        },
+                        timeout=20,
+                    )
+                    if r_gem.status_code != 200:
+                        return r_gem.status_code, {"sucesso": False, "erro": f"Erro Gemini ({r_gem.status_code}): {r_gem.text[:300]}"}
+                    cand = ((r_gem.json() or {}).get("candidates") or [{}])[0]
+                    parts = (cand.get("content") or {}).get("parts") or []
+                    resp_txt = "".join(p.get("text", "") for p in parts) or "Sem resposta."
+                    return 200, {"sucesso": True, "resposta": resp_txt}
+
+            # --- ACTION: gerar_dace_correios ---
+            if action == "gerar_dace_correios":
+                cod_obj = str(b.get("codigo_objeto") or (query_params.get("codigo_objeto", [""])[0]) or "").strip()
+                id_pre = str(b.get("id_prepostagem") or (query_params.get("id_prepostagem", [""])[0]) or "").strip()
+                if not cod_obj and not id_pre:
+                    return 400, {"sucesso": False, "erro": "Informe codigo_objeto ou id_prepostagem."}
+                tok_dace = os.getenv("CWS_TOKEN") or ""
+                if not tok_dace:
+                    return 400, {"sucesso": False, "erro": "CWS_TOKEN não configurado no .env."}
+                payload_dace = {"tipoDace": "R"}
+                if cod_obj:
+                    payload_dace["codigosObjetos"] = [cod_obj]
+                if id_pre:
+                    payload_dace["idsPrePostagens"] = [id_pre]
+                r_dace = requests.post(
+                    "https://api.correios.com.br/prepostagem/v1/prepostagens/dce/dace/impressao",
+                    json=payload_dace,
+                    headers={"Authorization": f"Bearer {tok_dace}", "Content-Type": "application/json", "Accept": "application/json"},
+                    timeout=15,
+                )
+                if r_dace.status_code != 200:
+                    return r_dace.status_code, {"sucesso": False, "erro": f"Correios DACE ({r_dace.status_code}): {r_dace.text[:300]}"}
+                dados_b64 = (r_dace.json() or {}).get("dados") or ""
+                if dados_b64:
+                    try:
+                        import fitz as _fitz, base64 as _b64_dace
+                        src_doc = _fitz.open(stream=_b64_dace.b64decode(dados_b64), filetype="pdf")
+                        out_doc = _fitz.open()
+                        w_pt, h_pt = 100 * 72 / 25.4, 140 * 72 / 25.4
+                        for p_idx in range(len(src_doc)):
+                            page_out = out_doc.new_page(width=w_pt, height=h_pt)
+                            page_out.show_pdf_page(_fitz.Rect(6, 6, w_pt - 6, h_pt - 6), src_doc, p_idx)
+                        dados_b64 = _b64_dace.b64encode(out_doc.tobytes()).decode("utf-8")
+                    except Exception as _e_fitz:
+                        logger.warning(f"Aviso ao redimensionar DACE para 100x140mm: {_e_fitz}")
+                return 200, {"sucesso": bool(dados_b64), "pdf_base64": dados_b64}
+
+            # --- ACTION: Múltiplas Entregas por Pedido ---
+            if action in ("classificar_multiplas_entregas", "configurar_multiplas_entregas", "consultar_multiplas_entregas"):
+                execute_turso_query("""
+                    CREATE TABLE IF NOT EXISTS pedido_multiplas_entregas (
+                        numero_pedido TEXT PRIMARY KEY,
+                        modo_multiplas_entregas INTEGER DEFAULT 1,
+                        origem_classificacao TEXT DEFAULT 'MANUAL',
+                        entregador TEXT DEFAULT 'SOUZA',
+                        status_fiscal TEXT DEFAULT 'AGUARDANDO_FATURAMENTO',
+                        status_logistico TEXT DEFAULT 'CONFIGURADO',
+                        valor_total_pedido REAL DEFAULT 0.0,
+                        total_kits INTEGER DEFAULT 0,
+                        total_itens_fisicos INTEGER DEFAULT 0,
+                        updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+                    )
+                """)
+
+                if action == "classificar_multiplas_entregas":
+                    ped = str(b.get("numero_pedido") or "").strip()
+                    ativo = 1 if b.get("ativo", True) else 0
+                    origem_cl = str(b.get("origem_classificacao") or "MANUAL").strip()
+                    if not ped:
+                        return 400, {"sucesso": False, "erro": "numero_pedido obrigatório."}
+                    execute_turso_query("""
+                        INSERT INTO pedido_multiplas_entregas (numero_pedido, modo_multiplas_entregas, origem_classificacao, updated_at)
+                        VALUES (?, ?, ?, CURRENT_TIMESTAMP)
+                        ON CONFLICT(numero_pedido) DO UPDATE SET
+                            modo_multiplas_entregas = excluded.modo_multiplas_entregas,
+                            origem_classificacao = excluded.origem_classificacao,
+                            updated_at = CURRENT_TIMESTAMP
+                    """, [ped, ativo, origem_cl])
+                    return 200, {"sucesso": True, "numero_pedido": ped, "modo_multiplas_entregas": ativo}
+
+                if action == "configurar_multiplas_entregas":
+                    ped = str(b.get("numero_pedido") or "").strip()
+                    entregas = b.get("entregas") or []
+                    kits_esp = int(b.get("total_kits_esperado") or 0)
+                    fisicos_esp = int(b.get("total_fisicos_esperado") or 0)
+                    faturado_omie = bool(b.get("faturado_omie", False))
+                    valor_ped = float(b.get("valor_total_pedido") or 0.0)
+                    if not ped or not entregas:
+                        return 400, {"sucesso": False, "erro": "Informe numero_pedido e lista de entregas."}
+                    soma_kits = sum(int(e.get("kits") or 1) for e in entregas)
+                    soma_fis = sum(int(e.get("qtd_fisica") or (int(e.get("kits") or 1) * 3)) for e in entregas)
+                    if kits_esp and soma_kits != kits_esp:
+                        return 400, {"sucesso": False, "erro": f"Divergência de kits: distribuído {soma_kits}, esperado {kits_esp}."}
+                    if fisicos_esp and soma_fis != fisicos_esp:
+                        return 400, {"sucesso": False, "erro": f"Divergência física: distribuído {soma_fis}, esperado {fisicos_esp}."}
+
+                    st_fiscal = "FATURADO" if faturado_omie else "AGUARDANDO_FATURAMENTO"
+                    st_ent = "EM_COLETA" if faturado_omie else "AGUARDANDO_FATURAMENTO"
+                    st_imp = "PRONTO" if faturado_omie else "AGUARDANDO_FATURAMENTO"
+
+                    execute_turso_query("""
+                        INSERT INTO pedido_multiplas_entregas (
+                            numero_pedido, modo_multiplas_entregas, origem_classificacao, entregador,
+                            status_fiscal, status_logistico, valor_total_pedido, total_kits, total_itens_fisicos, updated_at
+                        ) VALUES (?, 1, ?, 'SOUZA', ?, 'CONFIGURADO', ?, ?, ?, CURRENT_TIMESTAMP)
+                        ON CONFLICT(numero_pedido) DO UPDATE SET
+                            modo_multiplas_entregas = 1,
+                            status_fiscal = excluded.status_fiscal,
+                            status_logistico = 'CONFIGURADO',
+                            valor_total_pedido = excluded.valor_total_pedido,
+                            total_kits = excluded.total_kits,
+                            total_itens_fisicos = excluded.total_itens_fisicos,
+                            updated_at = CURRENT_TIMESTAMP
+                    """, [ped, str(b.get("origem_classificacao") or "AUTO_OBS"), st_fiscal, valor_ped, soma_kits, soma_fis])
+
+                    # Evitar duplicidade: verificar entregas já existentes para este pedido
+                    q_ex = execute_turso_query(
+                        "SELECT id, codigo_objeto, destinatario FROM prepostagens WHERE pedido = ? AND cancelado = 0 ORDER BY id ASC",
+                        [ped]
+                    )
+                    existentes = (q_ex or {}).get("rows") or []
+                    criados = 0
+                    atualizados = 0
+                    for idx_e, ent in enumerate(entregas):
+                        dest = str(ent.get("destinatario") or "").strip()
+                        logr = str(ent.get("logradouro") or "").strip()
+                        num_e = str(ent.get("numero") or "").strip()
+                        comp = str(ent.get("complemento") or "").strip()
+                        bair = str(ent.get("bairro") or "").strip()
+                        cid = str(ent.get("cidade") or "Fortaleza").strip()
+                        uf_e = str(ent.get("uf") or "CE").strip()
+                        cep_e = re.sub(r"\D", "", str(ent.get("cep") or ""))
+                        tel_e = str(ent.get("telefone") or "").strip()
+                        obs_e = str(ent.get("obs") or "").strip()
+                        kits_e = int(ent.get("kits") or 1)
+                        fis_e = int(ent.get("qtd_fisica") or (kits_e * 3))
+                        obs_full = f"[Entrega {idx_e+1}/{len(entregas)} | {kits_e} kit(s) - {fis_e} liturgias] {obs_e}".strip()
+                        df_json = json.dumps({"numero_pedido": ped, "kits": kits_e, "qtd_fisica": fis_e, "multiplas_entregas": True}, ensure_ascii=False)
+
+                        if idx_e < len(existentes):
+                            ex_id = int(_cell_val(existentes[idx_e][0]) or 0)
+                            execute_turso_query("""
+                                UPDATE prepostagens
+                                SET destinatario=?, logradouro=?, numero=?, complemento=?, bairro=?, cidade=?, uf=?, cep=?,
+                                    telefone_destinatario=?, obs_entrega=?, dados_fiscais_json=?
+                                WHERE id=?
+                            """, [dest, logr, num_e, comp, bair, cid, uf_e, cep_e, tel_e, obs_full, df_json, ex_id])
+                            atualizados += 1
+                        else:
+                            cod_sz = alocar_codigo_souza()
+                            execute_turso_query("""
+                                INSERT INTO prepostagens (
+                                    pedido, id_prepostagem, codigo_objeto, servico, destinatario,
+                                    telefone_destinatario, logradouro, numero, complemento, bairro,
+                                    cidade, uf, cep, origem_postagem, status_rotulo, status_impressao,
+                                    status_entrega, obs_entrega, dados_fiscais_json
+                                ) VALUES (?, ?, ?, 'ENTREGA_PROPRIA', ?, ?, ?, ?, ?, ?, ?, ?, ?, 'MULTIPLAS_ENTREGAS', ?, ?, ?, ?, ?)
+                            """, [
+                                ped, cod_sz["idPrepostagem"], cod_sz["codigoObjeto"], dest,
+                                tel_e, logr, num_e, comp, bair, cid, uf_e, cep_e,
+                                st_imp, st_imp, st_ent, obs_full, df_json
+                            ])
+                            criados += 1
+
+                    return 200, {
+                        "sucesso": True,
+                        "numero_pedido": ped,
+                        "entregas_configuradas": len(entregas),
+                        "criados": criados,
+                        "atualizados": atualizados,
+                        "total_kits": soma_kits,
+                        "total_itens_fisicos": soma_fis,
+                        "status_fiscal": st_fiscal
+                    }
+
+                if action == "consultar_multiplas_entregas":
+                    ped = str(b.get("numero_pedido") or (query_params.get("numero_pedido", [""])[0]) or "").strip()
+                    if not ped:
+                        return 400, {"sucesso": False, "erro": "numero_pedido obrigatório."}
+                    q_meta = execute_turso_query("SELECT * FROM pedido_multiplas_entregas WHERE numero_pedido = ?", [ped])
+                    q_ent = execute_turso_query(
+                        "SELECT id, codigo_objeto, destinatario, logradouro, numero, complemento, bairro, cidade, uf, cep, status_entrega, status_impressao, obs_entrega FROM prepostagens WHERE pedido = ? AND cancelado = 0 ORDER BY id ASC",
+                        [ped]
+                    )
+                    ent_list = []
+                    concluidas = 0
+                    for r in ((q_ent or {}).get("rows") or []):
+                        st_e = str(_cell_val(r[10]) or "")
+                        if st_e in ("FINALIZADO", "ENTREGUE"):
+                            concluidas += 1
+                        ent_list.append({
+                            "id": int(_cell_val(r[0]) or 0),
+                            "codigo_objeto": str(_cell_val(r[1]) or ""),
+                            "destinatario": str(_cell_val(r[2]) or ""),
+                            "endereco": f"{_cell_val(r[3]) or ''}, {_cell_val(r[4]) or ''} - {_cell_val(r[6]) or ''} ({_cell_val(r[9]) or ''})",
+                            "status_entrega": st_e,
+                            "status_impressao": str(_cell_val(r[11]) or ""),
+                            "obs_entrega": str(_cell_val(r[12]) or ""),
+                        })
+                    return 200, {
+                        "sucesso": True,
+                        "numero_pedido": ped,
+                        "entregas_configuradas": len(ent_list),
+                        "entregas_concluidas": concluidas,
+                        "entregas": ent_list
+                    }
 
             # --- ACTION: update_expedicao_prata ---
             if action == "update_expedicao_prata":

@@ -221,7 +221,8 @@ class ImportadorFaturasService:
                 valor_frete, status_operacao, data_postagem, data_operacao,
                 arquivo_origem
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            ON CONFLICT(transportadora, codigo_rastreio, numero_fatura) DO UPDATE SET
+            ON CONFLICT(transportadora, codigo_rastreio) DO UPDATE SET
+                numero_fatura = excluded.numero_fatura,
                 valor_frete = excluded.valor_frete,
                 peso_kg = excluded.peso_kg,
                 numero_cte = excluded.numero_cte,
