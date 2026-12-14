@@ -1425,7 +1425,7 @@ class CorreiosHubService:
                                     evs = item_tx.get("tracking") or []
                                     if not awb or not evs:
                                         continue
-                                    ult = evs[0]
+                                    ult = evs[-1]
                                     desc = str(ult.get("descricao") or "").strip()
                                     desc_u = desc.upper()
                                     prev = str(item_tx.get("previsaoEntregaAtualizada") or item_tx.get("previsaoEntrega") or "")
@@ -1503,7 +1503,7 @@ class CorreiosHubService:
                         "total_user": os.getenv("EDI_TOTAL_EXPRESS_USER") or "",
                         "total_pass": os.getenv("EDI_TOTAL_EXPRESS_SENHA") or "",
                         "total_cubagem": float(os.getenv("EDI_TOTAL_EXPRESS_CUBAGEM") or 167),
-                        "transportadoras": {"SOUZA", "IMPRESSO_MODICO", "JT_EXPRESS", "CORREIOS", "TOTAL_EXPRESS"},
+                        "transportadoras": {"SOUZA", "IMPRESSO_MODICO", "CORREIOS", "TOTAL_EXPRESS", "JADLOG"},
                     },
                     "CD_SP": {
                         "cep_origem": "07181160",
@@ -1839,6 +1839,62 @@ class CorreiosHubService:
                     except Exception as e_te:
                         logger.warning(f"[{unidade}] Erro ao cotar Total Express: {e_te}")
 
+                # 4. Jadlog API (embarcador/api/frete/valor)
+                if "JADLOG" in habilitadas:
+                    try:
+                        jad_token = os.getenv("JAD_TOKEN", "").strip()
+                        jad_conta = os.getenv("COD_CLIENTE", "").strip()
+                        if jad_token:
+                            for mod_cod, mod_nome in ((3, "Package"), (0, "Expresso")):
+                                payload_jad = {
+                                    "frete": [{
+                                        "cepori": str(cep_orig),
+                                        "cepdes": str(cep_dest),
+                                        "frap": None,
+                                        "peso": round(max(0.1, float(peso_kg)), 3),
+                                        "cnpj": "07044456000364",
+                                        "conta": jad_conta or None,
+                                        "contrato": None,
+                                        "modalidade": mod_cod,
+                                        "tpentrega": "D",
+                                        "tpseguro": "N",
+                                        "vldeclarado": round(max(0.0, float(valor_nf)), 2),
+                                        "vlcoleta": None,
+                                    }]
+                                }
+                                r_jad = requests.post(
+                                    "https://www.jadlog.com.br/embarcador/api/frete/valor",
+                                    json=payload_jad,
+                                    headers={
+                                        "Authorization": f"Bearer {jad_token}",
+                                        "Content-Type": "application/json",
+                                    },
+                                    timeout=10,
+                                )
+                                if r_jad.status_code == 200:
+                                    frete_arr = (r_jad.json() or {}).get("frete") or []
+                                    if frete_arr and frete_arr[0].get("vltotal") is not None:
+                                        val_jad = float(frete_arr[0]["vltotal"])
+                                        prz_jad = int(frete_arr[0].get("prazo") or 8)
+                                        cotacoes.append({
+                                            "unidade": unidade,
+                                            "cep_origem": cep_orig,
+                                            "cep_destino": cep_dest,
+                                            "transportadora": "Jadlog",
+                                            "servico": mod_nome,
+                                            "valor": round(val_jad, 2),
+                                            "prazo_original": prz_jad,
+                                            "prazo_adicional": 2,
+                                            "prazo_dias": prz_jad + 2,
+                                            "peso_real_kg": peso_kg,
+                                            "peso_cubico_kg": peso_cubico_est,
+                                            "origem": "API oficial — tempo real",
+                                            "vigencia": "",
+                                            "consultado_em": consultado_em,
+                                        })
+                    except Exception as e_jad:
+                        logger.warning(f"[{unidade}] Erro ao cotar Jadlog: {e_jad}")
+
                 cotacoes.sort(key=lambda x: x["valor"])
                 return 200, {"sucesso": True, "unidade": unidade, "cep_origem": cep_orig, "cep": cep_dest, "peso": peso_kg, "formato": formato, "cotacoes": cotacoes}
 
@@ -1929,25 +1985,91 @@ class CorreiosHubService:
                         for r in (q_list.get("rows") or [])
                     ]
                     ctx_tarefas = "\n".join(linhas_t) if linhas_t else "Nenhuma tarefa cadastrada."
+
+                    # Busca unificada de cliente / pedido / NF / rastreio (Módulo 5 + Assinaturas)
+                    ctx_busca = ""
+                    try:
+                        tokens_num = re.findall(r"\b\d{3,18}\b", pergunta)
+                        tokens_sro = re.findall(r"\b[A-Z]{2}\d{9}[A-Z]{2}\b", pergunta.upper())
+                        palavras = [w for w in re.findall(r"[A-Za-zÀ-ÿ]{4,}", pergunta) if w.lower() not in {"pedido","nota","fiscal","rastreio","cliente","status","lote","liturgia","liturgias","modulo","etiqueta","envio","qual","onde","esta","está","sobre","buscar","busca","procurar","quero","saber","data","faturado","emitido"}]
+                        achados = []
+                        conds, params = [], []
+                        for t in (tokens_num + tokens_sro)[:5]:
+                            t_sem_zero = t.lstrip("0") or t
+                            conds.append("(p.pedido = ? OR LTRIM(p.numero_nf, '0') = ? OR p.codigo_objeto = ?)")
+                            params.extend([t, t_sem_zero, t])
+                        for w in palavras[:3]:
+                            conds.append("UPPER(p.destinatario) LIKE ?")
+                            params.append(f"%{w.upper()}%")
+                        if conds:
+                            sql_u = f"""
+                                SELECT p.pedido, p.numero_nf, p.codigo_objeto, p.servico, p.status_entrega,
+                                       p.destinatario, p.created_at, o.grupo_status, o.descricao_status
+                                FROM prepostagens p
+                                LEFT JOIN objeto_rastreamento o ON o.codigo_objeto = p.codigo_objeto
+                                WHERE {' OR '.join(conds)}
+                                ORDER BY p.id DESC LIMIT 10
+                            """
+                            q_u = execute_turso_query(sql_u, params)
+                            for r in (q_u.get("rows") or []):
+                                achados.append(
+                                    f"- [Módulo 5] Pedido: {_cell_val(r[0]) or '-'} | NF: {_cell_val(r[1]) or '-'} | "
+                                    f"Rastreio: {_cell_val(r[2]) or '-'} | Servico: {_cell_val(r[3]) or '-'} | "
+                                    f"Status: {_cell_val(r[7]) or _cell_val(r[4]) or '-'} ({_cell_val(r[8]) or ''}) | "
+                                    f"Cliente: {_cell_val(r[5]) or '-'} | Emissao Etiqueta: {_cell_val(r[6]) or '-'}"
+                                )
+                        if achados:
+                            ctx_busca = "\n\nREGISTROS ENCONTRADOS NO BANCO (MÓDULO 5 / RASTREIO):\n" + "\n".join(achados)
+                    except Exception:
+                        ctx_busca = ""
+
                     sys_prompt = (
                         "Você é o Assistente de IA integrado ao DRP Omie (Shalom Logística). "
-                        "Ajude o usuário com dúvidas gerais, organização operacional, melhorias no DRP e gestão das tarefas abaixo.\n\n"
-                        f"TAREFAS ATUAIS NO DRP:\n{ctx_tarefas}"
+                        "Ajude o usuário com dúvidas gerais, organização operacional, melhorias no DRP, consulta de clientes/pedidos/NFs/rastreios e gestão das tarefas abaixo. "
+                        "Se o usuário pedir para criar ou adicionar uma tarefa, inclua no final da sua resposta um bloco JSON exatamente neste formato: "
+                        "[ADD_TAREFA]{\"titulo\":\"...\",\"descricao\":\"...\",\"coluna\":\"A_FAZER\",\"prioridade\":\"ALTA\",\"prazo\":\"\"}[/ADD_TAREFA] "
+                        "(colunas válidas: A_FAZER, EM_ANDAMENTO, PENDENCIA, MELHORIA_DRP, CONCLUIDO; prioridades: ALTA, MEDIA, BAIXA).\n\n"
+                        f"TAREFAS ATUAIS NO DRP:\n{ctx_tarefas}{ctx_busca}"
                     )
                     gem_model = os.getenv("GEMINI_MODEL") or "gemini-2.5-flash"
-                    r_gem = requests.post(
-                        f"https://generativelanguage.googleapis.com/v1beta/models/{gem_model}:generateContent?key={api_key}",
-                        json={
-                            "contents": [{"role": "user", "parts": [{"text": f"{sys_prompt}\n\nPergunta do usuário: {pergunta}"}]}]
-                        },
-                        timeout=20,
-                    )
+                    modelos_tentar = [gem_model] + [m for m in ("gemini-2.5-flash-lite", "gemini-2.0-flash") if m != gem_model]
+                    r_gem = None
+                    for m_nome in modelos_tentar:
+                        r_gem = requests.post(
+                            f"https://generativelanguage.googleapis.com/v1beta/models/{m_nome}:generateContent?key={api_key}",
+                            json={
+                                "contents": [{"role": "user", "parts": [{"text": f"{sys_prompt}\n\nPergunta do usuário: {pergunta}"}]}]
+                            },
+                            timeout=20,
+                        )
+                        if r_gem.status_code not in (429, 503):
+                            break
                     if r_gem.status_code != 200:
                         return r_gem.status_code, {"sucesso": False, "erro": f"Erro Gemini ({r_gem.status_code}): {r_gem.text[:300]}"}
                     cand = ((r_gem.json() or {}).get("candidates") or [{}])[0]
                     parts = (cand.get("content") or {}).get("parts") or []
                     resp_txt = "".join(p.get("text", "") for p in parts) or "Sem resposta."
-                    return 200, {"sucesso": True, "resposta": resp_txt}
+                    tarefa_criada = False
+                    m_add = re.search(r"\[ADD_TAREFA\](.*?)\[/ADD_TAREFA\]", resp_txt, re.DOTALL)
+                    if m_add:
+                        try:
+                            t_obj = json.loads(m_add.group(1).strip())
+                            if t_obj.get("titulo"):
+                                execute_turso_query(
+                                    "INSERT INTO drp_tarefas (titulo, descricao, coluna, prioridade, prazo) VALUES (?, ?, ?, ?, ?)",
+                                    [
+                                        str(t_obj.get("titulo"))[:200],
+                                        str(t_obj.get("descricao") or ""),
+                                        str(t_obj.get("coluna") or "A_FAZER").upper(),
+                                        str(t_obj.get("prioridade") or "MEDIA").upper(),
+                                        str(t_obj.get("prazo") or ""),
+                                    ],
+                                )
+                                tarefa_criada = True
+                        except Exception:
+                            pass
+                        resp_txt = re.sub(r"\[ADD_TAREFA\].*?\[/ADD_TAREFA\]", "", resp_txt, flags=re.DOTALL).strip()
+                    return 200, {"sucesso": True, "resposta": resp_txt, "tarefa_criada": tarefa_criada}
 
             # --- ACTION: gerar_dace_correios ---
             if action == "gerar_dace_correios":
@@ -3435,12 +3557,41 @@ class CorreiosHubService:
 
         for vol in range(1, qtd_etiquetas + 1):
             is_modico_20192 = codigo_servico in ("20192", "20133")
+            rem_custom = pedido.get("remetente")
+            if isinstance(rem_custom, dict) and rem_custom.get("nome"):
+                rem_end = rem_custom.get("endereco") or {
+                    "cep": re.sub(r"\D", "", str(rem_custom.get("cep") or "")),
+                    "logradouro": rem_custom.get("logradouro") or "",
+                    "numero": rem_custom.get("numero") or "S/N",
+                    "complemento": rem_custom.get("complemento") or "",
+                    "bairro": rem_custom.get("bairro") or "",
+                    "cidade": rem_custom.get("cidade") or "",
+                    "uf": rem_custom.get("uf") or "",
+                }
+                rem_fone = re.sub(r"\D", "", str(rem_custom.get("celular") or rem_custom.get("telefone") or ""))
+                rem_ddd = rem_fone[:2] if len(rem_fone) >= 2 else "85"
+                rem_num = rem_fone[2:] if len(rem_fone) > 2 else "999999999"
+                remetente_obj = {
+                    "nome": rem_custom.get("nome") or "",
+                    "cpfCnpj": re.sub(r"\D", "", str(rem_custom.get("cpfCnpj") or "")),
+                    "email": rem_custom.get("email") or "setorfiscal@comshalom.org",
+                    "endereco": rem_end,
+                }
+                if len(rem_num) == 9:
+                    remetente_obj["dddCelular"] = rem_ddd
+                    remetente_obj["celular"] = rem_num
+                elif len(rem_num) == 8:
+                    remetente_obj["dddTelefone"] = rem_ddd
+                    remetente_obj["telefone"] = rem_num
+            else:
+                remetente_obj = remetente_padrao
+
             payload = {
-                "remetente": remetente_padrao,
+                "remetente": remetente_obj,
                 "destinatario": {
                     "nome": dest_info.get("nome") or "",
                     "cpfCnpj": re.sub(r"\D", "", str(dest_info.get("cpfCnpj") or "")),
-                    "email": dest_info.get("email") or "",
+                    "email": dest_info.get("email") or "setorfiscal@comshalom.org",
                     "dddCelular": ddd_cel,
                     "celular": num_cel,
                     "endereco": ender_info
@@ -3459,9 +3610,14 @@ class CorreiosHubService:
             if is_modico_20192:
                 payload["listaServicoAdicional"] = [{"codigoServicoAdicional": "004"}]
             else:
-                payload["alturaInformada"] = "3" if codigo_servico == "04227" else "15"
-                payload["larguraInformada"] = "20"
-                payload["comprimentoInformado"] = "25"
+                payload["alturaInformada"] = str(pedido.get("altura") or ("3" if codigo_servico == "04227" else "15"))
+                payload["larguraInformada"] = str(pedido.get("largura") or "20")
+                payload["comprimentoInformado"] = str(pedido.get("comprimento") or "25")
+
+            if pedido.get("logistica_reversa") or codigo_servico in ("03301", "03247", "03182", "03174", "03190"):
+                payload["logisticaReversa"] = "S"
+                if pedido.get("data_validade_reversa"):
+                    payload["dataValidadeLogisticaReversa"] = str(pedido.get("data_validade_reversa"))
 
             res = requests.post(
                 "https://api.correios.com.br/prepostagem/v1/prepostagens",

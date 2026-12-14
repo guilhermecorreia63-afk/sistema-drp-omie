@@ -2064,10 +2064,17 @@ class DRPRequestHandler(http.server.SimpleHTTPRequestHandler):
                 item['cCFOP'] = "6.152"
                 item['codigo_local_estoque'] = 1794541746
 
-                # Aplicar Desconto de 90% em cada item
-                qtd_item = float(item.get('nQtde') or item.get('nQtd') or 1)
-                subtotal_item = round(qtd_item * float(item.get('nValUnit') or 0), 2)
-                item['nDesconto'] = round(subtotal_item * 0.90, 2)
+                # Usar preço de custo (CMC) do produto na transferência entre filiais (sem desconto de 90%)
+                try:
+                    c_prod = str(item.get('cCodigo') or item.get('codigo_produto') or '').strip()
+                    if c_prod:
+                        r_cp = client.executar("geral/produtos/", "ConsultarProduto", [{"codigo": c_prod}])
+                        cmc_val = float(r_cp.get("cmc") or r_cp.get("valor_custo") or 0)
+                        if cmc_val > 0:
+                            item['nValUnit'] = round(cmc_val, 2)
+                except Exception:
+                    pass
+                item['nDesconto'] = 0
 
                 # Garantir tributação padrão DRP: ICMS 41, PIS 07, COFINS 07
                 origem_icms = (item.get('ICMS') or {}).get('cOrigem', '0')
@@ -3133,6 +3140,18 @@ class DRPRequestHandler(http.server.SimpleHTTPRequestHandler):
                     d = dict(r)
                     d.pop("rn_dedup", None)
                     rows.append(d)
+
+            # Sincronizar automaticamente status_operacao com prepostagens (ENTREGUE) do Turso DB
+            try:
+                from services.correios_hub_service import execute_turso_query, _cell_val
+                q_ent = execute_turso_query("SELECT codigo_objeto FROM prepostagens WHERE status_entrega = 'ENTREGUE' AND codigo_objeto != ''", [])
+                ent_set = set(str(_cell_val(r[0]) or "").strip().upper() for r in ((q_ent or {}).get("rows") or []))
+                for d in rows:
+                    cod_r = str(d.get("codigo_rastreio") or "").strip().upper()
+                    if cod_r in ent_set and str(d.get("status_operacao") or "").upper() in ("EM_COLETA", "EM_TRANSPORTE", "SEM_EVENTO", ""):
+                        d["status_operacao"] = "ENTREGUE"
+            except Exception:
+                pass
 
             # Buscar resumo de última importação por transportadora
             sql_meta = """

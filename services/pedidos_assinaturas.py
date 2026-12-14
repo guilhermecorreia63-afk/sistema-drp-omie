@@ -595,7 +595,39 @@ class PedidosAssinaturasService:
                             "id": existente_id
                         }, is_select=False)
                     else:
-                        sql_ins = """
+                        # Regra de Renovação: verificar se já existe assinante com o mesmo CPF/CNPJ para não duplicar
+                        cpf_limpo = re.sub(r"\D", "", str(cpf_cnpj or ""))
+                        renov_row = None
+                        if len(cpf_limpo) >= 11:
+                            q_cpf = db.executar_query(
+                                "SELECT id, exemplares_entregues, total_exemplares_contratados FROM assinaturas_pedidos_proximo_envio WHERE REPLACE(REPLACE(REPLACE(cpf_cnpj, '.', ''), '-', ''), '/', '') = :cpf ORDER BY id DESC LIMIT 1",
+                                {"cpf": cpf_limpo}, is_select=True
+                            )
+                            if q_cpf:
+                                renov_row = q_cpf[0]
+                        if renov_row:
+                            entregues_ant = int(renov_row.get("exemplares_entregues") or 0)
+                            tot_ant = int(renov_row.get("total_exemplares_contratados") or 0)
+                            # Se o ciclo anterior enviou a mais (entregues > tot_ant), esse excedente já fica abatido no novo total
+                            excedente = max(0, entregues_ant - tot_ant)
+                            novo_entregues = exemplares_iniciais + excedente
+                            db.executar_query("""
+                                UPDATE assinaturas_pedidos_proximo_envio
+                                SET numero_pedido = :num_ped, codigo_pedido_omie = :cod_ped,
+                                    quantidade_assinaturas = :qtd, sku_produto = :sku,
+                                    valor_total = :v_tot, observacao = :obs, periodo_envio = :periodo,
+                                    forma_envio = :forma_envio, exemplares_entregues = :entregues,
+                                    total_exemplares_contratados = :tot_cont, status_assinatura = 'ATIVO'
+                                WHERE id = :id
+                            """, {
+                                "num_ped": num_ped, "cod_ped": cod_ped, "qtd": qtd_assinaturas,
+                                "sku": combo_identificado, "v_tot": val_total, "obs": obs,
+                                "periodo": periodo_envio, "forma_envio": forma_envio_detectada,
+                                "entregues": novo_entregues, "tot_cont": total_contratado,
+                                "id": int(renov_row["id"])
+                            }, is_select=False)
+                        else:
+                            sql_ins = """
                             INSERT INTO assinaturas_pedidos_proximo_envio (
                                 numero_pedido, codigo_pedido_omie, codigo_cliente_omie, cliente_nome, cpf_cnpj,
                                 rua, numero, complemento, bairro, cidade, uf, cep,
@@ -612,15 +644,15 @@ class PedidosAssinaturasService:
                                 :entregues, :tot_cont, 'ATIVO'
                             )
                         """
-                        db.executar_query(sql_ins, {
-                            "num_ped": num_ped, "cod_ped": cod_ped, "cod_cli": cod_cli,
-                            "nome": cli_nome, "cpf": cpf_cnpj, "rua": rua, "num": num,
-                            "comp": comp, "bairro": bairro, "cid": cid, "uf": uf, "cep": cep,
-                            "qtd": qtd_assinaturas, "periodo": periodo_envio, "obs": obs,
-                            "agora": agora, "forma_envio": forma_envio_detectada,
-                            "v_tot": val_total, "sku": combo_identificado,
-                            "entregues": exemplares_iniciais, "tot_cont": total_contratado
-                        }, is_select=False)
+                            db.executar_query(sql_ins, {
+                                "num_ped": num_ped, "cod_ped": cod_ped, "cod_cli": cod_cli,
+                                "nome": cli_nome, "cpf": cpf_cnpj, "rua": rua, "num": num,
+                                "comp": comp, "bairro": bairro, "cid": cid, "uf": uf, "cep": cep,
+                                "qtd": qtd_assinaturas, "periodo": periodo_envio, "obs": obs,
+                                "agora": agora, "forma_envio": forma_envio_detectada,
+                                "v_tot": val_total, "sku": combo_identificado,
+                                "entregues": exemplares_iniciais, "tot_cont": total_contratado
+                            }, is_select=False)
 
                     pedidos_importados.append({
                         "numero_pedido": num_ped,

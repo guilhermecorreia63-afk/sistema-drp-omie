@@ -604,6 +604,10 @@
                             <label style="display: block; color: #cbd5e1; font-size: 0.8rem; margin-bottom: 4px;">Alt. (cm)</label>
                             <input type="number" id="aba10Alt" value="8" min="1" style="width: 100%; padding: 9px 12px; border-radius: 6px; border: 1px solid #475569; background: #0f172a; color: #fff;">
                         </div>
+                        <div style="display: flex; align-items: center; gap: 6px; padding-bottom: 6px;">
+                            <input type="checkbox" id="aba10MultiVolumes" style="width: 16px; height: 16px; cursor: pointer;">
+                            <label for="aba10MultiVolumes" style="color: #cbd5e1; font-size: 0.8rem; cursor: pointer;" title="Divide pesos acima de 16 kg em caixas de até 16 kg e soma o frete total">📦 Múltiplos Volumes (máx. 16kg/cx)</label>
+                        </div>
                         <div>
                             <button type="button" id="btnCotarProprioAba10" onclick="cotarFreteProprioAba10()" class="btn" style="width: 100%; background: #0284c7; color: #fff; font-weight: 700; padding: 10px 16px; border-radius: 6px; border: none; cursor: pointer;">
                                 ⚡ Cotar Todas Transportadoras
@@ -3745,6 +3749,9 @@
             <button type="button" id="subtabBtnManualAvulsa" onclick="alternarSubabaManual('AVULSA')" class="btn" style="background: rgba(14, 165, 233, 0.15); border: 1px solid #0ea5e9; color: #38bdf8; font-weight: 700; padding: 8px 16px; border-radius: 6px;">
               🚚 2. Nova Entrada Avulsa (Souza - Coleta Gráfica / Sem NF)
             </button>
+            <button type="button" id="subtabBtnManualReversa" onclick="alternarSubabaManual('REVERSA')" class="btn" style="background: rgba(16, 185, 129, 0.15); border: 1px solid #10b981; color: #34d399; font-weight: 700; padding: 8px 16px; border-radius: 6px;">
+              🔄 3. Logística Reversa (Correios)
+            </button>
           </div>
 
           <!-- SUB-ABA A: GERAÇÃO MANUAL PADRÃO -->
@@ -3899,6 +3906,91 @@
               <button type="button" class="btn btn-success btn-lg" onclick="salvarNovaEntradaAvulsaSubaba()" style="background: #0ea5e9; border: none; color: #fff; font-weight: 700; box-shadow: 0 4px 12px rgba(14, 165, 233, 0.3);">
                 💾 Gerar Etiqueta Avulsa (SZ) e Incluir para Impressão
               </button>
+            </div>
+          </div>
+          <!-- SUB-ABA C: LOGÍSTICA REVERSA (CORREIOS) -->
+          <div id="subabaContainerManualReversa" class="form-card" style="display: none; border: 1px solid #10b981;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; flex-wrap: wrap; gap: 10px;">
+              <div>
+                <h2 style="margin: 0; color: #34d399;">🔄 Logística Reversa (Correios)</h2>
+                <p style="margin: 4px 0 0 0; font-size: 0.85rem; color: #94a3b8;">Gera pré-postagem reversa para o cliente postar na agência (com remetente e destinatário livres).</p>
+              </div>
+              <div style="display: flex; gap: 8px;">
+                <button type="button" onclick="preencherEmpresaReversa('DEST')" class="btn btn-sm" style="background: #1e293b; border: 1px solid #475569; color: #cbd5e1; padding: 6px 10px; border-radius: 6px; cursor: pointer;">📥 Destinatário = Nossa Empresa (CE)</button>
+                <button type="button" onclick="preencherEmpresaReversa('REM')" class="btn btn-sm" style="background: #1e293b; border: 1px solid #475569; color: #cbd5e1; padding: 6px 10px; border-radius: 6px; cursor: pointer;">📥 Remetente = Nossa Empresa (CE)</button>
+              </div>
+            </div>
+
+            <div class="form-grid" style="margin-bottom: 16px;">
+              <div class="form-group">
+                <label>Serviço Reverso *</label>
+                <select id="revServico">
+                  <option value="03301">03301 - PAC REVERSO</option>
+                  <option value="03247">03247 - SEDEX REVERSO</option>
+                  <option value="03182">03182 - SEDEX 10 REVERSO</option>
+                  <option value="03174">03174 - SEDEX 12 REVERSO</option>
+                  <option value="03190">03190 - SEDEX HOJE REVERSO</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>Data de Validade *</label>
+                <input type="date" id="revValidade">
+              </div>
+              <div class="form-group">
+                <label>Peso (kg) *</label>
+                <input type="number" id="revPeso" value="1.0" step="0.1" min="0.1">
+              </div>
+              <div class="form-group">
+                <label>Dimensões (A x L x C cm)</label>
+                <div style="display: flex; gap: 6px;">
+                  <input type="number" id="revAlt" value="15" min="1" placeholder="Alt" style="width: 33%;">
+                  <input type="number" id="revLarg" value="20" min="1" placeholder="Larg" style="width: 33%;">
+                  <input type="number" id="revComp" value="25" min="1" placeholder="Comp" style="width: 33%;">
+                </div>
+              </div>
+            </div>
+
+            <h3 style="color: #38bdf8; margin: 12px 0 8px 0; font-size: 0.95rem;">📤 Remetente (Quem vai postar na agência)</h3>
+            <div class="form-grid">
+              <div class="form-group"><label>Nome / Razão Social *</label><input type="text" id="revRemNome" placeholder="Nome do Remetente"></div>
+              <div class="form-group"><label>CPF / CNPJ *</label><input type="text" id="revRemCpf" placeholder="000.000.000-00"></div>
+              <div class="form-group"><label>Celular</label><input type="text" id="revRemCel" placeholder="(00) 99999-9999"></div>
+              <div class="form-group"><label>CEP *</label><input type="text" id="revRemCep" placeholder="00000-000" maxlength="9"></div>
+              <div class="form-group"><label>Endereço *</label><input type="text" id="revRemLog" placeholder="Rua, Avenida..."></div>
+              <div class="form-group"><label>Número *</label><input type="text" id="revRemNum" placeholder="123 ou S/N"></div>
+              <div class="form-group"><label>Complemento</label><input type="text" id="revRemComp" placeholder="Apto, Bloco..."></div>
+              <div class="form-group"><label>Bairro *</label><input type="text" id="revRemBairro" placeholder="Bairro"></div>
+              <div class="form-group"><label>Cidade *</label><input type="text" id="revRemCid" placeholder="Cidade"></div>
+              <div class="form-group"><label>UF *</label><input type="text" id="revRemUf" placeholder="PR" maxlength="2"></div>
+            </div>
+
+            <h3 style="color: #34d399; margin: 16px 0 8px 0; font-size: 0.95rem;">📥 Destinatário (Quem vai receber)</h3>
+            <div class="form-grid">
+              <div class="form-group"><label>Nome / Razão Social *</label><input type="text" id="revDestNome" placeholder="Nome do Destinatário"></div>
+              <div class="form-group"><label>CPF / CNPJ *</label><input type="text" id="revDestCpf" placeholder="000.000.000-00"></div>
+              <div class="form-group"><label>Celular</label><input type="text" id="revDestCel" placeholder="(00) 99999-9999"></div>
+              <div class="form-group"><label>CEP *</label><input type="text" id="revDestCep" placeholder="00000-000" maxlength="9"></div>
+              <div class="form-group"><label>Endereço *</label><input type="text" id="revDestLog" placeholder="Rua, Avenida..."></div>
+              <div class="form-group"><label>Número *</label><input type="text" id="revDestNum" placeholder="123 ou S/N"></div>
+              <div class="form-group"><label>Complemento</label><input type="text" id="revDestComp" placeholder="Apto, Bloco..."></div>
+              <div class="form-group"><label>Bairro *</label><input type="text" id="revDestBairro" placeholder="Bairro"></div>
+              <div class="form-group"><label>Cidade *</label><input type="text" id="revDestCid" placeholder="Cidade"></div>
+              <div class="form-group"><label>UF *</label><input type="text" id="revDestUf" placeholder="RJ" maxlength="2"></div>
+            </div>
+
+            <h3 style="color: #cbd5e1; margin: 16px 0 8px 0; font-size: 0.95rem;">📄 Conteúdo / Nota Fiscal</h3>
+            <div class="form-grid">
+              <div class="form-group"><label>Descrição do Conteúdo *</label><input type="text" id="revDesc" value="LIVROS / ARTIGOS RELIGIOSOS"></div>
+              <div class="form-group"><label>Valor Declarado (R$)</label><input type="number" id="revValor" value="100.00" step="0.01"></div>
+              <div class="form-group"><label>Chave NF-e (opcional)</label><input type="text" id="revChaveNfe" placeholder="44 dígitos (se houver)"></div>
+              <div class="form-group"><label>Nº NF-e (opcional)</label><input type="text" id="revNumNf" placeholder="Ex: 12345"></div>
+            </div>
+
+            <div style="margin-top: 16px; display: flex; gap: 12px; align-items: center;">
+              <button type="button" id="btnEmitirReversa" onclick="emitirLogisticaReversaManual()" class="btn btn-primary" style="background: #10b981; border: none; padding: 12px 24px; font-weight: 700; border-radius: 6px; cursor: pointer;">
+                🔄 Gerar Pré-Postagem Reversa (Correios)
+              </button>
+              <span id="revStatusMsg" style="color: #94a3b8; font-size: 0.85rem;"></span>
             </div>
           </div>
         </section>        <!-- ABA 6: IMPORTAR POSTAGENS VIA XML NFE -->

@@ -138,7 +138,7 @@ class JtXmlService:
         dest_cidade = str(pedido_dados.get("cidade") or "").strip()
         dest_uf = str(pedido_dados.get("uf") or "CE").strip().upper()
         dest_cep = re.sub(r"\D", "", str(pedido_dados.get("cep") or "")).zfill(8)
-        dest_tel = re.sub(r"\D", "", str(pedido_dados.get("telefone") or ""))
+        dest_tel = re.sub(r"\D", "", str(pedido_dados.get("celular") or pedido_dados.get("telefone") or ""))
 
         val_total = float(pedido_dados.get("valor_total") or 100.0)
         peso_bruto = float(pedido_dados.get("peso_kg") or pedido_dados.get("peso_bruto") or 0.85)
@@ -167,7 +167,13 @@ class JtXmlService:
                     dest_cidade = cli_info.get("cidade") or dest_cidade
                     dest_uf = cli_info.get("estado") or dest_uf
                     dest_cep = re.sub(r"\D", "", str(cli_info.get("cep") or dest_cep)).zfill(8)
-                    dest_tel = re.sub(r"\D", "", str(cli_info.get("telefone1_numero") or dest_tel))
+                    ddd1 = re.sub(r"\D", "", str(cli_info.get("telefone1_ddd") or ""))
+                    num1 = re.sub(r"\D", "", str(cli_info.get("telefone1_numero") or ""))
+                    ddd2 = re.sub(r"\D", "", str(cli_info.get("telefone2_ddd") or ""))
+                    num2 = re.sub(r"\D", "", str(cli_info.get("telefone2_numero") or ""))
+                    tel_omie = (ddd1 + num1) if num1 else (ddd2 + num2)
+                    if tel_omie:
+                        dest_tel = tel_omie
 
         if not chave or len(chave) != 44:
             raise ValueError(f"Pedido #{num_ped} não possui Chave de NF-e autorizada de 44 dígitos no Omie.")

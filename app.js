@@ -1556,6 +1556,7 @@ function renderModalBlacklist() {
             state.blacklist.delete(p.sku);
             await salvarBlacklistServidor();
             renderModalBlacklist();
+            if (typeof render === 'function') render();
         });
 
         container.appendChild(row);
@@ -1881,7 +1882,21 @@ function atualizarPainelFrete() {
     const elBoxes = document.getElementById('ship-boxes');
     if (elBoxes) elBoxes.innerText = `${volumes} VOLUME(S) (${descFrete})`;
     const elFreight = document.getElementById('ship-freight');
-    if (elFreight) elFreight.innerText = `R$ ${valorFrete.toFixed(2).replace('.', ',')}`;
+    if (elFreight) {
+        elFreight.innerText = `R$ ${valorFrete.toFixed(2).replace('.', ',')}`;
+        if (pesoTotal > 0) {
+            fetch(`/.netlify/functions/turso-db?action=cotar_frete_proprio&unidade=MATRIZ&formato=CAIXA&cep=01001000&peso=${pesoTotal.toFixed(2)}&valor_nf=100`)
+                .then(r => r.json())
+                .then(d => {
+                    const cots = (d && d.cotacoes) || [];
+                    const propria = cots.find(c => (c.transportadora || '').toUpperCase().includes('PROPRI') || (c.transportadora || '').toUpperCase().includes('SOUZA')) || cots[0];
+                    if (propria && typeof propria.valor === 'number') {
+                        elFreight.innerText = `R$ ${propria.valor.toFixed(2).replace('.', ',')}`;
+                    }
+                })
+                .catch(() => {});
+        }
+    }
 }
 
 // Gerar Texto Fiscal da Remessa

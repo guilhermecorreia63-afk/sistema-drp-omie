@@ -243,10 +243,16 @@ def sincronizar_rastreios_correios():
 
             if ped not in mapa_rastreios_por_ped:
                 if is_jt:
-                    cod_placeholder = f"JT_MANUAL_{ped}"
-                    status_inicial = "Enviado"
-                    dt_inicial = datetime.now().strftime("%d/%m/%Y")
-                    ultimo_ev = "Envio via J&T Express (Rastreamento Manual)"
+                    if sro_encontrado:
+                        cod_placeholder = sro_encontrado
+                        status_inicial = "Em Trânsito"
+                        dt_inicial = data_post_portal or datetime.now().strftime("%d/%m/%Y")
+                        ultimo_ev = evento_portal or "Etiqueta J&T Express vinculada do Módulo 5"
+                    else:
+                        cod_placeholder = f"JT_MANUAL_{ped}"
+                        status_inicial = "Enviado"
+                        dt_inicial = datetime.now().strftime("%d/%m/%Y")
+                        ultimo_ev = "Envio via J&T Express (Rastreamento Manual)"
                 elif is_entrega_propria:
                     cod_placeholder = f"ENTREGA_PROPRIA_{ped}"
                     status_inicial = "Enviado"

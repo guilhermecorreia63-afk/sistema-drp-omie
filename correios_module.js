@@ -3764,6 +3764,12 @@ async function recuperarEtiquetaJtManualModal() {
     });
   }
 
+  let remessaInformada = "";
+  if (listaParaRecuperar.length === 1 && !listaParaRecuperar[0].chave_nfe) {
+    remessaInformada = (prompt("Opcional: informe o Número da Remessa J&T (ex: 888031127370795) caso a chave/NF não esteja no Portal VIP, ou deixe em branco:", "") || "").trim();
+    if (remessaInformada) listaParaRecuperar[0].numero_remessa = remessaInformada;
+  }
+
   alertEl.innerHTML = `🚀 Acionando robô J&T para recuperar <strong>${listaParaRecuperar.length}</strong> pedido(s)...`;
 
   try {
@@ -3774,7 +3780,8 @@ async function recuperarEtiquetaJtManualModal() {
         pedidos: listaParaRecuperar,
         numero_pedido: listaParaRecuperar[0]?.numero_pedido,
         numero_nf: listaParaRecuperar[0]?.numero_nf,
-        chave_nfe: listaParaRecuperar[0]?.chave_nfe
+        chave_nfe: listaParaRecuperar[0]?.chave_nfe,
+        numero_remessa: remessaInformada
       })
     });
     const data = await res.json().catch(() => ({}));
@@ -6208,38 +6215,135 @@ function toggleDocFields() {
 function alternarSubabaManual(modo) {
   const btnGeral = document.getElementById("subtabBtnManualGeral");
   const btnAvulsa = document.getElementById("subtabBtnManualAvulsa");
+  const btnReversa = document.getElementById("subtabBtnManualReversa");
   const contGeral = document.getElementById("subabaContainerManualGeral");
   const contAvulsa = document.getElementById("subabaContainerManualAvulsa");
+  const contReversa = document.getElementById("subabaContainerManualReversa");
+
+  const resetBtn = (b, cor) => {
+    if (!b) return;
+    b.style.background = cor === "green" ? "rgba(16, 185, 129, 0.15)" : "rgba(14, 165, 233, 0.15)";
+    b.style.color = cor === "green" ? "#34d399" : "#38bdf8";
+    b.style.border = cor === "green" ? "1px solid #10b981" : "1px solid #0ea5e9";
+  };
+  resetBtn(btnGeral, "blue");
+  resetBtn(btnAvulsa, "blue");
+  resetBtn(btnReversa, "green");
+  if (contGeral) contGeral.style.display = "none";
+  if (contAvulsa) contAvulsa.style.display = "none";
+  if (contReversa) contReversa.style.display = "none";
 
   if (modo === "AVULSA") {
-    if (btnGeral) {
-      btnGeral.style.background = "rgba(14, 165, 233, 0.15)";
-      btnGeral.style.color = "#38bdf8";
-      btnGeral.style.border = "1px solid #0ea5e9";
-    }
-    if (btnAvulsa) {
-      btnAvulsa.style.background = "#0ea5e9";
-      btnAvulsa.style.color = "#fff";
-      btnAvulsa.style.border = "none";
-    }
-    if (contGeral) contGeral.style.display = "none";
+    if (btnAvulsa) { btnAvulsa.style.background = "#0ea5e9"; btnAvulsa.style.color = "#fff"; btnAvulsa.style.border = "none"; }
     if (contAvulsa) contAvulsa.style.display = "block";
     if (typeof carregarLocaisAvulsosSalvos === "function") carregarLocaisAvulsosSalvos();
+  } else if (modo === "REVERSA") {
+    if (btnReversa) { btnReversa.style.background = "#10b981"; btnReversa.style.color = "#fff"; btnReversa.style.border = "none"; }
+    if (contReversa) contReversa.style.display = "block";
+    const elVal = document.getElementById("revValidade");
+    if (elVal && !elVal.value) {
+      const dt = new Date();
+      dt.setDate(dt.getDate() + 30);
+      elVal.value = dt.toISOString().split("T")[0];
+    }
   } else {
-    if (btnGeral) {
-      btnGeral.style.background = "#0284c7";
-      btnGeral.style.color = "#fff";
-      btnGeral.style.border = "none";
-    }
-    if (btnAvulsa) {
-      btnAvulsa.style.background = "rgba(14, 165, 233, 0.15)";
-      btnAvulsa.style.color = "#38bdf8";
-      btnAvulsa.style.border = "1px solid #0ea5e9";
-    }
+    if (btnGeral) { btnGeral.style.background = "#0284c7"; btnGeral.style.color = "#fff"; btnGeral.style.border = "none"; }
     if (contGeral) contGeral.style.display = "block";
-    if (contAvulsa) contAvulsa.style.display = "none";
   }
 }
+
+function preencherEmpresaReversa(alvo) {
+  const p = alvo === "REM" ? "revRem" : "revDest";
+  const set = (suf, val) => { const el = document.getElementById(p + suf); if (el) el.value = val; };
+  set("Nome", "COMUNIDADE CATOLICA SHALOM");
+  set("Cpf", "07044456000364");
+  set("Cel", "85982168918");
+  set("Cep", "61700000");
+  set("Log", "RUA BERRA BODE - JAMBREIRO");
+  set("Num", "S/N");
+  set("Comp", "DIACONIA SHALOM");
+  set("Bairro", "BERRA BODE");
+  set("Cid", "Aquiraz");
+  set("Uf", "CE");
+}
+window.preencherEmpresaReversa = preencherEmpresaReversa;
+
+async function emitirLogisticaReversaManual() {
+  const get = (id) => (document.getElementById(id)?.value || "").trim();
+  const servico = get("revServico") || "03301";
+  const valIso = get("revValidade");
+  const validadeBr = valIso ? valIso.split("-").reverse().join("/") : "";
+  const peso = parseFloat(get("revPeso")) || 1.0;
+
+  const remNome = get("revRemNome"), remCep = get("revRemCep").replace(/\D/g, "");
+  const destNome = get("revDestNome"), destCep = get("revDestCep").replace(/\D/g, "");
+  if (!remNome || remCep.length !== 8 || !destNome || destCep.length !== 8) {
+    alert("Preencha Nome e CEP (8 dígitos) de Remetente e Destinatário.");
+    return;
+  }
+
+  const btn = document.getElementById("btnEmitirReversa");
+  const msg = document.getElementById("revStatusMsg");
+  if (btn) { btn.disabled = true; btn.textContent = "⏳ Gerando..."; }
+  if (msg) msg.textContent = "Enviando pré-postagem reversa para os Correios...";
+
+  try {
+    const payload = {
+      pedido: {
+        numero_pedido: "REV-" + Date.now().toString().slice(-6),
+        codigoServico: servico,
+        servico: servico,
+        logistica_reversa: true,
+        data_validade_reversa: validadeBr,
+        peso_kg: peso,
+        altura: get("revAlt") || "15",
+        largura: get("revLarg") || "20",
+        comprimento: get("revComp") || "25",
+        numero_nf: get("revNumNf"),
+        chave_nfe: get("revChaveNfe"),
+        itens: [{ conteudo: get("revDesc") || "LIVROS / ARTIGOS RELIGIOSOS", quantidade: "1", valor: get("revValor") || "100.00" }],
+        remetente: {
+          nome: remNome,
+          cpfCnpj: get("revRemCpf").replace(/\D/g, ""),
+          celular: get("revRemCel").replace(/\D/g, ""),
+          endereco: {
+            cep: remCep, logradouro: get("revRemLog"), numero: get("revRemNum") || "S/N",
+            complemento: get("revRemComp"), bairro: get("revRemBairro"), cidade: get("revRemCid"), uf: get("revRemUf").toUpperCase()
+          }
+        },
+        destinatario: {
+          nome: destNome,
+          cpfCnpj: get("revDestCpf").replace(/\D/g, ""),
+          celular: get("revDestCel").replace(/\D/g, ""),
+          endereco: {
+            cep: destCep, logradouro: get("revDestLog"), numero: get("revDestNum") || "S/N",
+            complemento: get("revDestComp"), bairro: get("revDestBairro"), cidade: get("revDestCid"), uf: get("revDestUf").toUpperCase()
+          }
+        }
+      }
+    };
+    const res = await fetch("/.netlify/functions/correios-prepostagem", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    const data = await safeFetchJson(res);
+    if (data && (data.sucesso || data.codigoObjeto || (data.resultados && data.resultados[0]?.codigoObjeto))) {
+      const cod = data.codigoObjeto || data.resultados?.[0]?.codigoObjeto || "";
+      if (msg) msg.innerHTML = `<span style="color:#34d399;font-weight:700;">✅ Pré-postagem reversa gerada! Objeto: ${cod}</span>`;
+      alert(`✅ Logística Reversa gerada com sucesso!\nCódigo do Objeto: ${cod}`);
+    } else {
+      const errTxt = data?.erro || JSON.stringify(data);
+      if (msg) msg.innerHTML = `<span style="color:#f87171;">❌ ${errTxt}</span>`;
+      alert(`❌ Erro ao gerar reversa: ${errTxt}`);
+    }
+  } catch (err) {
+    if (msg) msg.innerHTML = `<span style="color:#f87171;">❌ ${err.message}</span>`;
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "🔄 Gerar Pré-Postagem Reversa (Correios)"; }
+  }
+}
+window.emitirLogisticaReversaManual = emitirLogisticaReversaManual;
 window.alternarSubabaManual = alternarSubabaManual;
 
 async function salvarNovaEntradaAvulsaSubaba() {
@@ -6997,6 +7101,7 @@ async function cotarFreteProprioAba10() {
   const comp = parseFloat(document.getElementById("aba10Comp")?.value) || 25;
   const larg = parseFloat(document.getElementById("aba10Larg")?.value) || 18;
   const alt = parseFloat(document.getElementById("aba10Alt")?.value) || 8;
+  const multiVolumes = !!document.getElementById("aba10MultiVolumes")?.checked;
   const btn = document.getElementById("btnCotarProprioAba10");
   const container = document.getElementById("aba10ResultadoCotacao");
 
@@ -7005,12 +7110,76 @@ async function cotarFreteProprioAba10() {
     return;
   }
   if (btn) { btn.disabled = true; btn.textContent = "⏳ Cotando..."; }
-  if (container) container.innerHTML = `<p style="color:#94a3b8;text-align:center;padding:24px;">Consultando ${unidade} (${formato})...</p>`;
 
   try {
-    const res = await fetch(`/.netlify/functions/turso-db?action=cotar_frete_proprio&unidade=${unidade}&formato=${formato}&cep=${cep}&peso=${peso}&valor_nf=${valorNf}&comprimento=${comp}&largura=${larg}&altura=${alt}`);
-    const data = await safeFetchJson(res);
-    const cotacoes = (data && data.cotacoes) || [];
+    let cotacoes = [];
+    let avisoVolumes = "";
+
+    if (multiVolumes && peso > 16) {
+      const maxCaixa = 16.0;
+      const caixasCheias = Math.floor(peso / maxCaixa);
+      const resto = Number((peso - caixasCheias * maxCaixa).toFixed(3));
+      const grupos = [];
+      if (caixasCheias > 0) grupos.push({ pesoCaixa: maxCaixa, qtd: caixasCheias });
+      if (resto > 0.001) grupos.push({ pesoCaixa: resto, qtd: 1 });
+
+      const descVols = grupos.map(g => `${g.qtd}x ${g.pesoCaixa.toFixed(2).replace('.', ',')}kg`).join(" + ");
+      const totalCaixas = grupos.reduce((acc, g) => acc + g.qtd, 0);
+      avisoVolumes = `<div style="margin-bottom: 10px; padding: 8px 12px; border-radius: 6px; background: rgba(56,189,248,0.12); border: 1px solid rgba(56,189,248,0.35); color: #bae6fd; font-size: 0.85rem;">📦 <strong>Cotação Múltiplos Volumes (${totalCaixas} caixas):</strong> ${descVols} — Total: ${peso.toFixed(2).replace('.', ',')} kg</div>`;
+      if (container) container.innerHTML = `<p style="color:#94a3b8;text-align:center;padding:24px;">Consultando ${unidade} (${formato}) em ${totalCaixas} volumes (${descVols})...</p>`;
+
+      const respostas = await Promise.all(grupos.map(async (g) => {
+        const nfProp = Number((valorNf * (g.pesoCaixa / peso)).toFixed(2));
+        const res = await fetch(`/.netlify/functions/turso-db?action=cotar_frete_proprio&unidade=${unidade}&formato=${formato}&cep=${cep}&peso=${g.pesoCaixa}&valor_nf=${nfProp}&comprimento=${comp}&largura=${larg}&altura=${alt}`);
+        const data = await safeFetchJson(res);
+        return { qtd: g.qtd, pesoCaixa: g.pesoCaixa, lista: (data && data.cotacoes) || [] };
+      }));
+
+      const mapa = new Map();
+      respostas.forEach((resp, idx) => {
+        resp.lista.forEach((c) => {
+          const chave = `${c.transportadora}||${c.servico}`;
+          if (!mapa.has(chave)) {
+            mapa.set(chave, {
+              unidade: c.unidade || unidade,
+              transportadora: c.transportadora,
+              servico: c.servico,
+              origem: c.origem,
+              valorTotal: 0,
+              prazoMax: c.prazo_dias,
+              detalhes: [],
+              okCount: 0
+            });
+          }
+          const item = mapa.get(chave);
+          if (item.okCount === idx) {
+            item.valorTotal += Number(c.valor || 0) * resp.qtd;
+            if (c.prazo_dias !== null && c.prazo_dias !== undefined) {
+              item.prazoMax = (item.prazoMax === null || item.prazoMax === undefined) ? c.prazo_dias : Math.max(item.prazoMax, c.prazo_dias);
+            }
+            item.detalhes.push(`${resp.qtd}x R$ ${Number(c.valor).toFixed(2).replace('.', ',')}`);
+            item.okCount += 1;
+          }
+        });
+      });
+
+      cotacoes = Array.from(mapa.values())
+        .filter(item => item.okCount === respostas.length)
+        .map(item => ({
+          unidade: item.unidade,
+          transportadora: item.transportadora,
+          servico: `${item.servico} <span style="color:#94a3b8;font-size:0.78rem;">(${item.detalhes.join(" + ")})</span>`,
+          valor: item.valorTotal,
+          prazo_dias: item.prazoMax,
+          origem: item.origem
+        }))
+        .sort((a, b) => a.valor - b.valor);
+    } else {
+      if (container) container.innerHTML = `<p style="color:#94a3b8;text-align:center;padding:24px;">Consultando ${unidade} (${formato})...</p>`;
+      const res = await fetch(`/.netlify/functions/turso-db?action=cotar_frete_proprio&unidade=${unidade}&formato=${formato}&cep=${cep}&peso=${peso}&valor_nf=${valorNf}&comprimento=${comp}&largura=${larg}&altura=${alt}`);
+      const data = await safeFetchJson(res);
+      cotacoes = (data && data.cotacoes) || [];
+    }
     if (!cotacoes.length) {
       if (container) container.innerHTML = `<p style="color:#f59e0b;text-align:center;padding:24px;">Nenhuma transportadora retornou cotação para ${unidade}, CEP ${cep} e peso ${peso} kg.</p>`;
       return;
@@ -7028,7 +7197,7 @@ async function cotarFreteProprioAba10() {
       </tr>
     `;}).join("");
     if (container) {
-      container.innerHTML = `
+      container.innerHTML = `${avisoVolumes}
         <table style="width: 100%; border-collapse: collapse; background: #1e293b; border-radius: 8px; overflow: hidden;">
           <thead>
             <tr style="background: #0f172a; color: #94a3b8; text-align: left; font-size: 0.8rem; text-transform: uppercase;">
@@ -7163,6 +7332,9 @@ async function enviarMensagemIAAba11() {
     const resp = data?.resposta || data?.erro || "Sem resposta.";
     hist.innerHTML += `<div style="margin-bottom:10px;padding:8px;background:#1e293b;border-radius:6px;"><strong style="color:#c084fc;">Agente IA:</strong> ${resp.replace(/\n/g, "<br>")}</div>`;
     hist.scrollTop = hist.scrollHeight;
+    if (data && data.tarefa_criada) {
+      carregarTarefasAba11();
+    }
   } catch (e) {
     hist.innerHTML += `<div style="color:#ef4444;">Erro: ${e.message}</div>`;
   } finally {

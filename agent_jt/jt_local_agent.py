@@ -1,4 +1,5 @@
 import os
+import re
 import sys
 import time
 import glob
@@ -459,7 +460,7 @@ class JtLocalAgent:
         logger.info("="*60)
         return True
 
-    def recuperar_etiqueta_existente(self, numero_pedido: Optional[str] = None, chave_nfe: Optional[str] = None, numero_nf: Optional[str] = None) -> Dict[str, Any]:
+    def recuperar_etiqueta_existente(self, numero_pedido: Optional[str] = None, chave_nfe: Optional[str] = None, numero_nf: Optional[str] = None, numero_remessa: Optional[str] = None) -> Dict[str, Any]:
         """
         Recupera a etiqueta oficial e código JMS de um pedido já emitido no Portal VIP sem nova emissão.
         NÃO reenvia XML nem clica em Upload em lote de NFe.
@@ -614,7 +615,7 @@ class JtLocalAgent:
                 pass
 
             # Localização da postagem por Chave Fiscal, Remessa (888...), Pedido J&T ou NF no DOM da tabela
-            termos_busca = [t for t in [chave_nfe, numero_pedido, numero_nf] if t and str(t).strip()]
+            termos_busca = [t for t in [chave_nfe, numero_remessa, numero_pedido, numero_nf] if t and str(t).strip()]
             logger.info(f"Localizando postagem na aba '{rotulo_tab}' pelos termos: {termos_busca}...")
             resultado_busca = page.evaluate("""(termos) => {
                 let targetSpan = null;
@@ -1222,7 +1223,12 @@ class JtLocalAgent:
                 break
 
         if not remessas_detectadas:
-            logger.warning("Nenhum pedido foi selecionado na tabela. Tentando marcar o checkbox 'Selecionar Todos' do cabeçalho...")
+            logger.warning("Nenhum pedido selecionado por chave. Voltando para 'Aguardando impressão' antes de marcar 'Selecionar Todos'...")
+            page.evaluate("""() => {
+                const tabWait = document.querySelector('#tab-wait_print');
+                if (tabWait) tabWait.click();
+            }""")
+            page.wait_for_timeout(1500)
             page.evaluate("""() => {
                 const chk = document.querySelector('.el-table__header-wrapper .el-checkbox, .el-table__header .el-checkbox');
                 if (chk) chk.click();
@@ -1917,12 +1923,14 @@ def _executar_loop_worker_playwright(agente: 'JtLocalAgent'):
                 ped = payload.get("numero_pedido")
                 ch = payload.get("chave_nfe")
                 nf = payload.get("numero_nf")
+                rem = payload.get("numero_remessa")
                 try:
                     atualizar_estado("WORKER_INICIADO", f"Recuperando etiqueta do pedido {ped or nf}...")
                     res = agente.recuperar_etiqueta_existente(
                         numero_pedido=ped,
                         chave_nfe=ch,
-                        numero_nf=nf
+                        numero_nf=nf,
+                        numero_remessa=rem
                     )
                     logger.info(f"Resultado recuperação etiqueta única: {res}")
                 except Exception as e:
@@ -2153,9 +2161,10 @@ class JtAgentHttpHandler(BaseHTTPRequestHandler):
                 ped = numero_pedido or p_alvo.get("numero_pedido")
                 ch = chave_nfe or p_alvo.get("chave_nfe")
                 nf = numero_nf or p_alvo.get("numero_nf")
+                rem = body.get("numero_remessa") or p_alvo.get("numero_remessa") or ""
                 FILA_COMANDOS_PLAYWRIGHT.put({
                     "tipo": "RECUPERAR_UNICO",
-                    "payload": {"numero_pedido": ped, "chave_nfe": ch, "numero_nf": nf}
+                    "payload": {"numero_pedido": ped, "chave_nfe": ch, "numero_nf": nf, "numero_remessa": rem}
                 })
 
             self.send_response(200)
