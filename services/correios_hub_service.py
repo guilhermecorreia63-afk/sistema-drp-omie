@@ -2748,7 +2748,7 @@ class CorreiosHubService:
                     SELECT p.id, p.pedido, p.numero_nf, p.chave_nfe, p.id_prepostagem, p.codigo_objeto, p.id_recibo_atual,
                            p.servico, p.destinatario, p.cidade, p.uf, p.cep, p.status_rotulo, p.status_impressao, p.cancelado, p.created_at,
                            p.dados_fiscais_json, p.cpf_cnpj_destinatario, p.logradouro, p.numero, p.complemento, p.bairro, p.obs_entrega,
-                           p.valor_frete, p.status_entrega, p.tipo_item, p.descricao_avulsa, p.rotulo_pdf_base64,
+                           p.valor_frete, p.status_entrega, p.tipo_item, p.descricao_avulsa, NULL as rotulo_pdf_base64,
                            p.lista_id, lp.numero_lista
                     FROM prepostagens p
                     LEFT JOIN lista_postagem lp ON lp.id = p.lista_id
