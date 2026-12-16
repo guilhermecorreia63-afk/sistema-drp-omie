@@ -1294,6 +1294,52 @@ class CorreiosHubService:
                         "updated_at": _cell_val(r[34])
                     })
 
+                # Cruzar com prepostagens para status de etiqueta (GERADA / CANCELADA / PENDENTE) e lista de postagem
+                try:
+                    nfs_pg = [str(e.get("numero_nf") or "").strip().lstrip("0") for e in expedicoes if e.get("numero_nf")]
+                    peds_pg = [str(e.get("numero_pedido") or e.get("numero_remessa") or "").strip() for e in expedicoes if (e.get("numero_pedido") or e.get("numero_remessa"))]
+                    if nfs_pg or peds_pg:
+                        ph_nf = ",".join("?" for _ in nfs_pg) if nfs_pg else "''"
+                        ph_ped = ",".join("?" for _ in peds_pg) if peds_pg else "''"
+                        q_st = execute_turso_query(f"""
+                            SELECT p.pedido, LTRIM(p.numero_nf, '0'), p.codigo_objeto, p.cancelado, lp.numero_lista
+                            FROM prepostagens p
+                            LEFT JOIN lista_postagem lp ON lp.id = p.lista_id
+                            WHERE LTRIM(p.numero_nf, '0') IN ({ph_nf}) OR p.pedido IN ({ph_ped})
+                            ORDER BY p.id ASC
+                        """, nfs_pg + peds_pg)
+                        mapa_etq = {}
+                        for r_st in ((q_st or {}).get("rows") or []):
+                            ped_k = str(_cell_val(r_st[0]) or "").strip()
+                            nf_k = str(_cell_val(r_st[1]) or "").strip()
+                            cod_obj = str(_cell_val(r_st[2]) or "").strip()
+                            canc = int(_cell_val(r_st[3]) or 0)
+                            n_lista = str(_cell_val(r_st[4]) or "").strip()
+                            info_e = {
+                                "status": "CANCELADA" if canc == 1 else "GERADA",
+                                "codigo": cod_obj,
+                                "lista": n_lista,
+                            }
+                            for k in (nf_k, ped_k):
+                                if k:
+                                    # Prioriza GERADA sobre CANCELADA caso tenha sido reemitida
+                                    if k not in mapa_etq or info_e["status"] == "GERADA":
+                                        mapa_etq[k] = info_e
+                        for e in expedicoes:
+                            nf_k = str(e.get("numero_nf") or "").strip().lstrip("0")
+                            ped_k = str(e.get("numero_pedido") or e.get("numero_remessa") or "").strip()
+                            hit = mapa_etq.get(nf_k) or mapa_etq.get(ped_k)
+                            if hit:
+                                e["etiqueta_status"] = hit["status"]
+                                e["etiqueta_codigo"] = hit["codigo"]
+                                e["lista_numero"] = hit["lista"]
+                            else:
+                                e["etiqueta_status"] = "PENDENTE"
+                                e["etiqueta_codigo"] = ""
+                                e["lista_numero"] = ""
+                except Exception:
+                    pass
+
                 sync_res = execute_turso_query("""
                     SELECT finalizado_em, quantidade_encontrada, quantidade_nova, quantidade_enriquecida, quantidade_erro, status
                     FROM omie_sync_control
@@ -1323,6 +1369,52 @@ class CorreiosHubService:
 
             # --- ACTION: get_sync_status ---
             if action == "get_sync_status":
+                # Cruzar com prepostagens para status de etiqueta (GERADA / CANCELADA / PENDENTE) e lista de postagem
+                try:
+                    nfs_pg = [str(e.get("numero_nf") or "").strip().lstrip("0") for e in expedicoes if e.get("numero_nf")]
+                    peds_pg = [str(e.get("numero_pedido") or e.get("numero_remessa") or "").strip() for e in expedicoes if (e.get("numero_pedido") or e.get("numero_remessa"))]
+                    if nfs_pg or peds_pg:
+                        ph_nf = ",".join("?" for _ in nfs_pg) if nfs_pg else "''"
+                        ph_ped = ",".join("?" for _ in peds_pg) if peds_pg else "''"
+                        q_st = execute_turso_query(f"""
+                            SELECT p.pedido, LTRIM(p.numero_nf, '0'), p.codigo_objeto, p.cancelado, lp.numero_lista
+                            FROM prepostagens p
+                            LEFT JOIN lista_postagem lp ON lp.id = p.lista_id
+                            WHERE LTRIM(p.numero_nf, '0') IN ({ph_nf}) OR p.pedido IN ({ph_ped})
+                            ORDER BY p.id ASC
+                        """, nfs_pg + peds_pg)
+                        mapa_etq = {}
+                        for r_st in ((q_st or {}).get("rows") or []):
+                            ped_k = str(_cell_val(r_st[0]) or "").strip()
+                            nf_k = str(_cell_val(r_st[1]) or "").strip()
+                            cod_obj = str(_cell_val(r_st[2]) or "").strip()
+                            canc = int(_cell_val(r_st[3]) or 0)
+                            n_lista = str(_cell_val(r_st[4]) or "").strip()
+                            info_e = {
+                                "status": "CANCELADA" if canc == 1 else "GERADA",
+                                "codigo": cod_obj,
+                                "lista": n_lista,
+                            }
+                            for k in (nf_k, ped_k):
+                                if k:
+                                    # Prioriza GERADA sobre CANCELADA caso tenha sido reemitida
+                                    if k not in mapa_etq or info_e["status"] == "GERADA":
+                                        mapa_etq[k] = info_e
+                        for e in expedicoes:
+                            nf_k = str(e.get("numero_nf") or "").strip().lstrip("0")
+                            ped_k = str(e.get("numero_pedido") or e.get("numero_remessa") or "").strip()
+                            hit = mapa_etq.get(nf_k) or mapa_etq.get(ped_k)
+                            if hit:
+                                e["etiqueta_status"] = hit["status"]
+                                e["etiqueta_codigo"] = hit["codigo"]
+                                e["lista_numero"] = hit["lista"]
+                            else:
+                                e["etiqueta_status"] = "PENDENTE"
+                                e["etiqueta_codigo"] = ""
+                                e["lista_numero"] = ""
+                except Exception:
+                    pass
+
                 sync_res = execute_turso_query("""
                     SELECT id, iniciado_em, finalizado_em, periodo_inicio, periodo_fim,
                            quantidade_encontrada, quantidade_existente, quantidade_nova,
@@ -1472,6 +1564,78 @@ class CorreiosHubService:
                                     )
                     except Exception as e_tx:
                         logger.warning(f"Erro sincronizar_total_express_pendentes: {e_tx}")
+
+                # --- J&T Express Rastreio Automático (API logistics/trace) ---
+                try:
+                    jt_acc = (os.getenv("JT_APP_TOKEN_PROD") or "").strip()
+                    jt_sec = (os.getenv("JT_APP_SECRET_PROD") or "").strip()
+                    if jt_acc and jt_sec:
+                        q_jt = execute_turso_query(
+                            "SELECT id, codigo_objeto FROM prepostagens WHERE cancelado = 0 AND (servico = 'JT_EXPRESS' OR codigo_objeto LIKE '888%') AND status_entrega != 'ENTREGUE' ORDER BY id DESC LIMIT 30",
+                            [],
+                        )
+                        rows_jt = q_jt.get("rows") or []
+                        pre_map_jt = {str(_cell_val(r[1]) or "").strip(): int(_cell_val(r[0]) or 0) for r in rows_jt if _cell_val(r[1])}
+                        if pre_map_jt:
+                            import hashlib as _hl, base64 as _b64_jt, time as _tm
+                            bills_str = ",".join(list(pre_map_jt.keys())[:30])
+                            biz_jt = json.dumps({"billCodes": bills_str}, separators=(",", ":"))
+                            dig_jt = _b64_jt.b64encode(_hl.md5((biz_jt + jt_sec).encode("utf-8")).digest()).decode("utf-8")
+                            r_jt = requests.post(
+                                "https://openapi.jtjms-br.com/webopenplatformapi/api/logistics/trace",
+                                headers={"apiAccount": jt_acc, "digest": dig_jt, "timestamp": str(int(_tm.time() * 1000)), "Content-Type": "application/x-www-form-urlencoded;charset=utf-8"},
+                                data={"bizContent": biz_jt},
+                                timeout=15,
+                            )
+                            if r_jt.status_code == 200 and str((r_jt.json() or {}).get("code")) == "1":
+                                for item_jt in ((r_jt.json() or {}).get("data") or []):
+                                    bill = str(item_jt.get("billCode") or "").strip()
+                                    evs = item_jt.get("details") or []
+                                    if not bill or not evs:
+                                        continue
+                                    ult = evs[0]
+                                    sc_code = str(ult.get("scanCode") or "")
+                                    sc_type = str(ult.get("scanType") or "")
+                                    desc = str(ult.get("desc") or sc_type or "").strip()
+                                    if sc_code == "100" or "ASSINAT" in sc_type.upper() or "ENTREG" in sc_type.upper():
+                                        grp = "ENTREGUE"
+                                        execute_turso_query("UPDATE prepostagens SET status_entrega = 'ENTREGUE' WHERE codigo_objeto = ?", [bill])
+                                        atualizados += 1
+                                    elif ult.get("problemType") or "DEVOL" in sc_type.upper():
+                                        grp = "OCORRENCIA"
+                                        ocorrencias += 1
+                                    elif sc_code == "94" or "ROTA" in sc_type.upper():
+                                        grp = "SAIU_PARA_ENTREGA"
+                                    else:
+                                        grp = "EM_TRANSITO"
+                                    execute_turso_query(
+                                        """
+                                        INSERT INTO objeto_rastreamento (
+                                          prepostagem_id, codigo_objeto, transportadora, codigo_evento, tipo_evento,
+                                          descricao_status, grupo_status, previsao_entrega, cidade_atual,
+                                          uf_atual, unidade_atual, eventos_json, data_ultimo_evento,
+                                          ultima_consulta_at, updated_at
+                                        ) VALUES (?, ?, 'JT_EXPRESS', ?, 'JT', ?, ?, '', ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+                                        ON CONFLICT(codigo_objeto) DO UPDATE SET
+                                          descricao_status = excluded.descricao_status,
+                                          grupo_status = excluded.grupo_status,
+                                          cidade_atual = excluded.cidade_atual,
+                                          uf_atual = excluded.uf_atual,
+                                          eventos_json = excluded.eventos_json,
+                                          data_ultimo_evento = excluded.data_ultimo_evento,
+                                          ultima_consulta_at = CURRENT_TIMESTAMP,
+                                          updated_at = CURRENT_TIMESTAMP
+                                        """,
+                                        [
+                                            pre_map_jt.get(bill, 0), bill, sc_code, desc, grp,
+                                            str(ult.get("scanNetworkCity") or ""), str(ult.get("scanNetworkProvince") or ""),
+                                            str(ult.get("scanNetworkName") or ""), json.dumps(evs, ensure_ascii=False),
+                                            str(ult.get("scanTime") or ""),
+                                        ],
+                                    )
+                except Exception as e_jt:
+                    logger.warning(f"Erro sincronizar_jt_express_pendentes: {e_jt}")
+
                 return 200, {"sucesso": True, "verificados": len(cods), "atualizados": atualizados, "ocorrencias": ocorrencias}
 
             # --- ACTION: cotar_frete_proprio (Motor Próprio: Matriz CE + CD_SP) ---
@@ -1513,7 +1677,7 @@ class CorreiosHubService:
                         "total_user": os.getenv("EDI_TOTAL_EXPRESS_USER_CD_SP") or "",
                         "total_pass": os.getenv("EDI_TOTAL_EXPRESS_SENHA_CD_SP") or "",
                         "total_cubagem": float(os.getenv("EDI_TOTAL_EXPRESS_CUBAGEM_CD_SP") or 167),
-                        "transportadoras": {"ENTREGADOR_PROPRIO_SP", "IMPRESSO_MODICO", "SMARTENVIOS_SP", "CORREIOS", "TOTAL_EXPRESS"},
+                        "transportadoras": {"ENTREGADOR_PROPRIO_SP", "IMPRESSO_MODICO", "CORREIOS", "TOTAL_EXPRESS"},
                     },
                 }
                 cfg = UNIDADE_CONFIG[unidade]
@@ -2548,6 +2712,7 @@ class CorreiosHubService:
                 execute_turso_query("""
                     UPDATE prepostagens 
                     SET cancelado = 1,
+                        lista_id = NULL,
                         status_rotulo = ?,
                         status_impressao = 'CANCELADO',
                         data_cancelamento = CURRENT_TIMESTAMP,

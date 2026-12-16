@@ -1066,6 +1066,9 @@ async function carregarExpedicoesPrata(pagina = 1) {
       forma_envio_raw: item.transportadora_normalizada || "Outros",
       servico: item.servico_normalizado || "PAC",
       transportadora_normalizada: item.transportadora_normalizada,
+      etiqueta_status: item.etiqueta_status || "PENDENTE",
+      etiqueta_codigo: item.etiqueta_codigo || "",
+      lista_numero: item.lista_numero || "",
       qtd_etiquetas: 1
     }));
 
@@ -1328,15 +1331,23 @@ function renderTabelaPrata(expedicoes) {
            <input type="number" id="qtdEtqRow_${idx}" min="1" max="20" value="${qtdAtual}" onchange="atualizarQtdEtiquetasLinha(${idx}, this.value)" onclick="this.select()" style="width: 38px; text-align: center; background: #0f172a; color: #38bdf8; border: 1px solid #334155; border-radius: 4px; padding: 2px; font-weight: 800; font-size: 0.82rem;">
          </div>`;
 
+    const stEtq = exp.etiqueta_status || "PENDENTE";
+    const isGerada = stEtq === "GERADA";
+    const etqBadgeHtml = isGerada
+      ? `<div style="margin-top:3px;"><span style="background:rgba(16,185,129,0.15);color:#34d399;border:1px solid rgba(16,185,129,0.35);padding:1px 6px;border-radius:4px;font-size:0.68rem;font-weight:700;">✅ ${exp.etiqueta_codigo || 'Gerada'}</span>${exp.lista_numero ? ` <span style="background:rgba(56,189,248,0.15);color:#38bdf8;padding:1px 5px;border-radius:4px;font-size:0.66rem;">Lista #${exp.lista_numero}</span>` : ''}</div>`
+      : (stEtq === "CANCELADA"
+        ? `<div style="margin-top:3px;"><span style="background:rgba(245,158,11,0.15);color:#fbbf24;border:1px solid rgba(245,158,11,0.35);padding:1px 6px;border-radius:4px;font-size:0.68rem;font-weight:700;">⚠️ Cancelada (Liberado reemitir)</span></div>`
+        : `<div style="margin-top:3px;"><span style="background:rgba(100,116,139,0.15);color:#94a3b8;padding:1px 6px;border-radius:4px;font-size:0.66rem;">⏳ Pendente</span></div>`);
+
     html += `
       <tr>
-        <td><input type="checkbox" class="chk-pedido" data-idx="${idx}" onchange="atualizarBotaoEmissao()"></td>
+        <td><input type="checkbox" class="chk-pedido" data-idx="${idx}" onchange="atualizarBotaoEmissao()" ${isGerada ? 'disabled title="Etiqueta já gerada para este pedido/NF"' : ''}></td>
         <td>
           <span style="background: ${badgeBg}; color: ${badgeColor}; border: 1px solid ${badgeBorder}; padding: 2px 8px; border-radius: 4px; font-size: 0.75rem; font-weight: 700;">
             ${tipoLabel}
           </span>
         </td>
-        <td><strong style="color: #f8fafc;">${numOrigemDisplay}</strong></td>
+        <td><strong style="color: #f8fafc;">${numOrigemDisplay}</strong>${etqBadgeHtml}</td>
         <td>
           <div><strong style="color: #e2e8f0;">NF ${exp.numero_nf || 'S/N'}</strong></div>
           <div style="font-size: 0.74rem; color: #38bdf8; font-weight: 600; margin-top: 2px;">📅 ${exp.data_emissao || '--/--/----'}${(!String(exp.data_emissao || '').includes(':') && exp.created_at && String(exp.created_at).length >= 16) ? ' ' + new Date(String(exp.created_at).replace(' ', 'T') + 'Z').toLocaleTimeString('pt-BR', {hour:'2-digit', minute:'2-digit'}) : ''}</div>
@@ -1359,7 +1370,7 @@ function renderTabelaPrata(expedicoes) {
           <div style="display: flex; align-items: center; gap: 6px;">
             ${seletorQtdHtml}
             <button class="btn btn-sm btn-primary" onclick="abrirModalEditarPedido(${idx})" title="Visualizar / Editar Endereço e Quantidade de Etiquetas">✏️</button>
-            <button class="btn btn-sm btn-success" onclick="emitirUnico(${idx})" title="Gerar Pré-Postagem">🚀</button>
+            <button class="btn btn-sm btn-success" onclick="emitirUnico(${idx})" ${isGerada ? 'disabled style="opacity:0.4;cursor:not-allowed;" title="Etiqueta já gerada — cancele na Aba 2 para reemitir"' : 'title="Gerar Pré-Postagem"'}>🚀</button>
           </div>
         </td>
       </tr>
