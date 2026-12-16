@@ -157,7 +157,7 @@ class JtXmlService:
                 val_total = float(tot_omie.get("vNF"))
 
             n_cod_cli = dest_omie.get("nCodCli")
-            if n_cod_cli and (not dest_rua or not dest_cep or dest_cep == "00000000"):
+            if n_cod_cli and (not dest_rua or not dest_cep or dest_cep == "00000000" or not dest_tel or len(dest_tel) < 8):
                 cli_info = cls.buscar_cliente_completo_omie(int(n_cod_cli))
                 if cli_info:
                     dest_rua = cli_info.get("endereco") or dest_rua
