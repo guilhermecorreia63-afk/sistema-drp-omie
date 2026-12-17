@@ -114,6 +114,8 @@ class DRPRequestHandler(http.server.SimpleHTTPRequestHandler):
             self.handle_api_consignacao_buscar_produto()
         elif url_path == '/api/consignacao/disparar_alertas_prazos':
             self.handle_api_consignacao_disparar_alertas_prazos()
+        elif url_path == '/api/consignacao/acerto/encerrar':
+            self.handle_api_consignacao_acerto_encerrar()
         elif url_path == '/api/assinaturas/pedidos_proximo_envio':
             self.handle_api_assinaturas_listar_pedidos_proximo_envio()
         elif url_path == '/api/assinaturas/sincronizar_pedidos_omie':
@@ -270,6 +272,8 @@ class DRPRequestHandler(http.server.SimpleHTTPRequestHandler):
             self.handle_api_consignacao_atualizar_inicio_prazo()
         elif url_path == '/api/consignacao/disparar_alertas_prazos':
             self.handle_api_consignacao_disparar_alertas_prazos()
+        elif url_path == '/api/consignacao/acerto/encerrar':
+            self.handle_api_consignacao_acerto_encerrar()
         elif url_path == '/api/assinaturas/cadastrar_pedido_proximo_envio':
             self.handle_api_assinaturas_cadastrar_pedido_proximo_envio()
         elif url_path == '/api/assinaturas/sincronizar_pedidos_omie':
@@ -3946,6 +3950,27 @@ class DRPRequestHandler(http.server.SimpleHTTPRequestHandler):
     # =========================================================================
     # AUTENTICAÇÃO E GESTÃO DE USUÁRIOS
     # =========================================================================
+    def handle_api_consignacao_acerto_encerrar(self):
+        try:
+            body = self._read_json_body()
+            acerto_id = body.get("id")
+            codigo_acerto = str(body.get("codigo_acerto") or "").strip()
+            acao = str(body.get("acao") or "encerrar").lower()
+            import database as db
+            if acao == "excluir":
+                if acerto_id:
+                    db.executar_query("DELETE FROM consignacao_acertos WHERE id = :id", {"id": int(acerto_id)}, is_select=False)
+                elif codigo_acerto:
+                    db.executar_query("DELETE FROM consignacao_acertos WHERE codigo_acerto = :cod", {"cod": codigo_acerto}, is_select=False)
+            else:
+                if acerto_id:
+                    db.executar_query("UPDATE consignacao_acertos SET status = 'CONCLUIDO_OMIE' WHERE id = :id", {"id": int(acerto_id)}, is_select=False)
+                elif codigo_acerto:
+                    db.executar_query("UPDATE consignacao_acertos SET status = 'CONCLUIDO_OMIE' WHERE codigo_acerto = :cod", {"cod": codigo_acerto}, is_select=False)
+            self._send_json(200, {"success": True})
+        except Exception as e:
+            self._send_json(500, {"success": False, "error": str(e)})
+
     def handle_api_login(self):
         try:
             body = self._read_body()

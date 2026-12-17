@@ -496,6 +496,24 @@ class CorreiosHubService:
                         desc_status = str(ultimo_ev.get("descricao") or obj_data.get("mensagem") or "Em processamento")
                         dt_ultimo = str(ultimo_ev.get("dtHrCriado") or "")
                         prev_entrega = str(obj_data.get("dtPrevista") or "")
+                        if not prev_entrega:
+                            try:
+                                q_cep = execute_turso_query("SELECT cep, servico FROM prepostagens WHERE codigo_objeto = ? LIMIT 1", [cod])
+                                r_cep = (q_cep.get("rows") or [[None, None]])[0]
+                                cep_d = re.sub(r"\D", "", str(_cell_val(r_cep[0]) or ""))
+                                srv_d = str(_cell_val(r_cep[1]) or "").upper()
+                                co_prod = "03220" if "SEDEX" in srv_d else ("20192" if "MODICO" in srv_d else "03298")
+                                if len(cep_d) == 8:
+                                    r_prz = requests.get(
+                                        f"https://api.correios.com.br/prazo/v1/nacional/{co_prod}",
+                                        params={"cepOrigem": "61700000", "cepDestino": cep_d},
+                                        headers={"Authorization": f"Bearer {token}"},
+                                        timeout=5,
+                                    )
+                                    if r_prz.status_code == 200:
+                                        prev_entrega = str((r_prz.json() or {}).get("dataMaxima") or "")
+                            except Exception:
+                                pass
 
                         unid = ultimo_ev.get("unidade") or {}
                         end_obj = unid.get("endereco") or {}
@@ -667,32 +685,33 @@ class CorreiosHubService:
                 q_rast = execute_turso_query(f"""
                     SELECT
                       COUNT(*) as total,
-                      SUM(CASE WHEN p.status_entrega = 'FINALIZADO' OR o.grupo_status = 'ENTREGUE' THEN 1 ELSE 0 END) as entregue,
+                      SUM(CASE WHEN p.status_entrega IN ('FINALIZADO', 'ENTREGUE') OR o.grupo_status = 'ENTREGUE' THEN 1 ELSE 0 END) as entregue,
                       SUM(CASE 
-                            WHEN (p.status_entrega = 'FINALIZADO' OR o.grupo_status = 'ENTREGUE') THEN 0
+                            WHEN (p.status_entrega IN ('FINALIZADO', 'ENTREGUE') OR o.grupo_status = 'ENTREGUE') THEN 0
                             WHEN (p.status_entrega = 'EM_TRANSPORTE' OR o.grupo_status = 'EM_TRANSITO' OR p.lista_id IS NOT NULL) THEN 1 
                             ELSE 0 
                           END) as em_transito,
                       SUM(CASE 
-                            WHEN (p.status_entrega = 'FINALIZADO' OR o.grupo_status = 'ENTREGUE') THEN 0
+                            WHEN (p.status_entrega IN ('FINALIZADO', 'ENTREGUE') OR o.grupo_status = 'ENTREGUE') THEN 0
                             WHEN (p.status_entrega = 'EM_TRANSPORTE' OR o.grupo_status = 'EM_TRANSITO' OR p.lista_id IS NOT NULL) THEN 0
                             WHEN p.status_entrega = 'EM_COLETA' 
                                  OR o.grupo_status IN ('POSTADO', 'ETIQUETA_EMITIDA')
                                  OR p.status_rotulo IN ('GERADO', 'IMPRESSO', 'PRONTO') THEN 1 
                             ELSE 0 
                           END) as postado,
-                      SUM(CASE WHEN o.grupo_status = 'SAIU_PARA_ENTREGA' AND p.status_entrega != 'FINALIZADO' THEN 1 ELSE 0 END) as saiu_para_entrega,
+                      SUM(CASE WHEN o.grupo_status = 'SAIU_PARA_ENTREGA' AND p.status_entrega NOT IN ('FINALIZADO', 'ENTREGUE') THEN 1 ELSE 0 END) as saiu_para_entrega,
                       SUM(CASE WHEN p.status_entrega = 'AGUARDANDO_RETIRADA' OR o.grupo_status = 'AGUARDANDO_RETIRADA' THEN 1 ELSE 0 END) as aguardando_retirada,
                       SUM(CASE WHEN o.grupo_status = 'ETIQUETA_EXPIRADA' THEN 1 ELSE 0 END) as etiqueta_expirada,
                       SUM(CASE WHEN o.grupo_status = 'DEVOLUCAO' THEN 1 ELSE 0 END) as devolucao,
                       SUM(CASE WHEN o.grupo_status = 'OCORRENCIA' THEN 1 ELSE 0 END) as ocorrencia,
-                      SUM(CASE WHEN (p.status_entrega IS NULL OR p.status_entrega = '') AND (o.grupo_status = 'OUTRO' OR o.grupo_status IS NULL) THEN 1 ELSE 0 END) as outro
+                      SUM(CASE WHEN (p.status_entrega IS NULL OR p.status_entrega = '') AND (o.grupo_status = 'OUTRO' OR o.grupo_status IS NULL) THEN 1 ELSE 0 END) as outro,
+                      SUM(CASE WHEN p.status_entrega NOT IN ('FINALIZADO', 'ENTREGUE') AND COALESCE(o.grupo_status, '') != 'ENTREGUE' AND o.previsao_entrega IS NOT NULL AND TRIM(o.previsao_entrega) != '' AND DATE(SUBSTR(o.previsao_entrega, 1, 10)) < DATE('now') THEN 1 ELSE 0 END) as atrasado
                     FROM prepostagens p
                     LEFT JOIN objeto_rastreamento o ON p.codigo_objeto = o.codigo_objeto
                     WHERE p.cancelado = 0 AND p.codigo_objeto IS NOT NULL AND p.codigo_objeto != ''
                     {where_rast_extra}
                 """, args_rast)
-                r_rast = ((q_rast or {}).get("rows") or [[None]*10])[0]
+                r_rast = ((q_rast or {}).get("rows") or [[None]*11])[0]
                 saiu_sro = int(_cell_val(r_rast[4]) or 0)
                 try:
                     import database as db
@@ -712,7 +731,8 @@ class CorreiosHubService:
                     "etiqueta_expirada": int(_cell_val(r_rast[6]) or 0),
                     "devolucao": int(_cell_val(r_rast[7]) or 0),
                     "ocorrencia": int(_cell_val(r_rast[8]) or 0),
-                    "outro": int(_cell_val(r_rast[9]) or 0)
+                    "outro": int(_cell_val(r_rast[9]) or 0),
+                    "atrasado": int(_cell_val(r_rast[10]) or 0)
                 }
 
                 q_transp = execute_turso_query(f"""
@@ -1571,12 +1591,41 @@ class CorreiosHubService:
                     jt_sec = (os.getenv("JT_APP_SECRET_PROD") or "").strip()
                     if jt_acc and jt_sec:
                         q_jt = execute_turso_query(
-                            "SELECT id, codigo_objeto FROM prepostagens WHERE cancelado = 0 AND (servico = 'JT_EXPRESS' OR codigo_objeto LIKE '888%') AND status_entrega != 'ENTREGUE' ORDER BY id DESC LIMIT 30",
+                            "SELECT id, codigo_objeto, cep, created_at FROM prepostagens WHERE cancelado = 0 AND (servico = 'JT_EXPRESS' OR codigo_objeto LIKE '888%') AND status_entrega != 'ENTREGUE' ORDER BY id DESC LIMIT 30",
                             [],
                         )
                         rows_jt = q_jt.get("rows") or []
-                        pre_map_jt = {str(_cell_val(r[1]) or "").strip(): int(_cell_val(r[0]) or 0) for r in rows_jt if _cell_val(r[1])}
+                        pre_map_jt = {str(_cell_val(r[1]) or "").strip(): {"id": int(_cell_val(r[0]) or 0), "cep": str(_cell_val(r[2]) or ""), "created_at": str(_cell_val(r[3]) or "")} for r in rows_jt if _cell_val(r[1])}
                         if pre_map_jt:
+                            jt_tab = []
+                            try:
+                                jt_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "jt_tabela_ce.json")
+                                if os.path.exists(jt_path):
+                                    with open(jt_path, "r", encoding="utf-8") as fj:
+                                        jt_tab = json.load(fj) or []
+                            except Exception:
+                                jt_tab = []
+
+                            def _prev_jt(cep_dest_s: str, dt_base_s: str) -> str:
+                                cep_n = int(re.sub(r"\D", "", str(cep_dest_s or "")) or 0)
+                                prz_uteis = 8
+                                for fx in jt_tab:
+                                    c1 = int(re.sub(r"\D", "", str(fx.get("cep_inicio") or "0")) or 0)
+                                    c2 = int(re.sub(r"\D", "", str(fx.get("cep_fim") or "0")) or 0)
+                                    if c1 <= cep_n <= c2:
+                                        prz_uteis = int(fx.get("prazo") or fx.get("prazo_dias") or 8)
+                                        break
+                                prz_total = prz_uteis + 2  # +2 dias úteis de precaução
+                                try:
+                                    dt_b = datetime.strptime(str(dt_base_s or "")[:10], "%Y-%m-%d")
+                                except Exception:
+                                    dt_b = datetime.now()
+                                dias_add = 0
+                                while dias_add < prz_total:
+                                    dt_b += timedelta(days=1)
+                                    if dt_b.weekday() < 5:
+                                        dias_add += 1
+                                return dt_b.strftime("%Y-%m-%d")
                             import hashlib as _hl, base64 as _b64_jt, time as _tm
                             bills_str = ",".join(list(pre_map_jt.keys())[:30])
                             biz_jt = json.dumps({"billCodes": bills_str}, separators=(",", ":"))
@@ -1615,10 +1664,11 @@ class CorreiosHubService:
                                           descricao_status, grupo_status, previsao_entrega, cidade_atual,
                                           uf_atual, unidade_atual, eventos_json, data_ultimo_evento,
                                           ultima_consulta_at, updated_at
-                                        ) VALUES (?, ?, 'JT_EXPRESS', ?, 'JT', ?, ?, '', ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+                                        ) VALUES (?, ?, 'JT_EXPRESS', ?, 'JT', ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
                                         ON CONFLICT(codigo_objeto) DO UPDATE SET
                                           descricao_status = excluded.descricao_status,
                                           grupo_status = excluded.grupo_status,
+                                          previsao_entrega = CASE WHEN excluded.previsao_entrega != '' THEN excluded.previsao_entrega ELSE objeto_rastreamento.previsao_entrega END,
                                           cidade_atual = excluded.cidade_atual,
                                           uf_atual = excluded.uf_atual,
                                           eventos_json = excluded.eventos_json,
@@ -1627,7 +1677,8 @@ class CorreiosHubService:
                                           updated_at = CURRENT_TIMESTAMP
                                         """,
                                         [
-                                            pre_map_jt.get(bill, 0), bill, sc_code, desc, grp,
+                                            (pre_map_jt.get(bill) or {}).get("id", 0), bill, sc_code, desc, grp,
+                                            _prev_jt((pre_map_jt.get(bill) or {}).get("cep", ""), (evs[-1].get("scanTime") or (pre_map_jt.get(bill) or {}).get("created_at", ""))),
                                             str(ult.get("scanNetworkCity") or ""), str(ult.get("scanNetworkProvince") or ""),
                                             str(ult.get("scanNetworkName") or ""), json.dumps(evs, ensure_ascii=False),
                                             str(ult.get("scanTime") or ""),

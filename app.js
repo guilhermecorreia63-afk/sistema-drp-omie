@@ -6927,6 +6927,11 @@ function tocarBeepFeedback(sucesso = true) {
 }
 
 function recalcularTotaisConsignacao() {
+    stateConsignacao.itensUnificados.forEach(it => {
+        const env = parseFloat(it.qtd_enviada) || 0;
+        const ret = parseFloat(it.qtd_retorno) || 0;
+        it.qtd_vendida = Math.max(0, env - ret);
+    });
     const cond = stateConsignacao.condicaoComercial || 'A_VISTA_AUTO';
 
     // Se estiver em modo automático por política, simula corte de volume R$ 5.000 para liberar 50%
@@ -7398,6 +7403,9 @@ async function carregarHistoricoAcertosConsignacao() {
                 <td>
                     <button class="btn btn-sm btn-secondary" onclick="carregarAcertoSalvo(${ac.id})" title="Abrir acerto para conferência">
                         <i class="fa-solid fa-folder-open"></i> Abrir
+                    </button>
+                    <button class="btn btn-sm btn-danger" onclick="encerrarOuExcluirAcerto(${ac.id}, '${ac.codigo_acerto || ''}')" title="Encerrar ou excluir acerto manualmente" style="margin-left:4px;">
+                        <i class="fa-solid fa-ban"></i>
                     </button>
                 </td>
             `;
@@ -9305,6 +9313,27 @@ async function dispararChecagemAlertasConsignacao() {
     } catch (e) {
         console.error('Erro ao checar alertas:', e);
         alert('❌ Erro ao disparar checagem de alertas.');
+    }
+}
+
+async function encerrarOuExcluirAcerto(id, codigo) {
+    const escolha = prompt(`Acerto ${codigo || id}:\nDigite 1 para MARCAR COMO CONCLUÍDO\nDigite 2 para EXCLUIR do histórico`, "1");
+    if (!escolha || (escolha.trim() !== "1" && escolha.trim() !== "2")) return;
+    const acao = escolha.trim() === "2" ? "excluir" : "encerrar";
+    try {
+        const resp = await fetch('/api/consignacao/acerto/encerrar', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id, codigo_acerto: codigo, acao })
+        });
+        const data = await resp.json();
+        if (resp.ok && data.success) {
+            if (typeof carregarHistoricoAcertosConsignacao === 'function') carregarHistoricoAcertosConsignacao();
+        } else {
+            alert('❌ Erro: ' + (data.error || 'Falha ao atualizar acerto'));
+        }
+    } catch (e) {
+        alert('❌ Erro de conexão: ' + e.message);
     }
 }
 
