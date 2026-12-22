@@ -1,468 +1,24 @@
 [
   {
-    "sku": "000110",
-    "nome": "",
+    "sku": "PRD00562",
+    "nome": "LITURGIA DIARIA FEVEREIRO - 2027",
     "cd": true,
-    "matriz": false
+    "matriz": true
   },
   {
-    "sku": "009540",
-    "nome": "",
+    "sku": "PRD00561",
+    "nome": "LITURGIA DIARIA JANEIRO - 2027",
     "cd": true,
-    "matriz": false
+    "matriz": true
   },
   {
-    "sku": "007004",
-    "nome": "",
+    "sku": "PRD00927",
+    "nome": "DO DESERTO A RESSURREICAO ROTEIRO QUARESMAL 2027",
     "cd": true,
-    "matriz": false
+    "matriz": true
   },
   {
-    "sku": "001929",
-    "nome": "",
-    "cd": true,
-    "matriz": false
-  },
-  {
-    "sku": "000613",
-    "nome": "",
-    "cd": true,
-    "matriz": false
-  },
-  {
-    "sku": "000274",
-    "nome": "",
-    "cd": true,
-    "matriz": false
-  },
-  {
-    "sku": "PRD00865",
-    "nome": "",
-    "cd": true,
-    "matriz": false
-  },
-  {
-    "sku": "002454",
-    "nome": "",
-    "cd": true,
-    "matriz": false
-  },
-  {
-    "sku": "000683",
-    "nome": "",
-    "cd": true,
-    "matriz": false
-  },
-  {
-    "sku": "PRD00118",
-    "nome": "",
-    "cd": true,
-    "matriz": false
-  },
-  {
-    "sku": "000054",
-    "nome": "",
-    "cd": true,
-    "matriz": false
-  },
-  {
-    "sku": "PRD00856",
-    "nome": "",
-    "cd": true,
-    "matriz": false
-  },
-  {
-    "sku": "000109",
-    "nome": "",
-    "cd": true,
-    "matriz": false
-  },
-  {
-    "sku": "007157",
-    "nome": "",
-    "cd": true,
-    "matriz": false
-  },
-  {
-    "sku": "000578",
-    "nome": "",
-    "cd": true,
-    "matriz": false
-  },
-  {
-    "sku": "009285",
-    "nome": "",
-    "cd": true,
-    "matriz": false
-  },
-  {
-    "sku": "PRD00861",
-    "nome": "",
-    "cd": true,
-    "matriz": false
-  },
-  {
-    "sku": "000041",
-    "nome": "",
-    "cd": true,
-    "matriz": false
-  },
-  {
-    "sku": "000124",
-    "nome": "",
-    "cd": true,
-    "matriz": false
-  },
-  {
-    "sku": "007309",
-    "nome": "",
-    "cd": true,
-    "matriz": false
-  },
-  {
-    "sku": "000664",
-    "nome": "",
-    "cd": true,
-    "matriz": false
-  },
-  {
-    "sku": "001168",
-    "nome": "",
-    "cd": true,
-    "matriz": false
-  },
-  {
-    "sku": "000040",
-    "nome": "",
-    "cd": true,
-    "matriz": false
-  },
-  {
-    "sku": "000579",
-    "nome": "",
-    "cd": true,
-    "matriz": false
-  },
-  {
-    "sku": "008976",
-    "nome": "",
-    "cd": true,
-    "matriz": false
-  },
-  {
-    "sku": "007158",
-    "nome": "",
-    "cd": true,
-    "matriz": false
-  },
-  {
-    "sku": "000562",
-    "nome": "",
-    "cd": true,
-    "matriz": false
-  },
-  {
-    "sku": "PRD00860",
-    "nome": "",
-    "cd": true,
-    "matriz": false
-  },
-  {
-    "sku": "000627",
-    "nome": "",
-    "cd": true,
-    "matriz": false
-  },
-  {
-    "sku": "001930",
-    "nome": "",
-    "cd": true,
-    "matriz": false
-  },
-  {
-    "sku": "006591",
-    "nome": "",
-    "cd": true,
-    "matriz": false
-  },
-  {
-    "sku": "008148",
-    "nome": "",
-    "cd": true,
-    "matriz": false
-  },
-  {
-    "sku": "007308",
-    "nome": "",
-    "cd": true,
-    "matriz": false
-  },
-  {
-    "sku": "009394",
-    "nome": "",
-    "cd": true,
-    "matriz": false
-  },
-  {
-    "sku": "007456",
-    "nome": "",
-    "cd": true,
-    "matriz": false
-  },
-  {
-    "sku": "000039",
-    "nome": "",
-    "cd": true,
-    "matriz": false
-  },
-  {
-    "sku": "008512",
-    "nome": "",
-    "cd": true,
-    "matriz": false
-  },
-  {
-    "sku": "PRD00868",
-    "nome": "",
-    "cd": true,
-    "matriz": false
-  },
-  {
-    "sku": "000639",
-    "nome": "",
-    "cd": true,
-    "matriz": false
-  },
-  {
-    "sku": "000275",
-    "nome": "",
-    "cd": true,
-    "matriz": false
-  },
-  {
-    "sku": "004941",
-    "nome": "",
-    "cd": true,
-    "matriz": false
-  },
-  {
-    "sku": "PRD00863",
-    "nome": "",
-    "cd": true,
-    "matriz": false
-  },
-  {
-    "sku": "000762",
-    "nome": "",
-    "cd": true,
-    "matriz": false
-  },
-  {
-    "sku": "PRD00855",
-    "nome": "",
-    "cd": true,
-    "matriz": false
-  },
-  {
-    "sku": "002504",
-    "nome": "",
-    "cd": true,
-    "matriz": false
-  },
-  {
-    "sku": "PRD00866",
-    "nome": "",
-    "cd": true,
-    "matriz": false
-  },
-  {
-    "sku": "010321",
-    "nome": "",
-    "cd": true,
-    "matriz": false
-  },
-  {
-    "sku": "000624",
-    "nome": "",
-    "cd": true,
-    "matriz": false
-  },
-  {
-    "sku": "010320",
-    "nome": "",
-    "cd": true,
-    "matriz": false
-  },
-  {
-    "sku": "PRD00867",
-    "nome": "",
-    "cd": true,
-    "matriz": false
-  },
-  {
-    "sku": "PRD00862",
-    "nome": "",
-    "cd": true,
-    "matriz": false
-  },
-  {
-    "sku": "007143",
-    "nome": "",
-    "cd": true,
-    "matriz": false
-  },
-  {
-    "sku": "001922",
-    "nome": "",
-    "cd": true,
-    "matriz": false
-  },
-  {
-    "sku": "000682",
-    "nome": "",
-    "cd": true,
-    "matriz": false
-  },
-  {
-    "sku": "007455",
-    "nome": "",
-    "cd": true,
-    "matriz": false
-  },
-  {
-    "sku": "007001",
-    "nome": "",
-    "cd": true,
-    "matriz": false
-  },
-  {
-    "sku": "000276",
-    "nome": "",
-    "cd": true,
-    "matriz": false
-  },
-  {
-    "sku": "009393",
-    "nome": "",
-    "cd": true,
-    "matriz": false
-  },
-  {
-    "sku": "PRD00869",
-    "nome": "",
-    "cd": true,
-    "matriz": false
-  },
-  {
-    "sku": "000638",
-    "nome": "",
-    "cd": true,
-    "matriz": false
-  },
-  {
-    "sku": "000649",
-    "nome": "",
-    "cd": true,
-    "matriz": false
-  },
-  {
-    "sku": "000069",
-    "nome": "",
-    "cd": true,
-    "matriz": false
-  },
-  {
-    "sku": "000642",
-    "nome": "",
-    "cd": true,
-    "matriz": false
-  },
-  {
-    "sku": "000090",
-    "nome": "",
-    "cd": true,
-    "matriz": false
-  },
-  {
-    "sku": "005243",
-    "nome": "",
-    "cd": true,
-    "matriz": false
-  },
-  {
-    "sku": "000272",
-    "nome": "",
-    "cd": true,
-    "matriz": false
-  },
-  {
-    "sku": "008149",
-    "nome": "",
-    "cd": true,
-    "matriz": false
-  },
-  {
-    "sku": "000634",
-    "nome": "",
-    "cd": true,
-    "matriz": false
-  },
-  {
-    "sku": "000685",
-    "nome": "",
-    "cd": true,
-    "matriz": false
-  },
-  {
-    "sku": "007307",
-    "nome": "",
-    "cd": true,
-    "matriz": false
-  },
-  {
-    "sku": "000648",
-    "nome": "",
-    "cd": true,
-    "matriz": false
-  },
-  {
-    "sku": "009283",
-    "nome": "",
-    "cd": true,
-    "matriz": false
-  },
-  {
-    "sku": "000641",
-    "nome": "",
-    "cd": true,
-    "matriz": false
-  },
-  {
-    "sku": "000684",
-    "nome": "",
-    "cd": true,
-    "matriz": false
-  },
-  {
-    "sku": "009422",
-    "nome": "",
-    "cd": true,
-    "matriz": false
-  },
-  {
-    "sku": "000607",
-    "nome": "",
-    "cd": true,
-    "matriz": false
-  },
-  {
-    "sku": "000662",
-    "nome": "",
-    "cd": true,
-    "matriz": false
-  },
-  {
-    "sku": "PRD00876",
+    "sku": "PRD00414",
     "nome": "",
     "cd": true,
     "matriz": false
@@ -474,25 +30,469 @@
     "matriz": false
   },
   {
-    "sku": "PRD00414",
+    "sku": "PRD00876",
     "nome": "",
     "cd": true,
     "matriz": false
   },
   {
-    "sku": "PRD00561",
+    "sku": "000662",
     "nome": "",
     "cd": true,
     "matriz": false
   },
   {
-    "sku": "PRD00562",
+    "sku": "000607",
     "nome": "",
     "cd": true,
     "matriz": false
   },
   {
-    "sku": "PRD00563",
+    "sku": "009422",
+    "nome": "",
+    "cd": true,
+    "matriz": false
+  },
+  {
+    "sku": "000684",
+    "nome": "",
+    "cd": true,
+    "matriz": false
+  },
+  {
+    "sku": "000641",
+    "nome": "",
+    "cd": true,
+    "matriz": false
+  },
+  {
+    "sku": "009283",
+    "nome": "",
+    "cd": true,
+    "matriz": false
+  },
+  {
+    "sku": "000648",
+    "nome": "",
+    "cd": true,
+    "matriz": false
+  },
+  {
+    "sku": "007307",
+    "nome": "",
+    "cd": true,
+    "matriz": false
+  },
+  {
+    "sku": "000685",
+    "nome": "",
+    "cd": true,
+    "matriz": false
+  },
+  {
+    "sku": "000634",
+    "nome": "",
+    "cd": true,
+    "matriz": false
+  },
+  {
+    "sku": "008149",
+    "nome": "",
+    "cd": true,
+    "matriz": false
+  },
+  {
+    "sku": "000272",
+    "nome": "",
+    "cd": true,
+    "matriz": false
+  },
+  {
+    "sku": "005243",
+    "nome": "",
+    "cd": true,
+    "matriz": false
+  },
+  {
+    "sku": "000090",
+    "nome": "",
+    "cd": true,
+    "matriz": false
+  },
+  {
+    "sku": "000642",
+    "nome": "",
+    "cd": true,
+    "matriz": false
+  },
+  {
+    "sku": "000069",
+    "nome": "",
+    "cd": true,
+    "matriz": false
+  },
+  {
+    "sku": "000649",
+    "nome": "",
+    "cd": true,
+    "matriz": false
+  },
+  {
+    "sku": "000638",
+    "nome": "",
+    "cd": true,
+    "matriz": false
+  },
+  {
+    "sku": "PRD00869",
+    "nome": "",
+    "cd": true,
+    "matriz": false
+  },
+  {
+    "sku": "009393",
+    "nome": "",
+    "cd": true,
+    "matriz": false
+  },
+  {
+    "sku": "000276",
+    "nome": "",
+    "cd": true,
+    "matriz": false
+  },
+  {
+    "sku": "007001",
+    "nome": "",
+    "cd": true,
+    "matriz": false
+  },
+  {
+    "sku": "007455",
+    "nome": "",
+    "cd": true,
+    "matriz": false
+  },
+  {
+    "sku": "000682",
+    "nome": "",
+    "cd": true,
+    "matriz": false
+  },
+  {
+    "sku": "001922",
+    "nome": "",
+    "cd": true,
+    "matriz": false
+  },
+  {
+    "sku": "007143",
+    "nome": "",
+    "cd": true,
+    "matriz": false
+  },
+  {
+    "sku": "PRD00862",
+    "nome": "",
+    "cd": true,
+    "matriz": false
+  },
+  {
+    "sku": "PRD00867",
+    "nome": "",
+    "cd": true,
+    "matriz": false
+  },
+  {
+    "sku": "010320",
+    "nome": "",
+    "cd": true,
+    "matriz": false
+  },
+  {
+    "sku": "000624",
+    "nome": "",
+    "cd": true,
+    "matriz": false
+  },
+  {
+    "sku": "010321",
+    "nome": "",
+    "cd": true,
+    "matriz": false
+  },
+  {
+    "sku": "PRD00866",
+    "nome": "",
+    "cd": true,
+    "matriz": false
+  },
+  {
+    "sku": "002504",
+    "nome": "",
+    "cd": true,
+    "matriz": false
+  },
+  {
+    "sku": "PRD00855",
+    "nome": "",
+    "cd": true,
+    "matriz": false
+  },
+  {
+    "sku": "000762",
+    "nome": "",
+    "cd": true,
+    "matriz": false
+  },
+  {
+    "sku": "PRD00863",
+    "nome": "",
+    "cd": true,
+    "matriz": false
+  },
+  {
+    "sku": "004941",
+    "nome": "",
+    "cd": true,
+    "matriz": false
+  },
+  {
+    "sku": "000275",
+    "nome": "",
+    "cd": true,
+    "matriz": false
+  },
+  {
+    "sku": "000639",
+    "nome": "",
+    "cd": true,
+    "matriz": false
+  },
+  {
+    "sku": "PRD00868",
+    "nome": "",
+    "cd": true,
+    "matriz": false
+  },
+  {
+    "sku": "008512",
+    "nome": "",
+    "cd": true,
+    "matriz": false
+  },
+  {
+    "sku": "000039",
+    "nome": "",
+    "cd": true,
+    "matriz": false
+  },
+  {
+    "sku": "007456",
+    "nome": "",
+    "cd": true,
+    "matriz": false
+  },
+  {
+    "sku": "009394",
+    "nome": "",
+    "cd": true,
+    "matriz": false
+  },
+  {
+    "sku": "007308",
+    "nome": "",
+    "cd": true,
+    "matriz": false
+  },
+  {
+    "sku": "008148",
+    "nome": "",
+    "cd": true,
+    "matriz": false
+  },
+  {
+    "sku": "006591",
+    "nome": "",
+    "cd": true,
+    "matriz": false
+  },
+  {
+    "sku": "001930",
+    "nome": "",
+    "cd": true,
+    "matriz": false
+  },
+  {
+    "sku": "000627",
+    "nome": "",
+    "cd": true,
+    "matriz": false
+  },
+  {
+    "sku": "PRD00860",
+    "nome": "",
+    "cd": true,
+    "matriz": false
+  },
+  {
+    "sku": "000562",
+    "nome": "",
+    "cd": true,
+    "matriz": false
+  },
+  {
+    "sku": "007158",
+    "nome": "",
+    "cd": true,
+    "matriz": false
+  },
+  {
+    "sku": "008976",
+    "nome": "",
+    "cd": true,
+    "matriz": false
+  },
+  {
+    "sku": "000579",
+    "nome": "",
+    "cd": true,
+    "matriz": false
+  },
+  {
+    "sku": "000040",
+    "nome": "",
+    "cd": true,
+    "matriz": false
+  },
+  {
+    "sku": "001168",
+    "nome": "",
+    "cd": true,
+    "matriz": false
+  },
+  {
+    "sku": "000664",
+    "nome": "",
+    "cd": true,
+    "matriz": false
+  },
+  {
+    "sku": "007309",
+    "nome": "",
+    "cd": true,
+    "matriz": false
+  },
+  {
+    "sku": "000124",
+    "nome": "",
+    "cd": true,
+    "matriz": false
+  },
+  {
+    "sku": "000041",
+    "nome": "",
+    "cd": true,
+    "matriz": false
+  },
+  {
+    "sku": "PRD00861",
+    "nome": "",
+    "cd": true,
+    "matriz": false
+  },
+  {
+    "sku": "009285",
+    "nome": "",
+    "cd": true,
+    "matriz": false
+  },
+  {
+    "sku": "000578",
+    "nome": "",
+    "cd": true,
+    "matriz": false
+  },
+  {
+    "sku": "007157",
+    "nome": "",
+    "cd": true,
+    "matriz": false
+  },
+  {
+    "sku": "000109",
+    "nome": "",
+    "cd": true,
+    "matriz": false
+  },
+  {
+    "sku": "PRD00856",
+    "nome": "",
+    "cd": true,
+    "matriz": false
+  },
+  {
+    "sku": "000054",
+    "nome": "",
+    "cd": true,
+    "matriz": false
+  },
+  {
+    "sku": "PRD00118",
+    "nome": "",
+    "cd": true,
+    "matriz": false
+  },
+  {
+    "sku": "000683",
+    "nome": "",
+    "cd": true,
+    "matriz": false
+  },
+  {
+    "sku": "002454",
+    "nome": "",
+    "cd": true,
+    "matriz": false
+  },
+  {
+    "sku": "PRD00865",
+    "nome": "",
+    "cd": true,
+    "matriz": false
+  },
+  {
+    "sku": "000274",
+    "nome": "",
+    "cd": true,
+    "matriz": false
+  },
+  {
+    "sku": "000613",
+    "nome": "",
+    "cd": true,
+    "matriz": false
+  },
+  {
+    "sku": "001929",
+    "nome": "",
+    "cd": true,
+    "matriz": false
+  },
+  {
+    "sku": "007004",
+    "nome": "",
+    "cd": true,
+    "matriz": false
+  },
+  {
+    "sku": "009540",
+    "nome": "",
+    "cd": true,
+    "matriz": false
+  },
+  {
+    "sku": "000110",
     "nome": "",
     "cd": true,
     "matriz": false

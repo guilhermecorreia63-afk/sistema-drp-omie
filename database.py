@@ -249,6 +249,33 @@ def inicializar_banco():
             desconto_pct REAL DEFAULT 30.0,
             valor_total_liquido REAL DEFAULT 0.0,
             remessas_origem TEXT
+        )""",
+        """CREATE TABLE IF NOT EXISTS conserto_pedido_config (
+            chave TEXT PRIMARY KEY,
+            valor TEXT,
+            atualizado_em TEXT
+        )""",
+        """CREATE TABLE IF NOT EXISTS conserto_pedido_auditoria (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            usuario TEXT,
+            criado_em TEXT,
+            numero_pedido TEXT,
+            codigo_pedido INTEGER,
+            cliente_nome TEXT,
+            vendedor_nome TEXT,
+            itens_json TEXT,
+            total_antes REAL,
+            total_depois REAL,
+            parcelas_antes_json TEXT,
+            parcelas_depois_json TEXT,
+            ccod_int_rem TEXT,
+            ncod_rem INTEGER,
+            numero_remessa TEXT,
+            situacao_remessa TEXT,
+            nfe_status TEXT,
+            passos_json TEXT,
+            mensagem_texto TEXT,
+            mensagem_canal TEXT
         )"""
     ]
     for sql in tabelas:

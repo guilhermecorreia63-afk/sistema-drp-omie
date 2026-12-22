@@ -82,7 +82,30 @@ class ConsignacaoService:
                             ean_map[ean_val] = p
             except Exception as e:
                 print(f"[CONSIGNACAO] Erro ao carregar cache de produtos: {e}")
-        
+
+        if not prods:
+            try:
+                df_cache = db.executar_query("SELECT dados_json FROM drp_produtos_cache")
+                rows_cache = _df_to_records(df_cache)
+                for r in rows_cache:
+                    dj = r.get("dados_json")
+                    if dj:
+                        prods = json.loads(dj) if isinstance(dj, str) else dj
+                        break
+                for p in prods:
+                    if p.get('id_produto'):
+                        id_map[int(p['id_produto'])] = p
+                    if p.get('codigo_produto'):
+                        id_map[int(p['codigo_produto'])] = p
+                    sku_val = str(p.get('sku') or p.get('codigo') or '').strip().upper()
+                    if sku_val:
+                        sku_map[sku_val] = p
+                    ean_val = str(p.get('ean') or p.get('codigo_barras') or '').strip()
+                    if ean_val:
+                        ean_map[ean_val] = p
+            except Exception as e:
+                print(f"[CONSIGNACAO] Aviso ao carregar drp_produtos_cache: {e}")
+
         self._produtos_cache = {"by_id": id_map, "by_sku": sku_map, "by_ean": ean_map, "lista": prods}
         return self._produtos_cache
 
@@ -410,10 +433,11 @@ class ConsignacaoService:
                         if res_p and "codigo_produto" in res_p:
                             sku = str(res_p.get("codigo") or res_p.get("codigo_produto_integracao") or sku).strip()
                             desc = str(res_p.get("descricao") or desc).strip()
+                            fam = str(res_p.get("descricao_familia") or "").strip()
                             if val_unit <= 0:
                                 val_unit = float(res_p.get("valor_unitario") or 0.0)
                             # Atualiza cache em memória para não repetir requisições
-                            prod_dinamico = {"codigo": sku, "sku": sku, "nome": desc, "descricao": desc, "id_produto": ncod, "valor_unitario": val_unit, "familia": ""}
+                            prod_dinamico = {"codigo": sku, "sku": sku, "nome": desc, "descricao": desc, "id_produto": ncod, "valor_unitario": val_unit, "familia": fam}
                             cache['by_id'][ncod] = prod_dinamico
                             if sku:
                                 cache['by_sku'][sku] = prod_dinamico
@@ -974,20 +998,23 @@ class ConsignacaoService:
                     vistos_ncod.add(ncod)
                     qtd = int(it.get("qtd_vendida"))
                     preco_tab = float(it.get("preco_unitario") or 0.0)
-                    desc_pct = float(it.get("desconto_pct") or 30.0)
+                    desc_pct = float(it["desconto_pct"]) if it.get("desconto_pct") is not None else 30.0
                     
+                    prod_payload = {
+                        "codigo_produto": ncod,
+                        "quantidade": qtd,
+                        "valor_unitario": preco_tab,
+                        "reservado": "S"
+                    }
+                    if desc_pct > 0:
+                        prod_payload["percentual_desconto"] = desc_pct
+                        prod_payload["tipo_desconto"] = "P"
+
                     det_produtos.append({
                         "ide": {
                             "codigo_item_integracao": f"IT_{idx}_{sku}"[:20]
                         },
-                        "produto": {
-                            "codigo_produto": ncod,
-                            "quantidade": qtd,
-                            "valor_unitario": preco_tab,
-                            "percentual_desconto": desc_pct,
-                            "tipo_desconto": "P",
-                            "reservado": "S"
-                        },
+                        "produto": prod_payload,
                         "inf_adic": {
                             "codigo_categoria_item": CATEGORIA_COMERCIAL_PADRAO,
                             "codigo_cenario_impostos_item": str(CENARIO_VENDA_CONSIGNACAO),

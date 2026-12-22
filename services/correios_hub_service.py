@@ -982,6 +982,19 @@ class CorreiosHubService:
                         entregues_set = set(str(x).strip().upper() for x in df_ent["codigo_rastreio"].dropna().tolist())
                 except Exception:
                     pass
+                try:
+                    q_obj_ent = execute_turso_query("""
+                        SELECT codigo_objeto FROM objeto_rastreamento
+                        WHERE UPPER(grupo_status) = 'ENTREGUE'
+                           OR UPPER(descricao_status) LIKE '%ENTREG%'
+                           OR UPPER(descricao_status) LIKE '%DISTRIBU%'
+                    """)
+                    for r_oe in ((q_obj_ent or {}).get("rows") or []):
+                        cod_oe = str(_cell_val(r_oe[0]) or "").strip().upper()
+                        if cod_oe:
+                            entregues_set.add(cod_oe)
+                except Exception:
+                    pass
                 pendencias_antigas = [
                     {
                         "id": int(_cell_val(r[0])),
@@ -999,22 +1012,6 @@ class CorreiosHubService:
                     for r in ((q_pendencias or {}).get("rows") or [])
                     if str(_cell_val(r[11]) or "").strip().upper() not in entregues_set
                 ][:30]
-                pendencias_antigas = [
-                    {
-                        "id": int(_cell_val(r[0])),
-                        "pedido": str(_cell_val(r[1]) or ""),
-                        "numero_nf": str(_cell_val(r[2]) or ""),
-                        "destinatario": str(_cell_val(r[3]) or ""),
-                        "cidade": str(_cell_val(r[4]) or ""),
-                        "uf": str(_cell_val(r[5]) or ""),
-                        "servico": str(_cell_val(r[6]) or ""),
-                        "status_entrega": str(_cell_val(r[7]) or ""),
-                        "valor_frete": float(_cell_val(r[8]) or 0.0),
-                        "data_criacao": str(_cell_val(r[9]) or ""),
-                        "dias_aberto": float(_cell_val(r[10]) or 0.0)
-                    }
-                    for r in ((q_pendencias or {}).get("rows") or [])
-                ]
 
                 # 5. Desempenho por Transportadora (Volume, Frete Total, Ticket Médio)
                 q_desemp = execute_turso_query("""
@@ -1557,6 +1554,10 @@ class CorreiosHubService:
                                         ocorrencias += 1
                                     else:
                                         grp = "EM_TRANSITO"
+                                    CorreiosHubService._disparar_webhook_rastreio_se_mudou(
+                                        awb, grp, desc, transportadora="TOTAL_EXPRESS",
+                                        data_evento=dt_ult, cidade=cid_u, uf=uf_u, previsao_entrega=prev
+                                    )
                                     execute_turso_query(
                                         """
                                         INSERT INTO objeto_rastreamento (
@@ -1597,24 +1598,31 @@ class CorreiosHubService:
                         rows_jt = q_jt.get("rows") or []
                         pre_map_jt = {str(_cell_val(r[1]) or "").strip(): {"id": int(_cell_val(r[0]) or 0), "cep": str(_cell_val(r[2]) or ""), "created_at": str(_cell_val(r[3]) or "")} for r in rows_jt if _cell_val(r[1])}
                         if pre_map_jt:
-                            jt_tab = []
+                            jt_tab = {}
                             try:
                                 jt_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "jt_tabela_ce.json")
                                 if os.path.exists(jt_path):
                                     with open(jt_path, "r", encoding="utf-8") as fj:
-                                        jt_tab = json.load(fj) or []
+                                        jt_tab = json.load(fj) or {}
                             except Exception:
-                                jt_tab = []
+                                jt_tab = {}
 
                             def _prev_jt(cep_dest_s: str, dt_base_s: str) -> str:
                                 cep_n = int(re.sub(r"\D", "", str(cep_dest_s or "")) or 0)
                                 prz_uteis = 8
-                                for fx in jt_tab:
-                                    c1 = int(re.sub(r"\D", "", str(fx.get("cep_inicio") or "0")) or 0)
-                                    c2 = int(re.sub(r"\D", "", str(fx.get("cep_fim") or "0")) or 0)
-                                    if c1 <= cep_n <= c2:
-                                        prz_uteis = int(fx.get("prazo") or fx.get("prazo_dias") or 8)
-                                        break
+                                faixas_jt = jt_tab.get("faixas", []) if isinstance(jt_tab, dict) else (jt_tab if isinstance(jt_tab, list) else [])
+                                for fx in faixas_jt:
+                                    if isinstance(fx, dict):
+                                        c1 = int(re.sub(r"\D", "", str(fx.get("cep_inicio") or "0")) or 0)
+                                        c2 = int(re.sub(r"\D", "", str(fx.get("cep_fim") or "0")) or 0)
+                                        if c1 <= cep_n <= c2:
+                                            prz_uteis = int(fx.get("prazo") or fx.get("prazo_dias") or 8)
+                                            break
+                                    elif isinstance(fx, (list, tuple)) and len(fx) >= 2:
+                                        c1, c2 = int(fx[0] or 0), int(fx[1] or 0)
+                                        if c1 <= cep_n <= c2:
+                                            prz_uteis = 8
+                                            break
                                 prz_total = prz_uteis + 2  # +2 dias úteis de precaução
                                 try:
                                     dt_b = datetime.strptime(str(dt_base_s or "")[:10], "%Y-%m-%d")
@@ -1657,6 +1665,14 @@ class CorreiosHubService:
                                         grp = "SAIU_PARA_ENTREGA"
                                     else:
                                         grp = "EM_TRANSITO"
+                                    prev_jt_calc = _prev_jt((pre_map_jt.get(bill) or {}).get("cep", ""), (evs[-1].get("scanTime") or (pre_map_jt.get(bill) or {}).get("created_at", "")))
+                                    CorreiosHubService._disparar_webhook_rastreio_se_mudou(
+                                        bill, grp, desc, transportadora="JT_EXPRESS",
+                                        data_evento=str(ult.get("scanTime") or ""),
+                                        cidade=str(ult.get("scanNetworkCity") or ""),
+                                        uf=str(ult.get("scanNetworkProvince") or ""),
+                                        previsao_entrega=prev_jt_calc,
+                                    )
                                     execute_turso_query(
                                         """
                                         INSERT INTO objeto_rastreamento (
@@ -1678,7 +1694,7 @@ class CorreiosHubService:
                                         """,
                                         [
                                             (pre_map_jt.get(bill) or {}).get("id", 0), bill, sc_code, desc, grp,
-                                            _prev_jt((pre_map_jt.get(bill) or {}).get("cep", ""), (evs[-1].get("scanTime") or (pre_map_jt.get(bill) or {}).get("created_at", ""))),
+                                            prev_jt_calc,
                                             str(ult.get("scanNetworkCity") or ""), str(ult.get("scanNetworkProvince") or ""),
                                             str(ult.get("scanNetworkName") or ""), json.dumps(evs, ensure_ascii=False),
                                             str(ult.get("scanTime") or ""),
@@ -1688,6 +1704,243 @@ class CorreiosHubService:
                     logger.warning(f"Erro sincronizar_jt_express_pendentes: {e_jt}")
 
                 return 200, {"sucesso": True, "verificados": len(cods), "atualizados": atualizados, "ocorrencias": ocorrencias}
+
+            # --- ACTION: list_historico_rastreamento_local (prepostagens + objeto_rastreamento para Aba 4) ---
+            if action == "list_historico_rastreamento_local":
+                d_ini = str(query_params.get("data_inicio", [""])[0] or "").strip()[:10]
+                d_fim = str(query_params.get("data_fim", [""])[0] or "").strip()[:10]
+                sro_q = str(query_params.get("sro", [""])[0] or "").strip().upper()
+
+                where = ["p.cancelado = 0", "p.codigo_objeto IS NOT NULL", "p.codigo_objeto != ''"]
+                params_q = []
+                if sro_q:
+                    where.append("UPPER(p.codigo_objeto) = ?")
+                    params_q.append(sro_q)
+                else:
+                    if d_ini:
+                        where.append("date(p.created_at) >= ?")
+                        params_q.append(d_ini)
+                    if d_fim:
+                        where.append("date(p.created_at) <= ?")
+                        params_q.append(d_fim)
+
+                sql_loc = f"""
+                    SELECT p.codigo_objeto, p.numero_nf, p.pedido, p.servico, p.destinatario, p.cep,
+                           p.status_entrega, p.created_at, p.updated_at, p.valor_frete, p.id_prepostagem,
+                           o.descricao_status, o.status_atual, o.data_ultimo_evento, o.data_evento,
+                           o.previsao_entrega, o.data_postagem, o.transportadora
+                    FROM prepostagens p
+                    LEFT JOIN objeto_rastreamento o
+                      ON o.id = (
+                          SELECT o2.id FROM objeto_rastreamento o2
+                          WHERE o2.prepostagem_id = p.id OR o2.codigo_objeto = p.codigo_objeto
+                          ORDER BY o2.id DESC LIMIT 1
+                      )
+                    WHERE {' AND '.join(where)}
+                    ORDER BY p.id DESC
+                    LIMIT 1500
+                """
+                q_loc = execute_turso_query(sql_loc, params_q)
+                rows_loc = (q_loc or {}).get("rows") or []
+
+                def _fmt_dt_br(val, only_date=False):
+                    s = str(val or "").strip()
+                    if not s or s == "-":
+                        return "-"
+                    m = re.match(r"^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}:\d{2}:\d{2}))?", s)
+                    if m:
+                        d_br = f"{m.group(3)}/{m.group(2)}/{m.group(1)}"
+                        if only_date or not m.group(4):
+                            return d_br
+                        return f"{d_br} {m.group(4)}"
+                    return s
+
+                regs = []
+                for r in rows_loc:
+                    cod = str(_cell_val(r[0]) or "").strip()
+                    nf = str(_cell_val(r[1]) or _cell_val(r[2]) or "-").strip()
+                    srv_raw = str(_cell_val(r[3]) or "").strip().upper()
+                    dest = str(_cell_val(r[4]) or "-").strip()
+                    cep_v = str(_cell_val(r[5]) or "-").strip()
+                    st_pre = str(_cell_val(r[6]) or "").strip()
+                    cr_at = _cell_val(r[7])
+                    up_at = _cell_val(r[8])
+                    v_frete = _cell_val(r[9])
+                    id_pre = str(_cell_val(r[10]) or "").strip().upper()
+                    o_desc = str(_cell_val(r[11]) or "").strip()
+                    o_stat = str(_cell_val(r[12]) or "").strip()
+                    o_ult_ev = _cell_val(r[13]) or _cell_val(r[14])
+                    o_prev = _cell_val(r[15])
+                    o_dpost = _cell_val(r[16])
+                    o_tr = str(_cell_val(r[17]) or "").strip().upper()
+
+                    cod_up = cod.upper()
+                    if srv_raw in ("ENTREGA_PROPRIA", "SOUZA", "LOCAL", "SOUZA_TRANSLATINO", "TRANSLATINO") or cod_up.startswith("SZ") or "SOUZA" in o_tr:
+                        srv_norm, orig_norm = "SOUZA", "SOUZA"
+                    elif cod_up.startswith("TX") or id_pre.startswith("TOTAL_EXPRESS_") or srv_raw in ("EXP", "STD", "TOTAL_EXPRESS") or "TOTAL" in srv_raw or "TOTAL" in o_tr:
+                        srv_norm, orig_norm = "TOTAL_EXPRESS", "TOTAL_EXPRESS"
+                    elif srv_raw == "JT_EXPRESS" or id_pre.startswith("JT") or (len(cod_up) == 15 and cod_up.isdigit()) or "J&T" in o_tr or "JT" in o_tr:
+                        srv_norm, orig_norm = "JT_EXPRESS", "JT_EXPRESS"
+                    elif srv_raw in ("RETIRADA_GUARITA", "RETIRADA_ESTOQUE"):
+                        srv_norm, orig_norm = srv_raw, "GESTOR"
+                    else:
+                        srv_norm = srv_raw or "CORREIOS"
+                        orig_norm = "GESTOR"
+
+                    sit = o_desc or o_stat or st_pre or "EM_COLETA"
+                    regs.append({
+                        "sro": cod,
+                        "nf": nf,
+                        "servico": srv_norm,
+                        "destinatario": dest,
+                        "cep": cep_v,
+                        "situacao": sit,
+                        "data_postagem": _fmt_dt_br(o_dpost or cr_at, only_date=True),
+                        "data_situacao": _fmt_dt_br(o_ult_ev or up_at or cr_at, only_date=False),
+                        "data_prazo": _fmt_dt_br(o_prev, only_date=True),
+                        "origem": orig_norm,
+                        "valor_frete": float(v_frete) if v_frete is not None else None,
+                    })
+
+                return 200, {"sucesso": True, "total": len(regs), "registros": regs}
+
+            # --- ACTION: cotar_frete_souza_plp (Cotador Próprio exclusivo Souza c/ peso real do pedido/NF/remessa) ---
+            if action == "cotar_frete_souza_plp":
+                cep_dest = re.sub(r"\D", "", str(b.get("cep") or (query_params.get("cep", [""])[0]) or ""))
+                if len(cep_dest) != 8:
+                    return 400, {"sucesso": False, "erro": "CEP inválido (8 dígitos)."}
+                pre_id = int(b.get("id") or (query_params.get("id", ["0"])[0]) or 0)
+                pedido_num = str(b.get("pedido") or (query_params.get("pedido", [""])[0]) or "").strip()
+                numero_nf = str(b.get("numero_nf") or (query_params.get("numero_nf", [""])[0]) or "").strip()
+                peso_kg = float(b.get("peso") or (query_params.get("peso", ["0"])[0]) or 0.0)
+                fonte_peso = "informado" if peso_kg > 0 else ""
+
+                # 1. Tentar peso em prepostagens.dados_fiscais_json
+                if peso_kg <= 0 and pre_id > 0:
+                    try:
+                        q_pre = execute_turso_query("SELECT dados_fiscais_json, pedido, numero_nf FROM prepostagens WHERE id = ? LIMIT 1", [pre_id])
+                        rows_pre = (q_pre or {}).get("rows") or []
+                        if rows_pre:
+                            df_raw = _cell_val(rows_pre[0][0])
+                            if not pedido_num:
+                                pedido_num = str(_cell_val(rows_pre[0][1]) or "").strip()
+                            if not numero_nf:
+                                numero_nf = str(_cell_val(rows_pre[0][2]) or "").strip()
+                            if df_raw:
+                                df_obj = json.loads(df_raw) if isinstance(df_raw, str) else df_raw
+                                p_cand = float(df_obj.get("peso_bruto") or df_obj.get("peso_kg") or df_obj.get("peso") or df_obj.get("peso_liquido") or 0.0)
+                                if p_cand > 0:
+                                    peso_kg = p_cand
+                                    fonte_peso = "dados_fiscais"
+                    except Exception:
+                        pass
+
+                app_k = (os.getenv("APP_KEY_MATRIZ") or os.getenv("APP_KEY") or "").strip()
+                app_s = (os.getenv("APP_SECRET_MATRIZ") or os.getenv("APP_SECRET") or "").strip()
+
+                # 2. Consultar Pedido de Venda no Omie
+                if peso_kg <= 0 and app_k and app_s and pedido_num and pedido_num.upper() not in ("AVULSO", "SEM_NF", "-"):
+                    ped_clean = re.sub(r"^REM[-_\s]*", "", pedido_num, flags=re.I).strip()
+                    if not pedido_num.upper().startswith("REM"):
+                        try:
+                            r_pv = requests.post(
+                                "https://app.omie.com.br/api/v1/produtos/pedido/",
+                                json={"call": "ConsultarPedido", "app_key": app_k, "app_secret": app_s, "param": [{"numero_pedido": ped_clean}]},
+                                timeout=15,
+                            )
+                            if r_pv.status_code == 200:
+                                fr = (r_pv.json().get("pedido_venda_produto") or {}).get("frete") or {}
+                                p_cand = float(fr.get("peso_bruto") or fr.get("peso_liquido") or 0.0)
+                                if p_cand > 0:
+                                    peso_kg = p_cand
+                                    fonte_peso = f"omie_pedido:{ped_clean}"
+                        except Exception:
+                            pass
+                    else:
+                        # Tentar ConsultarRemessa pelo número da remessa
+                        try:
+                            r_rem = requests.post(
+                                "https://app.omie.com.br/api/v1/produtos/remessa/",
+                                json={"call": "ConsultarRemessa", "app_key": app_k, "app_secret": app_s, "param": [{"cNumRem": ped_clean}]},
+                                timeout=15,
+                            )
+                            if r_rem.status_code == 200:
+                                rem_j = r_rem.json()
+                                fr = rem_j.get("frete") or {}
+                                p_cand = float(fr.get("peso_bruto") or fr.get("peso_liquido") or 0.0)
+                                if p_cand > 0:
+                                    peso_kg = p_cand
+                                    fonte_peso = f"omie_remessa:{ped_clean}"
+                        except Exception:
+                            pass
+
+                # 3. Fallback via ListarNF no Omie (peso bruto da NF)
+                if peso_kg <= 0 and app_k and app_s and numero_nf and numero_nf.upper() not in ("SEM_NF", "-"):
+                    nf_num = numero_nf.lstrip("0") or numero_nf
+                    try:
+                        r_nf = requests.post(
+                            "https://app.omie.com.br/api/v1/produtos/nfconsultar/",
+                            json={"call": "ListarNF", "app_key": app_k, "app_secret": app_s, "param": [{"pagina": 1, "registros_por_pagina": 5, "nNF": nf_num}]},
+                            timeout=15,
+                        )
+                        if r_nf.status_code == 200:
+                            nfs = r_nf.json().get("nfCadastro") or []
+                            if nfs:
+                                compl = nfs[0].get("compl") or {}
+                                p_cand = float(compl.get("nPesoB") or compl.get("nPesoL") or 0.0)
+                                if p_cand > 0:
+                                    peso_kg = p_cand
+                                    fonte_peso = f"omie_nf:{nf_num}"
+                    except Exception:
+                        pass
+
+                if peso_kg <= 0:
+                    peso_kg = 0.5
+                    fonte_peso = "padrao_0.5kg"
+
+                # 4. Calcular exclusivamente na tabela do SOUZA (tabela_frete_propria)
+                val_frete = None
+                faixa_nome = ""
+                prazo_dias = 2
+                if "60000000" <= cep_dest <= "61900999" and peso_kg <= 2.0:
+                    val_frete = 11.50
+                    faixa_nome = "Fortaleza até 2kg (Moto/Envelope)"
+                else:
+                    q_souza = execute_turso_query(
+                        """
+                        SELECT nome_faixa, valor_fixo, prazo_dias
+                        FROM tabela_frete_propria
+                        WHERE transportadora = 'SOUZA'
+                          AND ? >= cep_de AND ? <= cep_ate
+                          AND ? <= peso_ate
+                        ORDER BY peso_ate ASC
+                        LIMIT 1
+                        """,
+                        [cep_dest, cep_dest, peso_kg]
+                    )
+                    rows_sz = (q_souza or {}).get("rows") or []
+                    if rows_sz:
+                        faixa_nome = str(_cell_val(rows_sz[0][0]) or "Roberto Souza")
+                        val_frete = float(_cell_val(rows_sz[0][1]) or 0.0)
+                        prz = _cell_val(rows_sz[0][2])
+                        prazo_dias = int(prz) if prz is not None else 2
+
+                if val_frete is None:
+                    return 200, {
+                        "sucesso": False,
+                        "erro": f"CEP {cep_dest} / {peso_kg:.2f}kg fora da faixa cadastrada do Roberto Souza.",
+                        "peso_kg": round(peso_kg, 3),
+                        "fonte_peso": fonte_peso,
+                    }
+
+                return 200, {
+                    "sucesso": True,
+                    "valor_frete": round(val_frete, 2),
+                    "peso_kg": round(peso_kg, 3),
+                    "faixa": faixa_nome,
+                    "prazo_dias": prazo_dias,
+                    "fonte_peso": fonte_peso,
+                }
 
             # --- ACTION: cotar_frete_proprio (Motor Próprio: Matriz CE + CD_SP) ---
             if action == "cotar_frete_proprio":
@@ -2586,6 +2839,13 @@ class CorreiosHubService:
                 t_item = str(b.get("tipo_item") or "PEDIDO")
                 desc_avulsa = str(b.get("descricao_avulsa") or "")
 
+                # Vínculo Nuvemshop / Omie (codigo_pedido_integracao, numero_pedido_loja, nuvemshop_order_id, canal_origem)
+                vinc = CorreiosHubService._resolver_vinculo_nuvemshop_omie(b)
+                cod_int_ped = vinc.get("codigo_pedido_integracao")
+                num_ped_loja = vinc.get("numero_pedido_loja")
+                nuvem_id = vinc.get("nuvemshop_order_id")
+                canal_orig = vinc.get("canal_origem")
+
                 final_cod_db = final_cod if final_cod else None
                 # Tratar duplicidade e upsert tanto por id_prepostagem quanto por codigo_objeto existente
                 check_exist = None
@@ -2632,6 +2892,10 @@ class CorreiosHubService:
                           valor_frete = CASE WHEN ? > 0 THEN ? ELSE valor_frete END,
                           tipo_item = COALESCE(?, tipo_item),
                           descricao_avulsa = COALESCE(?, descricao_avulsa),
+                          codigo_pedido_integracao = COALESCE(?, codigo_pedido_integracao),
+                          numero_pedido_loja = COALESCE(?, numero_pedido_loja),
+                          nuvemshop_order_id = COALESCE(?, nuvemshop_order_id),
+                          canal_origem = COALESCE(?, canal_origem),
                           dados_fiscais_json = COALESCE(?, dados_fiscais_json),
                           dados_fiscais_atualizado_em = CASE WHEN ? IS NOT NULL THEN CURRENT_TIMESTAMP ELSE dados_fiscais_atualizado_em END,
                           updated_at = CURRENT_TIMESTAMP
@@ -2644,6 +2908,7 @@ class CorreiosHubService:
                         b.get("logradouro"), b.get("numero"), b.get("complemento"), b.get("bairro"), b.get("cidade"), b.get("uf"), b.get("cep"),
                         b.get("status_rotulo") or "PENDENTE",
                         obs_entrega_val, v_frete, v_frete, t_item, desc_avulsa,
+                        cod_int_ped, num_ped_loja, nuvem_id, canal_orig,
                         dados_fiscais_str, dados_fiscais_str, exist_id
                     ])
                     return 200, {"success": True, "codigo_objeto": final_cod, "id_prepostagem": final_id_pre, "updated_id": exist_id, "result": res}
@@ -2656,8 +2921,10 @@ class CorreiosHubService:
                       logradouro, numero, complemento, bairro, cidade, uf, cep,
                       origem_postagem, status_rotulo, status_impressao, cancelado,
                       dados_fiscais_json, dados_fiscais_atualizado_em, obs_entrega,
-                      valor_frete, tipo_item, descricao_avulsa, status_entrega, updated_at
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PRONTO', 0, ?, CURRENT_TIMESTAMP, ?, ?, ?, ?, 'EM_COLETA', CURRENT_TIMESTAMP)
+                      valor_frete, tipo_item, descricao_avulsa,
+                      codigo_pedido_integracao, numero_pedido_loja, nuvemshop_order_id, canal_origem,
+                      status_entrega, updated_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PRONTO', 0, ?, CURRENT_TIMESTAMP, ?, ?, ?, ?, ?, ?, ?, ?, 'EM_COLETA', CURRENT_TIMESTAMP)
                     ON CONFLICT(id_prepostagem) DO UPDATE SET
                       pedido=excluded.pedido,
                       numero_nf=excluded.numero_nf,
@@ -2674,6 +2941,10 @@ class CorreiosHubService:
                       valor_frete=CASE WHEN excluded.valor_frete > 0 THEN excluded.valor_frete ELSE prepostagens.valor_frete END,
                       tipo_item=excluded.tipo_item,
                       descricao_avulsa=COALESCE(excluded.descricao_avulsa, prepostagens.descricao_avulsa),
+                      codigo_pedido_integracao=COALESCE(excluded.codigo_pedido_integracao, prepostagens.codigo_pedido_integracao),
+                      numero_pedido_loja=COALESCE(excluded.numero_pedido_loja, prepostagens.numero_pedido_loja),
+                      nuvemshop_order_id=COALESCE(excluded.nuvemshop_order_id, prepostagens.nuvemshop_order_id),
+                      canal_origem=COALESCE(excluded.canal_origem, prepostagens.canal_origem),
                       dados_fiscais_json=COALESCE(excluded.dados_fiscais_json, prepostagens.dados_fiscais_json),
                       dados_fiscais_atualizado_em=CASE WHEN excluded.dados_fiscais_json IS NOT NULL THEN CURRENT_TIMESTAMP ELSE prepostagens.dados_fiscais_atualizado_em END,
                       updated_at=CURRENT_TIMESTAMP
@@ -2684,7 +2955,8 @@ class CorreiosHubService:
                     b.get("destinatario"), b.get("cpf_cnpj_destinatario"), b.get("email_destinatario"), b.get("telefone_destinatario"),
                     b.get("logradouro"), b.get("numero"), b.get("complemento"), b.get("bairro"), b.get("cidade"), b.get("uf"), b.get("cep"),
                     b.get("origem_postagem") or "OMIE", b.get("status_rotulo") or "PENDENTE",
-                    dados_fiscais_str, obs_entrega_val, v_frete, t_item, desc_avulsa
+                    dados_fiscais_str, obs_entrega_val, v_frete, t_item, desc_avulsa,
+                    cod_int_ped, num_ped_loja, nuvem_id, canal_orig
                 ])
                 if servico in ("RETIRADA_GUARITA", "RETIRADA_ESTOQUE"):
                     execute_turso_query(
@@ -5022,12 +5294,16 @@ class CorreiosHubService:
             data_ini = ini_dt.strftime("%Y-%m-%d")
             data_fim = hoje.strftime("%Y-%m-%d")
 
-        res_turso = execute_turso_query("SELECT codigo_objeto FROM prepostagens WHERE codigo_objeto IS NOT NULL AND codigo_objeto != ''")
-        codigos_gestor = {
-            str(_cell_val(r[0]) or "").strip().upper()
+        res_turso = execute_turso_query("SELECT id, codigo_objeto, status_entrega FROM prepostagens WHERE codigo_objeto IS NOT NULL AND codigo_objeto != ''")
+        codigos_gestor_map = {
+            str(_cell_val(r[1]) or "").strip().upper(): {
+                "id": int(_cell_val(r[0]) or 0),
+                "status_entrega": str(_cell_val(r[2]) or "").strip().upper(),
+            }
             for r in ((res_turso or {}).get("rows") or [])
-            if _cell_val(r[0])
+            if _cell_val(r[1])
         }
+        codigos_gestor = set(codigos_gestor_map.keys())
 
         payload_form = {
             "codigoAGF": codigo_agf,
@@ -5063,6 +5339,7 @@ class CorreiosHubService:
 
             cols = [c.strip().upper() for c in linhas[0].split(";")]
             registros = []
+            novos_entregues = []
             for ln in linhas[1:]:
                 vals = [v.strip() for v in ln.split(";")]
                 item = {cols[idx]: (vals[idx] if idx < len(vals) else "") for idx in range(len(cols))}
@@ -5070,6 +5347,23 @@ class CorreiosHubService:
                 if not sro_cod:
                     continue
                 existe = sro_cod in codigos_gestor
+                sit_txt = item.get("SITUACAO") or ""
+                sit_u = sit_txt.upper()
+                eh_entregue = any(k in sit_u for k in ("ENTREG", "DISTRIBU", "FINALIZAD"))
+                if existe and eh_entregue:
+                    info_g = codigos_gestor_map.get(sro_cod) or {}
+                    if info_g.get("status_entrega") != "ENTREGUE":
+                        novos_entregues.append((
+                            sro_cod,
+                            info_g.get("id") or 0,
+                            item.get("SERVICO") or "CORREIOS",
+                            sit_txt,
+                            item.get("DATA_SITUACAO") or "",
+                            item.get("DATA_POSTAGEM") or "",
+                            item.get("DATA_PRAZO") or "",
+                            item.get("CEP") or "",
+                            item.get("DESTINATARIO") or "",
+                        ))
                 registros.append({
                     "sro": sro_cod,
                     "codigo_ect": item.get("CODIGO_ECT") or "",
@@ -5077,18 +5371,55 @@ class CorreiosHubService:
                     "nf": item.get("NF") or "",
                     "cep": item.get("CEP") or "",
                     "destinatario": item.get("DESTINATARIO") or "",
-                    "situacao": item.get("SITUACAO") or "",
+                    "situacao": sit_txt,
                     "data_situacao": item.get("DATA_SITUACAO") or "",
                     "data_postagem": item.get("DATA_POSTAGEM") or "",
                     "data_prazo": item.get("DATA_PRAZO") or "",
                     "origem": "GESTOR" if existe else "PORTAL POSTAL"
                 })
 
+            # Persistir baixas de entregas dos Correios no Turso (prepostagens + objeto_rastreamento)
+            if novos_entregues:
+                try:
+                    cods_upd = [x[0] for x in novos_entregues]
+                    ph = ",".join(["?"] * len(cods_upd))
+                    execute_turso_query(
+                        f"UPDATE prepostagens SET status_entrega = 'ENTREGUE', updated_at = CURRENT_TIMESTAMP WHERE UPPER(codigo_objeto) IN ({ph}) AND status_entrega != 'ENTREGUE'",
+                        cods_upd,
+                    )
+                    for (sro_c, pre_id, srv_c, sit_c, dt_sit, dt_post, dt_prz, cep_c, dest_c) in novos_entregues:
+                        CorreiosHubService._disparar_webhook_rastreio_se_mudou(
+                            sro_c, "ENTREGUE", sit_c, transportadora="CORREIOS",
+                            data_evento=dt_sit, previsao_entrega=dt_prz,
+                        )
+                        execute_turso_query(
+                            """
+                            INSERT INTO objeto_rastreamento (
+                                prepostagem_id, codigo_objeto, servico, transportadora,
+                                status_atual, descricao_status, grupo_status,
+                                data_evento, data_postagem, prazo_estimado, previsao_entrega,
+                                cep, destinatario, data_ultimo_evento, ultima_consulta_at, updated_at
+                            ) VALUES (?, ?, ?, 'CORREIOS', ?, ?, 'ENTREGUE', ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+                            ON CONFLICT(codigo_objeto) DO UPDATE SET
+                                status_atual = excluded.status_atual,
+                                descricao_status = excluded.descricao_status,
+                                grupo_status = 'ENTREGUE',
+                                data_evento = excluded.data_evento,
+                                data_ultimo_evento = excluded.data_ultimo_evento,
+                                ultima_consulta_at = CURRENT_TIMESTAMP,
+                                updated_at = CURRENT_TIMESTAMP
+                            """,
+                            [pre_id, sro_c, srv_c, sit_c, sit_c, dt_sit, dt_post, dt_prz, dt_prz, cep_c, dest_c, dt_sit],
+                        )
+                except Exception as e_persist:
+                    logger.warning(f"Aviso ao persistir entregas Portal Postal no Turso: {e_persist}")
+
             return 200, {
                 "sucesso": True,
                 "total_portal_postal": len(registros),
                 "total_gestor": sum(1 for r in registros if r["origem"] == "GESTOR"),
                 "total_externos": sum(1 for r in registros if r["origem"] == "PORTAL POSTAL"),
+                "atualizados_turso": len(novos_entregues),
                 "registros": registros
             }
         except Exception as e:
@@ -5504,3 +5835,272 @@ class CorreiosHubService:
         if fn in ("omie-pedidos", "omie-pedido-detalhe"):
             return CorreiosHubService.handle_omie_pedidos(query_params)
         return 404, {"error": f"Funcao '{func_name}' nao encontrada no CorreiosHubService."}
+
+    @staticmethod
+    def _resolver_vinculo_nuvemshop_omie(b: Dict[str, Any]) -> Dict[str, Optional[str]]:
+        """Extrai codigo_pedido_integracao, numero_pedido_loja, nuvemshop_order_id e canal_origem do payload ou da omie_expedicoes_prata."""
+        cod_int = str(b.get("codigo_pedido_integracao") or "").strip() or None
+        num_loja = str(b.get("numero_pedido_loja") or b.get("numero_pedido_cliente") or "").strip() or None
+        nuvem_id = str(b.get("nuvemshop_order_id") or "").strip() or None
+        canal = str(b.get("canal_origem") or "").strip() or None
+
+        if not (cod_int and num_loja):
+            ped = str(b.get("pedido") or "").strip()
+            nf = str(b.get("numero_nf") or "").strip()
+            try:
+                q_p = None
+                if ped:
+                    q_p = execute_turso_query(
+                        "SELECT dados_pedido_json FROM omie_expedicoes_prata WHERE numero_pedido = ? AND dados_pedido_json IS NOT NULL LIMIT 1",
+                        [ped],
+                    )
+                elif nf:
+                    q_p = execute_turso_query(
+                        "SELECT dados_pedido_json FROM omie_expedicoes_prata WHERE numero_nf = ? AND dados_pedido_json IS NOT NULL LIMIT 1",
+                        [nf],
+                    )
+                rows_p = (q_p or {}).get("rows") or []
+                if rows_p and _cell_val(rows_p[0][0]):
+                    dp = json.loads(str(_cell_val(rows_p[0][0])))
+                    pvp = dp.get("pedido_venda_produto") or dp
+                    cab = pvp.get("cabecalho") or {}
+                    inf = pvp.get("informacoes_adicionais") or {}
+                    if not cod_int:
+                        cod_int = str(cab.get("codigo_pedido_integracao") or "").strip() or None
+                    if not num_loja:
+                        num_loja = str(inf.get("numero_pedido_cliente") or "").strip() or None
+                    if not canal:
+                        orig = str(cab.get("origem_pedido") or "").strip()
+                        if orig:
+                            canal = orig
+            except Exception:
+                pass
+        if not canal and (nuvem_id or num_loja):
+            canal = "NUVEMSHOP"
+        return {
+            "codigo_pedido_integracao": cod_int,
+            "numero_pedido_loja": num_loja,
+            "nuvemshop_order_id": nuvem_id,
+            "canal_origem": canal,
+        }
+
+    @staticmethod
+    def _disparar_webhook_rastreio_se_mudou(
+        codigo_objeto: str,
+        status_novo: str,
+        descricao_status: str,
+        transportadora: str = "",
+        data_evento: str = "",
+        cidade: str = "",
+        uf: str = "",
+        previsao_entrega: str = "",
+    ) -> bool:
+        """Dispara webhook para Nuvemshop/integrador quando o grupo_status muda e registra em webhook_rastreio_log."""
+        cod = str(codigo_objeto or "").strip().upper()
+        st_novo = str(status_novo or "").strip().upper()
+        if not cod or not st_novo:
+            return False
+        webhook_url = (os.getenv("NUVEMSHOP_WEBHOOK_URL") or os.getenv("DRP_RASTREIO_WEBHOOK_URL") or "").strip()
+        if not webhook_url:
+            return False
+        try:
+            q_prev = execute_turso_query(
+                "SELECT grupo_status FROM objeto_rastreamento WHERE UPPER(codigo_objeto) = ? LIMIT 1",
+                [cod],
+            )
+            r_prev = (q_prev or {}).get("rows") or []
+            st_ant = str(_cell_val(r_prev[0][0]) or "").strip().upper() if r_prev else ""
+            if st_ant == st_novo:
+                return False
+
+            q_log = execute_turso_query(
+                "SELECT id FROM webhook_rastreio_log WHERE UPPER(codigo_objeto) = ? AND UPPER(status_novo) = ? LIMIT 1",
+                [cod, st_novo],
+            )
+            if (q_log or {}).get("rows"):
+                return False
+
+            q_pre = execute_turso_query(
+                "SELECT id, pedido, numero_nf, codigo_pedido_integracao, numero_pedido_loja, nuvemshop_order_id, canal_origem FROM prepostagens WHERE UPPER(codigo_objeto) = ? AND cancelado = 0 LIMIT 1",
+                [cod],
+            )
+            r_pre = ((q_pre or {}).get("rows") or [[]])[0]
+            pre_id = int(_cell_val(r_pre[0]) or 0) if len(r_pre) > 0 else 0
+            payload = {
+                "evento": "rastreio_atualizado",
+                "codigo_objeto": cod,
+                "transportadora": transportadora,
+                "status_anterior": st_ant or "DESCONHECIDO",
+                "status_novo": st_novo,
+                "descricao_status": descricao_status,
+                "data_evento": data_evento,
+                "cidade": cidade,
+                "uf": uf,
+                "previsao_entrega": previsao_entrega,
+                "pedido_omie": str(_cell_val(r_pre[1]) or "") if len(r_pre) > 1 else "",
+                "numero_nf": str(_cell_val(r_pre[2]) or "") if len(r_pre) > 2 else "",
+                "codigo_pedido_integracao": str(_cell_val(r_pre[3]) or "") if len(r_pre) > 3 else "",
+                "numero_pedido_loja": str(_cell_val(r_pre[4]) or "") if len(r_pre) > 4 else "",
+                "nuvemshop_order_id": str(_cell_val(r_pre[5]) or "") if len(r_pre) > 5 else "",
+                "canal_origem": str(_cell_val(r_pre[6]) or "") if len(r_pre) > 6 else "",
+            }
+            headers = {"Content-Type": "application/json"}
+            api_key = (os.getenv("DRP_API_KEY") or "").strip()
+            if api_key:
+                headers["X-DRP-Signature"] = api_key
+            resp = requests.post(webhook_url, json=payload, headers=headers, timeout=8)
+            execute_turso_query(
+                """
+                INSERT INTO webhook_rastreio_log (
+                    prepostagem_id, codigo_objeto, status_anterior, status_novo,
+                    evento_desc, webhook_url, http_status, resposta
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                [pre_id, cod, st_ant, st_novo, descricao_status, webhook_url, resp.status_code, (resp.text or "")[:300]],
+            )
+            return resp.ok
+        except Exception as e_wh:
+            logger.warning(f"Erro ao disparar webhook rastreio {cod}: {e_wh}")
+            return False
+
+    @staticmethod
+    def sincronizar_rastreios_unificado() -> Tuple[int, Dict[str, Any]]:
+        """Sincroniza Correios (Portal Postal 30d), Total Express e J&T Express para execução 6x/dia (24/7)."""
+        resumo: Dict[str, Any] = {"sucesso": True, "correios": {}, "total_jt": {}}
+        try:
+            hoje = datetime.now()
+            ini = (hoje - timedelta(days=30)).strftime("%Y-%m-%d")
+            fim = hoje.strftime("%Y-%m-%d")
+            _, res_pp = CorreiosHubService.handle_portalpostal_rastreio({"data_inicio": [ini], "data_fim": [fim]})
+            resumo["correios"] = {
+                "sucesso": res_pp.get("sucesso"),
+                "total_portal_postal": res_pp.get("total_portal_postal", 0),
+                "atualizados_turso": res_pp.get("atualizados_turso", 0),
+            }
+        except Exception as e_pp:
+            resumo["correios"] = {"sucesso": False, "erro": str(e_pp)}
+        try:
+            _, res_tx = CorreiosHubService.handle_turso_db("GET", {"action": ["sincronizar_total_express_pendentes"]}, {})
+            resumo["total_jt"] = res_tx
+        except Exception as e_tx:
+            resumo["total_jt"] = {"sucesso": False, "erro": str(e_tx)}
+        return 200, resumo
+
+    @staticmethod
+    def consultar_rastreio_v1(query_params: Dict[str, List[str]]) -> Tuple[int, Dict[str, Any]]:
+        """Endpoint v1 de consulta de rastreio por codigo_objeto, pedido_loja, codigo_integracao, pedido_omie ou numero_nf."""
+        cod = str(query_params.get("codigo_objeto", [""])[0] or "").strip().upper()
+        ped_loja = str(query_params.get("pedido_loja", [""])[0] or "").strip()
+        cod_int = str(query_params.get("codigo_integracao", [""])[0] or "").strip()
+        ped_omie = str(query_params.get("pedido_omie", [""])[0] or "").strip()
+        nf = str(query_params.get("numero_nf", [""])[0] or "").strip()
+
+        where = ["p.cancelado = 0"]
+        args: List[Any] = []
+        if cod:
+            where.append("UPPER(p.codigo_objeto) = ?")
+            args.append(cod)
+        elif ped_loja:
+            where.append("(p.numero_pedido_loja = ? OR p.nuvemshop_order_id = ?)")
+            args.extend([ped_loja, ped_loja])
+        elif cod_int:
+            where.append("p.codigo_pedido_integracao = ?")
+            args.append(cod_int)
+        elif ped_omie:
+            where.append("p.pedido = ?")
+            args.append(ped_omie)
+        elif nf:
+            nf_trim = nf.lstrip("0")
+            if nf_trim:
+                where.append("LTRIM(COALESCE(p.numero_nf, ''), '0') = ?")
+                args.append(nf_trim)
+            else:
+                where.append("p.numero_nf = ?")
+                args.append(nf)
+        else:
+            return 400, {"sucesso": False, "erro": "Informe codigo_objeto, pedido_loja, codigo_integracao, pedido_omie ou numero_nf."}
+
+        q = execute_turso_query(
+            f"""
+            SELECT p.codigo_objeto, p.pedido, p.numero_nf, p.servico, p.status_entrega,
+                   p.codigo_pedido_integracao, p.numero_pedido_loja, p.nuvemshop_order_id, p.canal_origem,
+                   o.transportadora, o.grupo_status, o.descricao_status, o.previsao_entrega,
+                   o.data_ultimo_evento, o.cidade_atual, o.uf_atual, o.eventos_json
+            FROM prepostagens p
+            LEFT JOIN objeto_rastreamento o ON UPPER(o.codigo_objeto) = UPPER(p.codigo_objeto)
+            WHERE {' AND '.join(where)}
+            ORDER BY p.id DESC LIMIT 10
+            """,
+            args,
+        )
+        itens = []
+        for r in ((q or {}).get("rows") or []):
+            evs_raw = _cell_val(r[16])
+            try:
+                evs = json.loads(str(evs_raw)) if evs_raw else []
+            except Exception:
+                evs = []
+            itens.append({
+                "codigo_objeto": str(_cell_val(r[0]) or ""),
+                "pedido_omie": str(_cell_val(r[1]) or ""),
+                "numero_nf": str(_cell_val(r[2]) or ""),
+                "servico": str(_cell_val(r[3]) or ""),
+                "status_entrega": str(_cell_val(r[4]) or ""),
+                "codigo_pedido_integracao": str(_cell_val(r[5]) or ""),
+                "numero_pedido_loja": str(_cell_val(r[6]) or ""),
+                "nuvemshop_order_id": str(_cell_val(r[7]) or ""),
+                "canal_origem": str(_cell_val(r[8]) or ""),
+                "transportadora": str(_cell_val(r[9]) or _cell_val(r[3]) or ""),
+                "status_normalizado": str(_cell_val(r[10]) or _cell_val(r[4]) or ""),
+                "descricao_status": str(_cell_val(r[11]) or ""),
+                "previsao_entrega": str(_cell_val(r[12]) or ""),
+                "data_ultimo_evento": str(_cell_val(r[13]) or ""),
+                "cidade": str(_cell_val(r[14]) or ""),
+                "uf": str(_cell_val(r[15]) or ""),
+                "eventos": evs,
+            })
+        return 200, {"sucesso": True, "total": len(itens), "rastreios": itens}
+
+    @staticmethod
+    def cotar_frete_v1(body: Dict[str, Any], query_params: Dict[str, List[str]]) -> Tuple[int, Dict[str, Any]]:
+        """Endpoint único de cotação de frete (DRP_API_KEY) com suporte a formato padrão e formato Nuvemshop."""
+        b_norm = dict(body or {})
+        if not b_norm.get("cep") and b_norm.get("cep_destino"):
+            b_norm["cep"] = b_norm["cep_destino"]
+        if not b_norm.get("peso") and b_norm.get("peso_kg"):
+            b_norm["peso"] = b_norm["peso_kg"]
+        if not b_norm.get("valor_nf") and b_norm.get("valor_itens"):
+            b_norm["valor_nf"] = b_norm["valor_itens"]
+        dims = b_norm.get("dimensoes") if isinstance(b_norm.get("dimensoes"), dict) else {}
+        for k in ("comprimento", "largura", "altura"):
+            if not b_norm.get(k) and dims.get(k):
+                b_norm[k] = dims[k]
+
+        formato_resp = str(
+            b_norm.get("formato_resposta")
+            or (b_norm.get("formato") if str(b_norm.get("formato") or "").lower() == "nuvemshop" else "")
+            or (query_params.get("formato", [""])[0])
+            or ""
+        ).strip().lower()
+        if str(b_norm.get("formato") or "").lower() == "nuvemshop":
+            b_norm["formato"] = "CAIXA"
+
+        st, res = CorreiosHubService.handle_turso_db("POST", {"action": ["cotar_frete_proprio"]}, b_norm)
+        if st != 200 or not res.get("sucesso"):
+            return st, res
+        if formato_resp == "nuvemshop":
+            rates = []
+            for c in (res.get("cotacoes") or []):
+                prz = int(c.get("prazo_dias") or 5)
+                rates.append({
+                    "name": f"{c.get('transportadora')} - {c.get('servico')}".strip(" -"),
+                    "code": str(c.get("servico") or "DRP_FRETE"),
+                    "price": float(c.get("valor") or 0.0),
+                    "price_merchant": float(c.get("valor") or 0.0),
+                    "currency": "BRL",
+                    "type": "ship",
+                    "min_delivery_date": (datetime.now() + timedelta(days=max(1, prz - 1))).strftime("%Y-%m-%dT00:00:00-0300"),
+                    "max_delivery_date": (datetime.now() + timedelta(days=max(1, prz))).strftime("%Y-%m-%dT00:00:00-0300"),
+                })
+            return 200, {"rates": rates}
+        return 200, res

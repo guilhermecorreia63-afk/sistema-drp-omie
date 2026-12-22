@@ -100,6 +100,14 @@
                         <i class="fa-solid fa-mobile-screen-button"></i>
                         <span>Stand & Eventos (Mobile)</span>
                     </button>
+                    <button class="nav-tab" data-tab="tab-estoque-minimo">
+                        <i class="fa-solid fa-boxes-packing"></i>
+                        <span>Estoque Mínimo (3 Livrarias)</span>
+                    </button>
+                    <button class="nav-tab" data-tab="tab-conserto-pedido">
+                        <i class="fa-solid fa-screwdriver-wrench"></i>
+                        <span>Conserto de Pedido (Falta)</span>
+                    </button>
                 </div>
 
                 <!-- MÓDULO 3: ASSINATURAS -->
@@ -2117,6 +2125,213 @@
             </section>
 
             <!-- ABA 3: ASSINATURAS PÃO DA VIDA (MÓDULO 3) -->
+            <!-- ABA: ESTOQUE MÍNIMO (3 LIVRARIAS PILOTO) -->
+            <section id="tab-estoque-minimo" class="tab-content">
+                <div class="card" style="padding: 20px; margin-bottom: 18px;">
+                    <h3 style="margin: 0 0 6px 0; color: #f8fafc;">📦 Estoque Mínimo — 3 Livrarias Piloto</h3>
+                    <p style="margin: 0 0 14px 0; color: #94a3b8; font-size: 0.85rem;">Livraria Cest Fortaleza • Livraria Shalom Parquelândia • Livraria Shalom Parangaba — analise o pedido de venda, veja o que falta em estoque e dispare a devolução da remessa em segundo plano sem timeout.</p>
+                    <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end;">
+                        <div>
+                            <label style="display:block;font-size:0.75rem;color:#94a3b8;margin-bottom:4px;">Nº Pedido de Venda Omie</label>
+                            <input id="em-num-pedido" type="text" placeholder="Ex: 19187" style="padding:8px 12px;border-radius:6px;border:1px solid #334155;background:#0f172a;color:#f8fafc;width:180px;">
+                        </div>
+                        <button class="btn btn-primary" onclick="analisarPedidoEstoqueMinimo()"><i class="fa-solid fa-magnifying-glass"></i> Analisar Pedido</button>
+                    </div>
+                    <div id="em-cliente-info" style="margin-top:12px;font-size:0.88rem;color:#38bdf8;"></div>
+                </div>
+                <div id="em-resultado-box" class="card" style="padding: 20px; display: none;">
+                    <div style="overflow-x:auto;">
+                        <table class="data-table" style="width:100%;">
+                            <thead>
+                                <tr>
+                                    <th>Sel.</th>
+                                    <th>SKU</th>
+                                    <th>Produto</th>
+                                    <th>Qtd Pedido</th>
+                                    <th>Est. Matriz</th>
+                                    <th>Falta</th>
+                                    <th>Qtd Devolver</th>
+                                </tr>
+                            </thead>
+                            <tbody id="em-tbody-itens"></tbody>
+                        </table>
+                    </div>
+                    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-top:16px;padding-top:14px;border-top:1px solid #1e293b;">
+                        <div>
+                            <label style="display:block;font-size:0.75rem;color:#94a3b8;margin-bottom:4px;">nCodRem da Remessa de Origem</label>
+                            <input id="em-ncodrem" type="text" placeholder="Ex: 2258120499" style="padding:8px 12px;border-radius:6px;border:1px solid #334155;background:#0f172a;color:#f8fafc;width:190px;">
+                        </div>
+                        <div>
+                            <label style="display:block;font-size:0.75rem;color:#94a3b8;margin-bottom:4px;">Modo</label>
+                            <select id="em-modo" style="padding:8px 12px;border-radius:6px;border:1px solid #334155;background:#0f172a;color:#f8fafc;">
+                                <option value="total_e_limpar">Devolver Completa e Limpar Extras (Recomendado)</option>
+                                <option value="parcial">Devolver Parcial Direto</option>
+                            </select>
+                        </div>
+                        <button id="btn-em-devolver" class="btn btn-success" onclick="dispararDevolucaoEstoqueMinimoBg()"><i class="fa-solid fa-play"></i> Devolver em 2º Plano</button>
+                    </div>
+                    <div id="em-job-status" style="margin-top:12px;font-size:0.88rem;color:#fbbf24;"></div>
+                </div>
+            </section>
+
+            <!-- ABA 4 (MÓDULO 2): CONSERTO DE PEDIDO - ITENS EM FALTA -->
+            <section id="tab-conserto-pedido" class="tab-content">
+                <div style="margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+                    <button class="btn btn-secondary" onclick="navegarParaAba('tab-hub')" style="display: flex; align-items: center; gap: 8px;">
+                        <i class="fa-solid fa-arrow-left"></i> Voltar ao Início / Hub
+                    </button>
+                    <button class="btn btn-secondary" onclick="toggleConfigConsertoPedido()" style="display: flex; align-items: center; gap: 8px; border-color: #334155;">
+                        <i class="fa-solid fa-gear"></i> Parâmetros da Rotina
+                    </button>
+                </div>
+
+                <!-- Parâmetros Configuráveis -->
+                <div id="cp-config-panel" class="card" style="display:none; background:#0b1220; border:1px solid #334155; padding:18px; border-radius:10px; margin-bottom:18px;">
+                    <h4 style="color:#38bdf8; margin-bottom:12px;"><i class="fa-solid fa-sliders"></i> Parâmetros Configuráveis — Baixa de Estoque (CFOP 5.927)</h4>
+                    <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap:12px;">
+                        <div>
+                            <label style="display:block;font-size:0.75rem;color:#94a3b8;margin-bottom:4px;">Código do Cenário Fiscal (5.927) *</label>
+                            <input type="text" id="cp-cfg-cenario" placeholder="Ex: 1856146561" style="width:100%;padding:8px;border-radius:6px;border:1px solid #475569;background:#0f172a;color:#f8fafc;">
+                        </div>
+                        <div>
+                            <label style="display:block;font-size:0.75rem;color:#94a3b8;margin-bottom:4px;">Cliente Baixa (EDICOES SHALOM)</label>
+                            <div style="display:flex;gap:6px;">
+                                <input type="text" id="cp-cfg-cli-nome" value="EDICOES SHALOM" style="flex:1;padding:8px;border-radius:6px;border:1px solid #475569;background:#0f172a;color:#f8fafc;">
+                                <input type="hidden" id="cp-cfg-cli-id" value="1854959029">
+                                <button class="btn btn-sm btn-secondary" onclick="resolverClienteConserto()" title="Localizar no Omie"><i class="fa-solid fa-search"></i></button>
+                            </div>
+                        </div>
+                        <div>
+                            <label style="display:block;font-size:0.75rem;color:#94a3b8;margin-bottom:4px;">CFOP</label>
+                            <input type="text" id="cp-cfg-cfop" value="5.927" style="width:100%;padding:8px;border-radius:6px;border:1px solid #475569;background:#0f172a;color:#f8fafc;">
+                        </div>
+                        <div>
+                            <label style="display:block;font-size:0.75rem;color:#94a3b8;margin-bottom:4px;">Categoria Receita (cCodCateg)</label>
+                            <input type="text" id="cp-cfg-categ" value="1.01.01" style="width:100%;padding:8px;border-radius:6px;border:1px solid #475569;background:#0f172a;color:#f8fafc;">
+                        </div>
+                        <div>
+                            <label style="display:block;font-size:0.75rem;color:#94a3b8;margin-bottom:4px;">Valor Unitário da Remessa</label>
+                            <select id="cp-cfg-val-modo" style="width:100%;padding:8px;border-radius:6px;border:1px solid #475569;background:#0f172a;color:#f8fafc;">
+                                <option value="preco_cadastro">Preço de Cadastro</option>
+                                <option value="custo">Custo Médio (CMC)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label style="display:block;font-size:0.75rem;color:#94a3b8;margin-bottom:4px;">Prefixo cCodIntRem</label>
+                            <input type="text" id="cp-cfg-prefixo" value="BXEST" style="width:100%;padding:8px;border-radius:6px;border:1px solid #475569;background:#0f172a;color:#f8fafc;">
+                        </div>
+                        <div style="grid-column: 1 / -1;">
+                            <label style="display:block;font-size:0.75rem;color:#94a3b8;margin-bottom:4px;">Texto da Observação / Dados Adicionais</label>
+                            <input type="text" id="cp-cfg-obs" value="baixa de estoque, ajuste não temos em estoque" style="width:100%;padding:8px;border-radius:6px;border:1px solid #475569;background:#0f172a;color:#f8fafc;">
+                        </div>
+                    </div>
+                    <div style="margin-top:12px; display:flex; justify-content:flex-end; gap:10px;">
+                        <button class="btn btn-primary" onclick="salvarConfigConsertoPedido()"><i class="fa-solid fa-save"></i> Salvar Parâmetros</button>
+                    </div>
+                </div>
+
+                <!-- Card Principal: Entrada do Pedido e Itens em Falta -->
+                <div class="card" style="background:#0d1524; border:1px solid #1e2c45; padding:22px; border-radius:var(--radius-lg); margin-bottom:18px;">
+                    <h3 style="font-size:1.15rem; color:#ffffff; margin-bottom:6px; display:flex; align-items:center; gap:10px;">
+                        <i class="fa-solid fa-screwdriver-wrench" style="color:#f59e0b;"></i>
+                        Conserto de Pedido — Itens em Falta (Baixa CFOP 5.927)
+                    </h3>
+                    <p style="font-size:0.85rem; color:#94a3b8; margin-bottom:16px;">
+                        Ajusta o pedido aberto (remove ou reduz item), lança a Remessa de baixa de estoque (CFOP 5.927) e gera a mensagem para a atendente. Nenhuma escrita ocorre antes da confirmação na prévia.
+                    </p>
+
+                    <div style="display:flex; gap:10px; align-items:flex-end; flex-wrap:wrap; margin-bottom:16px;">
+                        <div>
+                            <label style="display:block;font-size:0.75rem;color:#94a3b8;margin-bottom:4px;">Nº Pedido de Venda Omie</label>
+                            <input type="text" id="cp-numero-pedido" placeholder="Ex: 19303" style="padding:9px 12px; border-radius:6px; border:1px solid #334155; background:#0f172a; color:#f8fafc; width:170px;" onkeydown="if(event.key==='Enter') consultarPedidoConserto()">
+                        </div>
+                        <button class="btn btn-primary" id="btn-cp-buscar" onclick="consultarPedidoConserto()">
+                            <i class="fa-solid fa-magnifying-glass"></i> Carregar Pedido
+                        </button>
+                        <div id="cp-pedido-resumo-inline" style="font-size:0.88rem; color:#cbd5e1; padding:8px 0;"></div>
+                    </div>
+
+                    <!-- Tabela de Itens do Pedido para marcar faltas -->
+                    <div id="cp-itens-selecao-wrap" style="display:none; margin-bottom:16px;">
+                        <div style="overflow-x:auto;">
+                            <table class="data-table" style="width:100%; font-size:0.85rem;">
+                                <thead>
+                                    <tr>
+                                        <th>Falta?</th>
+                                        <th>Código</th>
+                                        <th>Produto</th>
+                                        <th style="text-align:right;">Qtd Pedido</th>
+                                        <th style="text-align:right;">Qtd Faltante</th>
+                                        <th style="text-align:right;">Físico Real (Opc.)</th>
+                                        <th style="text-align:center;">Zerar Excedente</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="cp-tbody-itens-pedido"></tbody>
+                            </table>
+                        </div>
+                        <div style="margin-top:14px; display:flex; gap:12px; align-items:center; flex-wrap:wrap; justify-content:space-between;">
+                            <div style="display:flex; align-items:center; gap:10px;">
+                                <label style="font-size:0.8rem; color:#94a3b8;">Ação padrão da Remessa:</label>
+                                <select id="cp-acao-remessa" style="padding:7px 12px; border-radius:6px; border:1px solid #334155; background:#0f172a; color:#f8fafc;">
+                                    <option value="gravar">Gravar (deixar para conferir)</option>
+                                    <option value="concluir">Gravar e concluir (emitir NF-e)</option>
+                                </select>
+                            </div>
+                            <button class="btn btn-warning" id="btn-cp-previa" onclick="gerarPreviaConserto()" style="font-weight:600;">
+                                <i class="fa-solid fa-eye"></i> Validar e Gerar Prévia
+                            </button>
+                        </div>
+                    </div>
+                    <div id="cp-erro-box" style="display:none; margin-top:10px; padding:12px; border-radius:8px; background:rgba(239,68,68,0.12); border:1px solid #ef4444; color:#fca5a5; font-size:0.88rem;"></div>
+                </div>
+
+                <!-- Painel de Prévia & Confirmação -->
+                <div id="cp-previa-panel" class="card" style="display:none; background:#0d1524; border:1px solid #f59e0b; padding:22px; border-radius:var(--radius-lg); margin-bottom:18px;">
+                    <h4 style="color:#fbbf24; margin-bottom:12px;"><i class="fa-solid fa-clipboard-check"></i> Prévia de Confirmação (Nenhuma escrita executada ainda)</h4>
+                    <div id="cp-previa-conteudo"></div>
+                    <div style="margin-top:16px; display:flex; gap:10px; flex-wrap:wrap;">
+                        <button class="btn btn-success" id="btn-cp-exec-gravar" onclick="executarConsertoPedido('gravar')">
+                            <i class="fa-solid fa-check"></i> Confirmar ajuste do pedido e gravar remessa
+                        </button>
+                        <button class="btn btn-danger" id="btn-cp-exec-concluir" onclick="executarConsertoPedido('concluir')">
+                            <i class="fa-solid fa-file-invoice"></i> Confirmar e concluir (emitir NF-e)
+                        </button>
+                        <button class="btn btn-secondary" onclick="cancelarPreviaConserto()">Cancelar</button>
+                    </div>
+                </div>
+
+                <!-- Painel de Resultado / Retentativa / Mensagem -->
+                <div id="cp-resultado-panel" class="card" style="display:none; background:#0d1524; border:1px solid #10b981; padding:22px; border-radius:var(--radius-lg); margin-bottom:18px;">
+                    <div id="cp-resultado-conteudo"></div>
+                </div>
+
+                <!-- Auditoria Recente -->
+                <div class="card" style="background:#0d1524; border:1px solid #1e2c45; padding:18px; border-radius:var(--radius-lg);">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+                        <h4 style="color:#e2e8f0; margin:0;"><i class="fa-solid fa-clock-rotate-left"></i> Auditoria de Consertos Executados</h4>
+                        <button class="btn btn-sm btn-secondary" onclick="carregarAuditoriaConserto()"><i class="fa-solid fa-rotate"></i> Atualizar</button>
+                    </div>
+                    <div style="overflow-x:auto;">
+                        <table class="data-table" style="width:100%; font-size:0.82rem;">
+                            <thead>
+                                <tr>
+                                    <th>Data/Hora</th>
+                                    <th>Pedido</th>
+                                    <th>Cliente</th>
+                                    <th>Atendente</th>
+                                    <th>Total Antes → Depois</th>
+                                    <th>Remessa / Situação</th>
+                                    <th>Canal Msg</th>
+                                </tr>
+                            </thead>
+                            <tbody id="cp-tbody-auditoria">
+                                <tr><td colspan="7" class="empty-state">Carregando...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
             <section id="tab-assinaturas" class="tab-content">
                 <div style="margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
                     <button class="btn btn-secondary" onclick="navegarParaAba('tab-hub')" style="display: flex; align-items: center; gap: 8px;">
@@ -3041,7 +3256,7 @@
                   <option value="CORREIOS">Correios (PAC/SEDEX/Módico)</option>
                   <option value="TOTAL_EXPRESS">Total Express</option>
                 </select>
-                <button type="button" onclick="carregarDashboardLogisticaSLA()" class="btn" style="background: #0284c7; color: #fff; font-weight: 700; padding: 7px 14px; border-radius: 6px; border: none; cursor: pointer;">
+                <button type="button" onclick="carregarDashboardLogisticaSLA(true)" class="btn" style="background: #0284c7; color: #fff; font-weight: 700; padding: 7px 14px; border-radius: 6px; border: none; cursor: pointer;">
                   🔄 Atualizar Indicadores
                 </button>
               </div>
@@ -3661,7 +3876,7 @@
                   <span id="plpTotalFreteHeader" style="font-size: 0.85rem; color: #10b981; font-weight: 700; margin-left: 8px;">Total Fretes: R$ 0,00</span>
                 </div>
                 <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-                  <button type="button" class="btn btn-primary" onclick="cotarFretesPendentesFrenet()" id="btnCotarFrenetLote" title="Calcula frete automaticamente para pedidos com valor R$ 0,00 via Frenet">⚡ Cotar Fretes Faltantes (Frenet)</button>
+                  <button type="button" class="btn btn-primary" onclick="cotarFretesPendentesFrenet()" id="btnCotarFrenetLote" title="Calcula frete automaticamente para o Souza usando o Cotador Próprio e o peso real do pedido/NF">⚡ Cotar Fretes (Cotador Próprio - Souza)</button>
                   <button id="btnGerarListaPlp" class="btn btn-success" disabled>📜 Fechar Romaneio / Lista de Postagem</button>
                 </div>
               </div>

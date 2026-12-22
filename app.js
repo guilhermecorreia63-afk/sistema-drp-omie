@@ -147,6 +147,8 @@ window.navegarParaAba = function(tabId) {
         'tab-comite-decisao': 'nav-group-modulo-1',
         'tab-consignacao': 'nav-group-modulo-2',
         'tab-eventos-mobile': 'nav-group-modulo-2',
+        'tab-estoque-minimo': 'nav-group-modulo-2',
+        'tab-conserto-pedido': 'nav-group-modulo-2',
         'tab-assinaturas': 'nav-group-modulo-3',
         'tab-assinaturas-pedidos': 'nav-group-modulo-3',
         'tab-combos-kit': 'nav-group-modulo-3',
@@ -287,6 +289,12 @@ window.navegarParaAba = function(tabId) {
         document.getElementById('page-subheading').innerHTML = 'Impressão de etiquetas térmicas com código de barras, SKU e descrição sincronizados com o estoque.';
         if (typeof carregarModuloEtiquetas === 'function') {
             carregarModuloEtiquetas();
+        }
+    } else if (tabId === 'tab-conserto-pedido') {
+        document.getElementById('page-heading').innerText = '🔧 Conserto de Pedido — Itens em Falta';
+        document.getElementById('page-subheading').innerHTML = 'Ajuste seguro de pedido aberto + Remessa de baixa de estoque (CFOP 5.927) + Mensagem para atendente.';
+        if (typeof inicializarAbaConsertoPedido === 'function') {
+            inicializarAbaConsertoPedido();
         }
     } else if (tabId.startsWith('tab-correios-')) {
         const CORREIOS_HEADERS = {
@@ -6367,13 +6375,24 @@ function calcularDescontoPoliticaComercialClient(it, condicao = 'A_VISTA_AUTO', 
     if (d.includes('ASSEMBLEIA GERAL') && d.includes('2024')) return 0.0;
     if (d.includes('MANUAL') && d.includes('RECICLAGEM') && d.includes('2026')) return 0.0;
     if (d.includes('REMESSA CD') || d.includes('TRANSFERENCIA')) return 0.0;
+    if (d.includes('MARCADOR') || d.includes('CARDS') || d.includes('IMPRESSO - CARD') || s.startsWith('P6125')) return 0.0;
 
     // Inferência caso não tenha família cadastrada ou esteja como DIVERSOS
     if (!f || f === 'NONE' || f === 'DIVERSOS') {
         if (d.includes('CAMISA') || d.includes('BABY LOOK')) f = 'CAMISAS';
+        else if (d.includes('BONE')) f = 'BONE';
         else if (d.includes('TERCO') || d.includes('ROSARIO')) f = 'TERCO';
-        else if (d.includes('CADERNETA') || d.includes('BLOCO')) f = 'PAPELARIA';
+        else if (d.includes('ICONE')) f = 'ICONE';
+        else if (d.includes('IMAGEM')) f = 'IMAGEM';
+        else if (d.includes('PANO')) f = 'PANO';
+        else if (d.includes('VELA')) f = 'VELA';
+        else if (d.includes('TOALHA')) f = 'TOALHAS';
+        else if (d.includes('AGENDA')) f = 'AGENDAS';
+        else if (d.includes('LITURGIA')) f = 'LITURGIA';
+        else if (d.includes('CADERNETA') || d.includes('BLOCO') || d.includes('CANETA')) f = 'PAPELARIA';
         else if (d.includes('BIBLIA')) f = 'BIBLIAS';
+        else if (d.includes('MANUAL')) f = 'MANUAL';
+        else if (d.includes('COMBO') || d.includes('NATAL')) f = 'SAZONAIS';
         else f = 'ESPIRITUALIDADE - EDICOES';
         if (!it.familia || it.familia === 'DIVERSOS') {
             it.familia = f;
@@ -6708,8 +6727,10 @@ async function unificarRemessasSelecionadas() {
                 (ncod && p.id_produto == ncod)
             );
             const eanProd = it.ean || it.codigo_barras || (pCat ? (pCat.ean || pCat.codigo_barras || '') : '');
+            const famProd = it.familia || (pCat ? (pCat.familia || '') : '');
             return {
                 ...it,
+                familia: famProd,
                 ean: eanProd,
                 codigo_barras: eanProd
             };
@@ -9335,6 +9356,102 @@ async function encerrarOuExcluirAcerto(id, codigo) {
     } catch (e) {
         alert('❌ Erro de conexão: ' + e.message);
     }
+}
+
+let stateEstoqueMinimo = { nCodCli: 0, itens: [] };
+
+async function analisarPedidoEstoqueMinimo() {
+    const num = (document.getElementById('em-num-pedido')?.value || '').trim();
+    if (!num) return alert('Informe o número do pedido.');
+    const infoEl = document.getElementById('em-cliente-info');
+    if (infoEl) infoEl.textContent = 'Consultando pedido e estoque no Omie...';
+    try {
+        const r = await fetch(`/api/estoque_minimo/analisar_pedido?numero_pedido=${encodeURIComponent(num)}`);
+        const d = await r.json();
+        if (!r.ok || !d.success) {
+            if (infoEl) infoEl.textContent = '❌ ' + (d.error || 'Erro ao consultar pedido.');
+            return;
+        }
+        stateEstoqueMinimo.nCodCli = d.codigo_cliente || 0;
+        stateEstoqueMinimo.itens = d.itens || [];
+        if (infoEl) infoEl.innerHTML = `Cliente: <strong>${d.cliente_nome}</strong> (nCodCli: ${d.codigo_cliente}) — ${stateEstoqueMinimo.itens.length} item(ns)${d.observacao ? `<div style="margin-top:6px;padding:8px 10px;border-radius:6px;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.3);color:#fbbf24;font-size:0.82rem;"><strong>📝 Observação do Pedido:</strong> ${d.observacao}</div>` : ''}`;
+        const tbody = document.getElementById('em-tbody-itens');
+        if (tbody) {
+            const obsUpper = String(d.observacao || '').toUpperCase();
+            tbody.innerHTML = stateEstoqueMinimo.itens.map((it, idx) => {
+                const naObs = it.codigo && obsUpper.includes(String(it.codigo).toUpperCase());
+                const marcar = it.falta > 0 || naObs;
+                const remsHtml = (it.remessas || []).map(rm => {
+                    const movTxt = rm.movimenta_estoque === false ? 'Não mov. estoque' : 'Mov. estoque';
+                    const vTxt = rm.vUnit ? ` | R$ ${Number(rm.vUnit).toFixed(2)}` : '';
+                    return `<button type="button" onclick="document.getElementById('em-ncodrem').value='${rm.nCodRem}'" style="margin:2px 4px 0 0;padding:1px 6px;border-radius:4px;border:1px solid #38bdf8;background:rgba(56,189,248,0.12);color:#38bdf8;font-size:0.68rem;cursor:pointer;" title="Clique para usar nCodRem ${rm.nCodRem} (${movTxt}, sem desconto)">Rem #${rm.numero} (${rm.qtd} un${vTxt} · ${movTxt})</button>`;
+                }).join('');
+                return `
+                <tr>
+                    <td><input type="checkbox" class="em-chk" data-idx="${idx}" ${marcar ? 'checked' : ''}></td>
+                    <td><strong>${it.codigo}</strong>${naObs ? ' <span style="background:rgba(245,158,11,0.2);color:#fbbf24;padding:1px 5px;border-radius:3px;font-size:0.68rem;">📝 Obs</span>' : ''}<br><small style="color:#64748b;">${it.nIdProd || ''}</small></td>
+                    <td>${it.descricao}${remsHtml ? `<div style="margin-top:3px;">${remsHtml}</div>` : ''}</td>
+                    <td>${it.qtd_pedido}</td>
+                    <td>${it.estoque_matriz}</td>
+                    <td style="color:${it.falta > 0 ? '#f87171' : '#34d399'};font-weight:700;">${it.falta}</td>
+                    <td><input type="number" id="em-qtd-${idx}" value="${it.falta > 0 ? it.falta : it.qtd_pedido}" min="1" style="width:70px;padding:4px;border-radius:4px;border:1px solid #334155;background:#0f172a;color:#f8fafc;"></td>
+                </tr>
+            `;}).join('');
+        }
+        const box = document.getElementById('em-resultado-box');
+        if (box) box.style.display = 'block';
+    } catch (e) {
+        if (infoEl) infoEl.textContent = '❌ Erro: ' + e.message;
+    }
+}
+
+async function dispararDevolucaoEstoqueMinimoBg() {
+    const nCodRem = (document.getElementById('em-ncodrem')?.value || '').trim();
+    const modo = document.getElementById('em-modo')?.value || 'total_e_limpar';
+    const chks = Array.from(document.querySelectorAll('.em-chk:checked'));
+    if (!nCodRem) return alert('Informe o nCodRem da remessa.');
+    if (chks.length === 0) return alert('Selecione ao menos 1 item para devolver.');
+    const itens = chks.map(chk => {
+        const idx = parseInt(chk.dataset.idx, 10);
+        const it = stateEstoqueMinimo.itens[idx];
+        const q = parseInt(document.getElementById(`em-qtd-${idx}`)?.value || '0', 10);
+        return { nIdProd: it.nIdProd, nQuant: q, codigo: it.codigo, descricao: it.descricao };
+    }).filter(i => i.nIdProd && i.nQuant > 0);
+    if (itens.length === 0) return alert('Nenhum item válido selecionado.');
+
+    const resumoItens = itens.map(i => `• ${i.codigo} - ${i.descricao}: ${i.nQuant} un (sem desconto)`).join('\n');
+    const okConfirm = confirm(
+        `CONFIRMAÇÃO DE DEVOLUÇÃO PARCIAL (CFOP 1.917)\n\n` +
+        `Remessa (nCodRem): ${nCodRem}\n` +
+        `Modo: ${modo}\n\n` +
+        `Itens a manter na nota de retorno:\n${resumoItens}\n\n` +
+        `Regras aplicadas:\n` +
+        `- Mesmo valor unitário da remessa (SEM desconto).\n` +
+        `- A nota NÃO será concluída automaticamente (ficará pendente para sua conferência).\n` +
+        `- Chamada única (não repetir em timeout).\n\n` +
+        `Deseja gerar a devolução agora?`
+    );
+    if (!okConfirm) return;
+    if (!confirm(`Confirmar devolução (${modo}) de ${itens.length} item(ns) da remessa ${nCodRem} em 2º plano?`)) return;
+    const stEl = document.getElementById('em-job-status');
+    if (stEl) stEl.textContent = '⏳ Iniciando processo em segundo plano...';
+    const r = await fetch('/api/estoque_minimo/devolver_remessa_bg', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ nCodRem: parseInt(nCodRem, 10), nCodCli: stateEstoqueMinimo.nCodCli, itens, modo })
+    });
+    const d = await r.json();
+    if (!d.success) {
+        if (stEl) stEl.textContent = '❌ ' + (d.error || 'Erro ao iniciar.');
+        return;
+    }
+    const timer = setInterval(async () => {
+        const rs = await fetch(`/api/estoque_minimo/job_status?job_id=${encodeURIComponent(d.job_id)}`);
+        const ds = await rs.json();
+        const job = ds.job || {};
+        if (stEl) stEl.textContent = (job.status === 'CONCLUIDO' ? '✅ ' : job.status === 'ERRO' ? '❌ ' : '⏳ ') + (job.mensagem || '');
+        if (job.status === 'CONCLUIDO' || job.status === 'ERRO') clearInterval(timer);
+    }, 3000);
 }
 
 // ============================================================
@@ -13134,3 +13251,400 @@ window.filtrarVencimentos = filtrarVencimentos;
 window.filtrarTabelaVencimentosLocal = filtrarTabelaVencimentosLocal;
 window.buscarContatoOmieAssinante = buscarContatoOmieAssinante;
 window.editarContatoAssinantePrompt = editarContatoAssinantePrompt;
+
+// =========================================================================
+// MÓDULO 2, ABA 4: CONSERTO DE PEDIDO - ITENS EM FALTA
+// =========================================================================
+const stateConsertoPedido = {
+    pedidoAtual: null,
+    previaAtual: null,
+    ultimoResultado: null,
+    ultimoExecCtx: null
+};
+
+async function inicializarAbaConsertoPedido() {
+    await carregarConfigConsertoPedido();
+    await carregarAuditoriaConserto();
+}
+
+function toggleConfigConsertoPedido() {
+    const el = document.getElementById('cp-config-panel');
+    if (el) el.style.display = (el.style.display === 'none' || !el.style.display) ? 'block' : 'none';
+}
+
+async function carregarConfigConsertoPedido() {
+    try {
+        const res = await fetch('/api/conserto_pedido/config');
+        const data = await res.json();
+        if (data.sucesso && data.config) {
+            const c = data.config;
+            document.getElementById('cp-cfg-cenario').value = c.codigo_cenario_impostos || '';
+            document.getElementById('cp-cfg-cli-nome').value = c.cliente_baixa_nome || 'EDICOES SHALOM';
+            document.getElementById('cp-cfg-cli-id').value = c.cliente_baixa_ncodcli || '1854959029';
+            document.getElementById('cp-cfg-cfop').value = c.cfop || '5.927';
+            document.getElementById('cp-cfg-categ').value = c.categoria || '1.01.01';
+            document.getElementById('cp-cfg-val-modo').value = c.valor_unitario_modo || 'preco_cadastro';
+            document.getElementById('cp-cfg-prefixo').value = c.prefixo_ccodintrem || 'BXEST';
+            document.getElementById('cp-cfg-obs').value = c.texto_obs || 'baixa de estoque, ajuste não temos em estoque';
+        }
+    } catch (e) { console.warn('Erro ao carregar config conserto:', e); }
+}
+
+async function resolverClienteConserto() {
+    const nome = document.getElementById('cp-cfg-cli-nome')?.value.trim() || 'EDICOES SHALOM';
+    try {
+        const res = await fetch('/api/conserto_pedido/config', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ resolver_cliente: true, nome_cliente: nome })
+        });
+        const data = await res.json();
+        if (!data.sucesso) throw new Error(data.erro || 'Não encontrado');
+        document.getElementById('cp-cfg-cli-id').value = data.cliente.nCodCli;
+        document.getElementById('cp-cfg-cli-nome').value = data.cliente.razao_social;
+        alert(`Cliente localizado: ${data.cliente.razao_social}`);
+    } catch (e) { alert('Erro ao localizar cliente: ' + e.message); }
+}
+
+async function salvarConfigConsertoPedido() {
+    try {
+        const payload = {
+            codigo_cenario_impostos: document.getElementById('cp-cfg-cenario').value.trim(),
+            cliente_baixa_nome: document.getElementById('cp-cfg-cli-nome').value.trim(),
+            cliente_baixa_ncodcli: document.getElementById('cp-cfg-cli-id').value.trim(),
+            cfop: document.getElementById('cp-cfg-cfop').value.trim(),
+            categoria: document.getElementById('cp-cfg-categ').value.trim(),
+            valor_unitario_modo: document.getElementById('cp-cfg-val-modo').value,
+            prefixo_ccodintrem: document.getElementById('cp-cfg-prefixo').value.trim(),
+            texto_obs: document.getElementById('cp-cfg-obs').value.trim()
+        };
+        const res = await fetch('/api/conserto_pedido/config', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!data.sucesso) throw new Error(data.erro || 'Falha ao salvar');
+        alert('Parâmetros salvos com sucesso!');
+        document.getElementById('cp-config-panel').style.display = 'none';
+    } catch (e) { alert('Erro ao salvar parâmetros: ' + e.message); }
+}
+
+function mostrarErroConserto(msg) {
+    const box = document.getElementById('cp-erro-box');
+    if (!box) return;
+    if (!msg) { box.style.display = 'none'; box.innerText = ''; return; }
+    box.style.display = 'block';
+    box.innerText = '❌ ' + msg;
+}
+
+async function consultarPedidoConserto() {
+    const num = (document.getElementById('cp-numero-pedido')?.value || '').trim();
+    if (!num) { mostrarErroConserto('Informe o número do pedido.'); return; }
+    mostrarErroConserto('');
+    document.getElementById('cp-previa-panel').style.display = 'none';
+    document.getElementById('cp-resultado-panel').style.display = 'none';
+
+    const btn = document.getElementById('btn-cp-buscar');
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Buscando...';
+    try {
+        const res = await fetch(`/api/conserto_pedido/pedido?numero_pedido=${encodeURIComponent(num)}`);
+        const data = await res.json();
+        if (!res.ok || !data.sucesso) throw new Error(data.erro || 'Erro ao consultar pedido.');
+        stateConsertoPedido.pedidoAtual = data.pedido;
+
+        const p = data.pedido;
+        document.getElementById('cp-pedido-resumo-inline').innerHTML =
+            `<strong>Cliente:</strong> ${p.cliente_nome} &nbsp;|&nbsp; <strong>Atendente:</strong> ${p.vendedor_nome} &nbsp;|&nbsp; <strong>Total:</strong> R$ ${Number(p.total_pedido || 0).toFixed(2).replace('.', ',')}`;
+
+        const tbody = document.getElementById('cp-tbody-itens-pedido');
+        tbody.innerHTML = (p.itens || []).map((it, idx) => `
+            <tr>
+                <td><input type="checkbox" class="cp-chk-falta" data-idx="${idx}" data-sku="${it.codigo_produto}" onchange="toggleLinhaFaltaConserto(${idx})"></td>
+                <td><strong>${it.codigo_produto}</strong></td>
+                <td>${it.descricao}</td>
+                <td style="text-align:right;">${it.quantidade}</td>
+                <td style="text-align:right;">
+                    <input type="number" min="1" max="${it.quantidade}" step="1" id="cp-falt-${idx}" value="${it.quantidade}" disabled style="width:75px;padding:4px;border-radius:4px;border:1px solid #334155;background:#0f172a;color:#f8fafc;text-align:right;">
+                </td>
+                <td style="text-align:right;">
+                    <input type="number" min="0" max="${it.quantidade}" step="1" id="cp-freal-${idx}" placeholder="-" disabled style="width:75px;padding:4px;border-radius:4px;border:1px solid #334155;background:#0f172a;color:#f8fafc;text-align:right;" oninput="recalcularFaltantePorFisico(${idx}, ${it.quantidade})">
+                </td>
+                <td style="text-align:center;">
+                    <input type="checkbox" id="cp-zerar-${idx}" disabled>
+                </td>
+            </tr>
+        `).join('');
+        document.getElementById('cp-itens-selecao-wrap').style.display = 'block';
+    } catch (e) {
+        document.getElementById('cp-itens-selecao-wrap').style.display = 'none';
+        mostrarErroConserto(e.message);
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-magnifying-glass"></i> Carregar Pedido';
+    }
+}
+
+function toggleLinhaFaltaConserto(idx) {
+    const chk = document.querySelector(`.cp-chk-falta[data-idx="${idx}"]`);
+    const on = chk && chk.checked;
+    document.getElementById(`cp-falt-${idx}`).disabled = !on;
+    document.getElementById(`cp-freal-${idx}`).disabled = !on;
+    document.getElementById(`cp-zerar-${idx}`).disabled = !on;
+}
+
+function recalcularFaltantePorFisico(idx, qtdPed) {
+    const v = document.getElementById(`cp-freal-${idx}`).value;
+    if (v !== '') {
+        const fReal = Math.max(0, parseFloat(v) || 0);
+        document.getElementById(`cp-falt-${idx}`).value = Math.max(qtdPed - fReal, 0);
+    }
+}
+
+async function gerarPreviaConserto() {
+    if (!stateConsertoPedido.pedidoAtual) return;
+    mostrarErroConserto('');
+    const chks = Array.from(document.querySelectorAll('.cp-chk-falta:checked'));
+    if (!chks.length) { mostrarErroConserto('Selecione pelo menos um item em falta.'); return; }
+
+    const itens_em_falta = chks.map(c => {
+        const idx = c.dataset.idx;
+        const frealVal = document.getElementById(`cp-freal-${idx}`).value;
+        return {
+            codigo_produto: c.dataset.sku,
+            qtd_faltante: parseFloat(document.getElementById(`cp-falt-${idx}`).value) || 0,
+            estoque_fisico_real: frealVal !== '' ? parseFloat(frealVal) : null,
+            zerar_excedente: document.getElementById(`cp-zerar-${idx}`).checked
+        };
+    });
+
+    const acao_remessa = document.getElementById('cp-acao-remessa').value;
+    const btn = document.getElementById('btn-cp-previa');
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Validando estoque...';
+    try {
+        const res = await fetch('/api/conserto_pedido/previa', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                numero_pedido: stateConsertoPedido.pedidoAtual.numero_pedido,
+                itens_em_falta,
+                acao_remessa
+            })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.sucesso) throw new Error(data.erro || 'Falha na validação.');
+
+        stateConsertoPedido.previaAtual = data;
+        stateConsertoPedido.ultimoExecCtx = data._exec_ctx;
+        renderizarPreviaConserto(data);
+    } catch (e) {
+        mostrarErroConserto(e.message);
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-eye"></i> Validar e Gerar Prévia';
+    }
+}
+
+function renderizarPreviaConserto(prev) {
+    const p = prev.pedido;
+    const rem = prev.remessa;
+    const avisosHtml = (prev.avisos || []).length
+        ? `<div style="padding:10px;border-radius:6px;background:rgba(245,158,11,0.12);border:1px solid #f59e0b;color:#fcd34d;margin-bottom:12px;">${prev.avisos.map(a => `<div>⚠️ ${a}</div>`).join('')}</div>`
+        : '';
+
+    const rowsHtml = prev.itens.map(it => `
+        <tr>
+            <td><strong>${it.codigo}</strong></td>
+            <td>${it.descricao}</td>
+            <td style="text-align:right;">${it.qtd_pedido}</td>
+            <td style="text-align:right;">${it.qtd_faltante}</td>
+            <td style="text-align:right;">${it.estoque_fisico_real !== null ? it.estoque_fisico_real : '-'}</td>
+            <td style="text-align:right;">${it.saldo_sistema_antes} → <strong>${it.saldo_sistema_depois}</strong></td>
+            <td style="text-align:right;">${it.qtd_baixa}</td>
+            <td><span class="badge ${it.acao_pedido === 'excluir' ? 'badge-danger' : 'badge-warning'}">${it.acao_pedido === 'excluir' ? 'Excluir do pedido' : `Reduzir para ${it.nova_qtd}`}</span></td>
+        </tr>
+    `).join('');
+
+    document.getElementById('cp-previa-conteudo').innerHTML = `
+        ${avisosHtml}
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(190px,1fr)); gap:10px; margin-bottom:14px; background:#0b1220; padding:12px; border-radius:8px;">
+            <div><span style="color:#94a3b8;font-size:0.75rem;">Pedido</span><div style="font-weight:700;">#${p.numero_pedido}</div></div>
+            <div><span style="color:#94a3b8;font-size:0.75rem;">Cliente</span><div style="font-weight:600;">${p.cliente_nome}</div></div>
+            <div><span style="color:#94a3b8;font-size:0.75rem;">Atendente</span><div style="font-weight:600;">${p.vendedor_nome}</div></div>
+            <div><span style="color:#94a3b8;font-size:0.75rem;">Total Antes → Depois (Est.)</span><div style="font-weight:700;color:#38bdf8;">R$ ${Number(p.total_antes).toFixed(2)} → R$ ${Number(p.total_depois_estimado).toFixed(2)}</div></div>
+        </div>
+        <div style="overflow-x:auto; margin-bottom:14px;">
+            <table class="data-table" style="width:100%; font-size:0.83rem;">
+                <thead><tr><th>Código</th><th>Produto</th><th style="text-align:right;">Qtd Ped.</th><th style="text-align:right;">Faltante</th><th style="text-align:right;">Físico Real</th><th style="text-align:right;">Saldo Sist.</th><th style="text-align:right;">Qtd Baixa</th><th>Ação Pedido</th></tr></thead>
+                <tbody>${rowsHtml}</tbody>
+            </table>
+        </div>
+        <div style="background:#0b1220; padding:12px; border-radius:8px; margin-bottom:14px; font-size:0.83rem;">
+            <strong style="color:#38bdf8;">Remessa de Baixa (CFOP ${rem.cfop}):</strong>
+            Destinatário: <strong>${rem.destinatario}</strong> | Cenário: <strong>${rem.cenario_impostos}</strong> | Categoria: ${rem.categoria} | Frete: ${rem.frete} | Previsão: ${rem.previsao} | Obs: "${rem.observacao}"
+        </div>
+        <div>
+            <label style="display:block;font-size:0.78rem;color:#94a3b8;margin-bottom:4px;">Prévia do texto para a atendente (editável):</label>
+            <textarea id="cp-previa-msg" rows="4" style="width:100%;padding:10px;border-radius:6px;border:1px solid #334155;background:#0f172a;color:#f8fafc;font-size:0.85rem;">${prev.mensagem_sugerida}</textarea>
+        </div>
+    `;
+    document.getElementById('cp-previa-panel').style.display = 'block';
+}
+
+function cancelarPreviaConserto() {
+    document.getElementById('cp-previa-panel').style.display = 'none';
+}
+
+async function executarConsertoPedido(acaoRemessa, opcoes = {}) {
+    if (!stateConsertoPedido.previaAtual) return;
+    if (acaoRemessa === 'concluir' && !confirm('ATENÇÃO: Esta ação ajustará o pedido e EMITIRÁ a NF-e da remessa na SEFAZ. Deseja prosseguir?')) {
+        return;
+    }
+    mostrarErroConserto('');
+    const btnG = document.getElementById('btn-cp-exec-gravar');
+    const btnC = document.getElementById('btn-cp-exec-concluir');
+    if (btnG) btnG.disabled = true;
+    if (btnC) btnC.disabled = true;
+
+    try {
+        const res = await fetch('/api/conserto_pedido/executar', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                confirmado: true,
+                acao_remessa: acaoRemessa,
+                _exec_ctx: stateConsertoPedido.ultimoExecCtx,
+                pular_passo1: !!opcoes.pular_passo1,
+                ccod_int_rem_anterior: opcoes.ccod_int_rem_anterior || '',
+                usuario: (window.currentUser && window.currentUser.nome) || 'admin'
+            })
+        });
+        const data = await res.json();
+        stateConsertoPedido.ultimoResultado = data;
+        document.getElementById('cp-previa-panel').style.display = 'none';
+        renderizarResultadoConserto(data, acaoRemessa);
+        await carregarAuditoriaConserto();
+    } catch (e) {
+        mostrarErroConserto(e.message);
+    } finally {
+        if (btnG) btnG.disabled = false;
+        if (btnC) btnC.disabled = false;
+    }
+}
+
+function renderizarResultadoConserto(data, acaoRemessa) {
+    const panel = document.getElementById('cp-resultado-panel');
+    panel.style.display = 'block';
+    panel.style.borderColor = data.sucesso ? '#10b981' : '#ef4444';
+
+    const passosHtml = (data.passos || []).map(p => {
+        const cor = p.status === 'ok' ? '#10b981' : (p.status === 'pulado' ? '#94a3b8' : '#ef4444');
+        return `<div style="margin-bottom:6px; color:${cor};"><strong>Passo ${p.passo} (${p.nome}):</strong> ${p.status.toUpperCase()} ${p.erro ? '— ' + p.erro : ''}</div>`;
+    }).join('');
+
+    if (!data.sucesso) {
+        const retryBtn = data.passo1_ok
+            ? `<button class="btn btn-warning" style="margin-top:10px;" onclick="executarConsertoPedido('${acaoRemessa}', { pular_passo1: true })"><i class="fa-solid fa-rotate-right"></i> Tentar a remessa novamente (sem refazer o pedido)</button>`
+            : '';
+        document.getElementById('cp-resultado-conteudo').innerHTML = `
+            <h4 style="color:#f87171;margin-bottom:10px;"><i class="fa-solid fa-triangle-exclamation"></i> Execução interrompida</h4>
+            ${passosHtml}
+            <div style="margin-top:8px;color:#fca5a5;">${data.mensagem || data.erro || ''}</div>
+            ${retryBtn}
+        `;
+        return;
+    }
+
+    const rem = data.remessa || {};
+    document.getElementById('cp-resultado-conteudo').innerHTML = `
+        <h4 style="color:#34d399;margin-bottom:10px;"><i class="fa-solid fa-circle-check"></i> Conserto concluído com sucesso!</h4>
+        ${passosHtml}
+        <div style="margin:12px 0; padding:12px; background:#0b1220; border-radius:8px; font-size:0.86rem;">
+            <strong>Pedido #${data.numero_pedido}:</strong> Total R$ ${Number(data.total_antes).toFixed(2)} → <strong>R$ ${Number(data.total_depois).toFixed(2)}</strong><br>
+            <strong>Remessa:</strong> ${rem.numero_remessa || '-'} (${rem.situacao_remessa || '-'}) ${rem.nfe_status ? '| NF-e: ' + rem.nfe_status : ''}
+        </div>
+        <div>
+            <label style="display:block;font-size:0.78rem;color:#94a3b8;margin-bottom:4px;">Texto para a atendente (${data.vendedor_nome}):</label>
+            <textarea id="cp-msg-final" rows="5" style="width:100%;padding:10px;border-radius:6px;border:1px solid #334155;background:#0f172a;color:#f8fafc;font-size:0.86rem;">${data.mensagem_atendente || ''}</textarea>
+            <div style="margin-top:10px; display:flex; gap:10px; flex-wrap:wrap;">
+                <button class="btn btn-secondary" onclick="copiarMsgConserto()"><i class="fa-solid fa-copy"></i> Copiar Texto</button>
+                <button class="btn btn-success" onclick="enviarMsgConserto('whatsapp')"><i class="fa-brands fa-whatsapp"></i> Enviar WhatsApp</button>
+                <button class="btn btn-primary" onclick="enviarMsgConserto('email', '${data.vendedor_email || ''}')"><i class="fa-solid fa-envelope"></i> Enviar E-mail (${data.vendedor_email || 'informar'})</button>
+            </div>
+        </div>
+    `;
+}
+
+function copiarMsgConserto() {
+    const txt = document.getElementById('cp-msg-final')?.value || '';
+    navigator.clipboard.writeText(txt);
+    alert('Texto copiado!');
+}
+
+async function enviarMsgConserto(canal, emailPadrao = '') {
+    const texto = document.getElementById('cp-msg-final')?.value || '';
+    const audId = stateConsertoPedido.ultimoResultado?.auditoria_id || 0;
+    const numPed = stateConsertoPedido.ultimoResultado?.numero_pedido || '';
+    let emailDest = emailPadrao;
+    if (canal === 'email' && !emailDest) {
+        emailDest = prompt('Informe o e-mail da atendente:') || '';
+        if (!emailDest) return;
+    }
+    if (canal === 'whatsapp') {
+        window.open(`https://wa.me/?text=${encodeURIComponent(texto)}`, '_blank');
+    }
+    try {
+        const res = await fetch('/api/conserto_pedido/mensagem', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ auditoria_id: audId, mensagem_texto: texto, canal, email_destino: emailDest, numero_pedido: numPed })
+        });
+        const data = await res.json();
+        if (!data.sucesso) throw new Error(data.erro || 'Erro ao registrar envio');
+        if (canal === 'email') alert('E-mail enviado para ' + emailDest);
+        await carregarAuditoriaConserto();
+    } catch (e) { alert('Aviso: ' + e.message); }
+}
+
+async function carregarAuditoriaConserto() {
+    const tbody = document.getElementById('cp-tbody-auditoria');
+    if (!tbody) return;
+    try {
+        const res = await fetch('/api/conserto_pedido/auditoria');
+        const data = await res.json();
+        const regs = data.registros || [];
+        if (!regs.length) {
+            tbody.innerHTML = '<tr><td colspan="7" class="empty-state">Nenhum conserto registrado ainda.</td></tr>';
+            return;
+        }
+        tbody.innerHTML = regs.map(r => `
+            <tr>
+                <td>${r.criado_em || '-'}</td>
+                <td><strong>#${r.numero_pedido}</strong></td>
+                <td>${r.cliente_nome || '-'}</td>
+                <td>${r.vendedor_nome || '-'}</td>
+                <td>R$ ${Number(r.total_antes || 0).toFixed(2)} → R$ ${Number(r.total_depois || 0).toFixed(2)}</td>
+                <td>${r.numero_remessa || '-'} (${r.situacao_remessa || '-'})</td>
+                <td>${r.mensagem_canal || '-'}</td>
+            </tr>
+        `).join('');
+    } catch (e) {
+        tbody.innerHTML = `<tr><td colspan="7" class="empty-state" style="color:#ef4444;">Erro ao carregar auditoria.</td></tr>`;
+    }
+}
+
+window.inicializarAbaConsertoPedido = inicializarAbaConsertoPedido;
+window.toggleConfigConsertoPedido = toggleConfigConsertoPedido;
+window.resolverClienteConserto = resolverClienteConserto;
+window.salvarConfigConsertoPedido = salvarConfigConsertoPedido;
+window.consultarPedidoConserto = consultarPedidoConserto;
+window.toggleLinhaFaltaConserto = toggleLinhaFaltaConserto;
+window.recalcularFaltantePorFisico = recalcularFaltantePorFisico;
+window.gerarPreviaConserto = gerarPreviaConserto;
+window.cancelarPreviaConserto = cancelarPreviaConserto;
+window.executarConsertoPedido = executarConsertoPedido;
+window.copiarMsgConserto = copiarMsgConserto;
+window.enviarMsgConserto = enviarMsgConserto;
+window.carregarAuditoriaConserto = carregarAuditoriaConserto;

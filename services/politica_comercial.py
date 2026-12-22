@@ -46,16 +46,40 @@ def obter_desconto_item(sku: str, descricao: str, familia: str, condicao: str = 
     if 'REMESSA CD' in d or 'TRANSFERENCIA' in d:
         return 0.0
 
+    # - Cards e Marcadores: 0% (não têm desconto)
+    if 'MARCADOR' in d or 'CARDS' in d or 'IMPRESSO - CARD' in d or s.startswith('P6125'):
+        return 0.0
+
     # Se a família não estiver preenchida, inferir por palavras-chave na descrição
     if not f or f == 'NONE' or f == 'DIVERSOS':
         if 'CAMISA' in d or 'BABY LOOK' in d:
             f = 'CAMISAS'
+        elif 'BONE' in d:
+            f = 'BONE'
         elif 'TERCO' in d or 'ROSARIO' in d:
             f = 'TERCO'
+        elif 'ICONE' in d:
+            f = 'ICONE'
+        elif 'IMAGEM' in d:
+            f = 'IMAGEM'
+        elif 'PANO' in d:
+            f = 'PANO'
+        elif 'VELA' in d:
+            f = 'VELA'
+        elif 'TOALHA' in d:
+            f = 'TOALHAS'
+        elif 'AGENDA' in d:
+            f = 'AGENDAS'
+        elif 'LITURGIA' in d:
+            f = 'LITURGIA'
         elif 'CADERNETA' in d or 'BLOCO' in d or 'CANETA' in d:
             f = 'PAPELARIA'
         elif 'BIBLIA' in d:
             f = 'BIBLIAS'
+        elif 'MANUAL' in d:
+            f = 'MANUAL'
+        elif 'COMBO' in d or 'NATAL' in d:
+            f = 'SAZONAIS'
         else:
             f = 'EDICOES'
 

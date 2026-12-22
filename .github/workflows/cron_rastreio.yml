@@ -1,0 +1,17 @@
+name: Sincronizar Rastreios (6x ao dia)
+
+on:
+  schedule:
+    # A cada 4 horas (00:00, 04:00, 08:00, 12:00, 16:00, 20:00 UTC) - 24/7 gratuito
+    - cron: '0 */4 * * *'
+  workflow_dispatch:
+
+jobs:
+  sync-rastreios:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Chamar endpoint de sincronizacao na Vercel
+        run: |
+          curl -fsS -X POST "${{ secrets.DRP_BASE_URL }}/api/cron_rastreio" \
+            -H "X-API-Key: ${{ secrets.DRP_API_KEY }}" \
+            -H "Content-Type: application/json"

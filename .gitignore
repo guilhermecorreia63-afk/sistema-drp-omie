@@ -82,3 +82,4 @@ archive/
 reports/
 *-shm
 *-wal
+.vercel

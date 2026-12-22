@@ -2739,12 +2739,52 @@ async function consultarPortalPostalIndependente() {
       console.warn("Timeout/erro ao consultar Portal Postal (seguindo com base local/Turso):", ePortal);
     }
 
-    // Sincronizar Total Express pendentes via API antes de listar faturas
+    // Sincronizar Total Express e J&T Express pendentes via API antes de listar
     try {
       await fetch('/.netlify/functions/turso-db?action=sincronizar_total_express_pendentes');
     } catch (eTx) {}
 
-    // Mesclar rastreios e fretes das outras transportadoras (Total Express & J&T Express) gravados no banco
+    // Criar Map para garantir sem duplicidade de SRO/Rastreio
+    const sroMap = new Map();
+    registrosUnificados.forEach(item => {
+      if (item && item.sro) {
+        sroMap.set(String(item.sro).trim().toUpperCase(), item);
+      }
+    });
+
+    // Mesclar prepostagens + objeto_rastreamento (Total Express API, J&T API, Roberto Souza e Gestor local)
+    try {
+      const pLoc = new URLSearchParams();
+      pLoc.append("action", "list_historico_rastreamento_local");
+      if (sro.trim()) {
+        pLoc.append("sro", sro.trim());
+      } else {
+        if (dIni) pLoc.append("data_inicio", dIni);
+        if (dFim) pLoc.append("data_fim", dFim);
+      }
+      const resLoc = await fetch(`/.netlify/functions/turso-db?${pLoc.toString()}`);
+      const dataLoc = await safeFetchJson(resLoc);
+      if (dataLoc && dataLoc.sucesso && Array.isArray(dataLoc.registros)) {
+        dataLoc.registros.forEach(loc => {
+          if (!loc || !loc.sro) return;
+          const sroKey = String(loc.sro).trim().toUpperCase();
+          if (!sroMap.has(sroKey)) {
+            sroMap.set(sroKey, loc);
+            registrosUnificados.push(loc);
+          } else {
+            const regExist = sroMap.get(sroKey);
+            if ((!regExist.nf || regExist.nf === "-") && loc.nf) regExist.nf = loc.nf;
+            if ((!regExist.destinatario || regExist.destinatario === "-") && loc.destinatario) regExist.destinatario = loc.destinatario;
+            if ((!regExist.data_prazo || regExist.data_prazo === "-") && loc.data_prazo && loc.data_prazo !== "-") regExist.data_prazo = loc.data_prazo;
+            if (!regExist.valor_frete && loc.valor_frete) regExist.valor_frete = loc.valor_frete;
+          }
+        });
+      }
+    } catch (eLoc) {
+      console.warn("Aviso ao mesclar prepostagens/objeto_rastreamento:", eLoc);
+    }
+
+    // Mesclar fretes pagos importados via CSV J&T / PDF Total Express
     try {
       const resFaturas = await fetch('/api/faturas/listar');
       const dataFaturas = await resFaturas.json();
@@ -2753,15 +2793,6 @@ async function consultarPortalPostalIndependente() {
           atualizarCardsUltimaImportacao(dataFaturas.metadados);
         }
         if (Array.isArray(dataFaturas.faturados)) {
-          // Usar Map para garantir estritamente que não haja duplicidade de SRO/Rastreio
-          const sroMap = new Map();
-          // Pre-carregar os já existentes dos Correios/Portal Postal
-          registrosUnificados.forEach(item => {
-            if (item && item.sro) {
-              sroMap.set(String(item.sro).trim().toUpperCase(), item);
-            }
-          });
-
           dataFaturas.faturados.forEach(f => {
             if (f.codigo_rastreio) {
               const sroKey = String(f.codigo_rastreio).trim().toUpperCase();
@@ -3439,11 +3470,18 @@ async function carregarDashboardStats() {
   }
 }
 
-async function carregarDashboardLogisticaSLA() {
+async function carregarDashboardLogisticaSLA(forcarSync = false) {
   try {
     const selTransp = document.getElementById("selFiltroLogisticaTransp");
     const transp = selTransp ? selTransp.value : "TODAS";
-    
+
+    if (forcarSync) {
+      await Promise.allSettled([
+        fetch('/.netlify/functions/portalpostal-rastreio?action=atualizar'),
+        fetch('/.netlify/functions/turso-db?action=sincronizar_total_express_pendentes'),
+      ]);
+    }
+
     const res = await fetch(`/.netlify/functions/turso-db?action=dashboard_logistica_sla&transportadora=${encodeURIComponent(transp)}`);
     const data = await safeFetchJson(res);
     if (!data || !data.sucesso) return;
@@ -4593,7 +4631,7 @@ async function carregarObjetosElegiveisPlp() {
               <input type="number" step="0.50" min="0" value="${vf.toFixed(2)}" 
                 onchange="atualizarFretePrepostagemItem(${obj.id}, this.value, ${i})"
                 style="width: 70px; background: #0f172a; border: 1px solid ${freteColor}; color: ${freteColor}; font-weight: 700; border-radius: 4px; padding: 2px 5px; text-align: right;">
-              ${vf === 0 ? `<button type="button" class="btn btn-sm" onclick="cotarFrenetLinha(${obj.id}, '${obj.cep || ''}', ${i})" style="padding: 1px 4px; font-size: 0.68rem; background: #0284c7; color: #fff;" title="Cotar Frete Frenet">⚡</button>` : ''}
+              <button type="button" class="btn btn-sm" onclick="cotarFrenetLinha(${obj.id}, '${obj.cep || ''}', ${i})" style="padding: 1px 4px; font-size: 0.68rem; background: #0284c7; color: #fff;" title="Cotar Frete Próprio (Souza)">⚡</button>
             </div>
           </td>
           <td><span class="badge ${obj.status_entrega === 'FINALIZADO' ? 'badge-success' : 'badge-secondary'}" style="font-size: 0.72rem;">${isGuarita ? 'AGUARDANDO RETIRADA' : (obj.status_entrega || 'EM_COLETA')}</span></td>
@@ -4668,62 +4706,85 @@ function selecionarCotacaoSouzaFrenet(cotacoes) {
 async function cotarFrenetLinha(idPrepostagem, cep, idx) {
   if (!cep) { alert("Este item não possui CEP para cotação."); return; }
   const cepLimpo = cep.replace(/\D/g, "");
+  const item = objetosPlpElegiveis[idx] || {};
   try {
-    const res = await fetch(`/api/frenet/cotar?cep=${cepLimpo}&peso=0.5&valor=100`);
+    const res = await fetch("/.netlify/functions/turso-db?action=cotar_frete_souza_plp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        id: idPrepostagem,
+        cep: cepLimpo,
+        pedido: item.pedido || "",
+        numero_nf: item.numero_nf || "",
+        chave_nfe: item.chave_nfe || ""
+      })
+    });
     const data = await safeFetchJson(res);
-    const cotacoes = data.cotacoes || [];
-    if (!cotacoes.length) throw new Error(data.error || "Nenhum frete retornado pela Frenet");
-
-    const sel = selecionarCotacaoSouzaFrenet(cotacoes);
-    if (!sel) {
-      throw new Error("Serviço 'Fortaleza' (Entregador Próprio / Souza) não retornado pela Frenet para este CEP.");
+    if (!res.ok || !data.sucesso) {
+      throw new Error(data.erro || data.error || "Não foi possível cotar para o Souza.");
     }
-
-    const valFrete = parseFloat(sel.valor !== undefined ? sel.valor : (sel.preco || 11.50)) || 11.50;
+    const valFrete = parseFloat(data.valor_frete);
     await atualizarFretePrepostagemItem(idPrepostagem, valFrete, idx);
     await carregarObjetosElegiveisPlp();
   } catch (e) {
-    alert(`Erro ao cotar via Frenet: ${e.message}`);
+    alert(`Erro ao cotar via Cotador Próprio (Souza): ${e.message}`);
   }
 }
 
 async function cotarFretesPendentesFrenet() {
-  const pendentes = objetosPlpElegiveis.filter(obj => !obj.valor_frete || Number(obj.valor_frete) === 0);
-  if (pendentes.length === 0) {
-    alert("Todos os objetos da lista já possuem frete calculado.");
-    return;
+  let alvos = objetosPlpElegiveis.filter(obj => !obj.valor_frete || Number(obj.valor_frete) === 0);
+  if (alvos.length === 0) {
+    if (!objetosPlpElegiveis.length) {
+      alert("Nenhum objeto na lista para cotar.");
+      return;
+    }
+    const recalc = confirm("Todos os objetos da lista já possuem frete. Deseja recalcular todos usando o Cotador Próprio (Souza) pelo peso real do pedido/NF?");
+    if (!recalc) return;
+    alvos = objetosPlpElegiveis;
   }
 
   const btn = document.getElementById("btnCotarFrenetLote");
   const origText = btn ? btn.textContent : "";
-  if (btn) { btn.disabled = true; btn.textContent = `⏳ Cotando ${pendentes.length} fretes...`; }
+  if (btn) { btn.disabled = true; btn.textContent = `⏳ Cotando ${alvos.length} fretes (Souza)...`; }
 
   let ok = 0;
-  for (const item of pendentes) {
+  let erros = [];
+  for (const item of alvos) {
     const cep = (item.cep || "").replace(/\D/g, "");
     if (!cep) continue;
     try {
-      const res = await fetch(`/api/frenet/cotar?cep=${cep}&peso=0.5&valor=100`);
+      const res = await fetch("/.netlify/functions/turso-db?action=cotar_frete_souza_plp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: item.id,
+          cep: cep,
+          pedido: item.pedido || "",
+          numero_nf: item.numero_nf || "",
+          chave_nfe: item.chave_nfe || ""
+        })
+      });
       const data = await safeFetchJson(res);
-      const cotacoes = data.cotacoes || [];
-      if (cotacoes.length > 0) {
-        const sel = selecionarCotacaoSouzaFrenet(cotacoes);
-        if (!sel) continue;
-        const valFrete = parseFloat(sel.valor !== undefined ? sel.valor : (sel.preco || 11.50)) || 11.50;
+      if (res.ok && data.sucesso && data.valor_frete !== undefined) {
+        const valFrete = parseFloat(data.valor_frete);
         await fetch("/.netlify/functions/turso-db?action=update_frete_prepostagem", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ id: item.id, valor_frete: valFrete })
         });
         ok++;
+      } else {
+        erros.push(`PV ${item.pedido || item.id}: ${data.erro || "sem faixa"}`);
       }
     } catch (e) {
       console.warn("Erro ao cotar frete item", item.id, e);
+      erros.push(`PV ${item.pedido || item.id}: ${e.message}`);
     }
   }
 
   if (btn) { btn.disabled = false; btn.textContent = origText; }
-  alert(`⚡ ${ok} frete(s) cotado(s) e atualizado(s) com sucesso via Frenet!`);
+  const msgErro = erros.length ? `\n\nAvisos:\n${erros.slice(0, 5).join("\n")}` : "";
+  alert(`⚡ ${ok} frete(s) cotado(s) via Cotador Próprio (Souza) com peso real!${msgErro}`);
   await carregarObjetosElegiveisPlp();
 }
 
