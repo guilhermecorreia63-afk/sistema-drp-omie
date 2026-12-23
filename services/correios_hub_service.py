@@ -17,7 +17,7 @@ from email.mime.text import MIMEText
 from datetime import datetime, timedelta
 from typing import Any, Dict, List, Optional, Tuple
 import requests
-from dotenv import load_dotenv
+from dotenv import load_dotenv  # type: ignore[import-not-found]
 
 load_dotenv()
 logger = logging.getLogger("correios_hub_service")
@@ -498,7 +498,7 @@ class CorreiosHubService:
                         prev_entrega = str(obj_data.get("dtPrevista") or "")
                         if not prev_entrega:
                             try:
-                                q_cep = execute_turso_query("SELECT cep, servico FROM prepostagens WHERE codigo_objeto = ? LIMIT 1", [cod])
+                                q_cep = execute_turso_query("SELECT cep, servico FROM prepostagens WHERE codigo_objeto = ? LIMIT 1", [codigo_objeto])
                                 r_cep = (q_cep.get("rows") or [[None, None]])[0]
                                 cep_d = re.sub(r"\D", "", str(_cell_val(r_cep[0]) or ""))
                                 srv_d = str(_cell_val(r_cep[1]) or "").upper()
@@ -507,7 +507,7 @@ class CorreiosHubService:
                                     r_prz = requests.get(
                                         f"https://api.correios.com.br/prazo/v1/nacional/{co_prod}",
                                         params={"cepOrigem": "61700000", "cepDestino": cep_d},
-                                        headers={"Authorization": f"Bearer {token}"},
+                                        headers={"Authorization": f"Bearer {token_sro}"},
                                         timeout=5,
                                     )
                                     if r_prz.status_code == 200:
@@ -1541,19 +1541,29 @@ class CorreiosHubService:
                                     dt_ult = str(ult.get("data") or "")
                                     cid_u = str(ult.get("cidade") or "")
                                     uf_u = str(ult.get("uf") or "")
-                                    tem_entrega = any(any(k in str(e.get("descricao") or "").upper() for k in ("ENTREG", "REALIZADA", "FINALIZADO")) for e in evs)
-                                    if tem_entrega:
+                                    ult_cod = int(ult.get("status") or -1) if ult.get("status") is not None else -1
+                                    is_entregue = (ult_cod == 1) or ("ENTREGA REALIZADA" in desc_u) or ("ENTREGUE AO DESTINATARIO" in desc_u)
+                                    if is_entregue:
                                         grp = "ENTREGUE"
                                         execute_turso_query("UPDATE prepostagens SET status_entrega = 'ENTREGUE' WHERE codigo_objeto = ?", [awb])
                                         atualizados += 1
                                     elif any(k in desc_u for k in ("DEVOL", "REMETENTE")):
                                         grp = "DEVOLUCAO"
+                                        execute_turso_query("UPDATE prepostagens SET status_entrega = 'PENDENTE' WHERE codigo_objeto = ? AND status_entrega = 'ENTREGUE'", [awb])
                                         ocorrencias += 1
-                                    elif any(k in desc_u for k in ("ENDERE", "AUSENTE", "RECUSAD", "INSUFICIENTE", "NAO LOCALIZADO", "PROBLEMA", "OCORR")):
+                                    elif ult_cod in (41, 42, 43, 44, 45, 46, 47, 48, 49, 50) or any(k in desc_u for k in ("DESCONHECIDO", "ENDERE", "AUSENTE", "RECUSAD", "INSUFICIENTE", "NAO LOCALIZADO", "PROBLEMA", "OCORR")):
                                         grp = "OCORRENCIA"
+                                        execute_turso_query("UPDATE prepostagens SET status_entrega = 'PENDENTE' WHERE codigo_objeto = ? AND status_entrega = 'ENTREGUE'", [awb])
                                         ocorrencias += 1
+                                    elif ult_cod in (104, 105) or "EM ROTA" in desc_u or "PROCESSO DE ENTREGA" in desc_u:
+                                        grp = "SAIU_PARA_ENTREGA"
+                                        execute_turso_query("UPDATE prepostagens SET status_entrega = 'PENDENTE' WHERE codigo_objeto = ? AND status_entrega = 'ENTREGUE'", [awb])
+                                    elif ult_cod == 0 or "ARQUIVO RECEBIDO" in desc_u:
+                                        grp = "ETIQUETA_EMITIDA"
+                                        execute_turso_query("UPDATE prepostagens SET status_entrega = 'PENDENTE' WHERE codigo_objeto = ? AND status_entrega = 'ENTREGUE'", [awb])
                                     else:
                                         grp = "EM_TRANSITO"
+                                        execute_turso_query("UPDATE prepostagens SET status_entrega = 'PENDENTE' WHERE codigo_objeto = ? AND status_entrega = 'ENTREGUE'", [awb])
                                     CorreiosHubService._disparar_webhook_rastreio_se_mudou(
                                         awb, grp, desc, transportadora="TOTAL_EXPRESS",
                                         data_evento=dt_ult, cidade=cid_u, uf=uf_u, previsao_entrega=prev
@@ -2564,7 +2574,7 @@ class CorreiosHubService:
                 dados_b64 = (r_dace.json() or {}).get("dados") or ""
                 if dados_b64:
                     try:
-                        import fitz as _fitz, base64 as _b64_dace
+                        import fitz as _fitz, base64 as _b64_dace  # type: ignore[import-not-found]
                         src_doc = _fitz.open(stream=_b64_dace.b64decode(dados_b64), filetype="pdf")
                         out_doc = _fitz.open()
                         w_pt, h_pt = 100 * 72 / 25.4, 140 * 72 / 25.4
@@ -3471,6 +3481,10 @@ class CorreiosHubService:
                             client_doc = re.sub(r"\D", "", str(client_data.get("cnpj_cpf") or ""))
                             delivery = client_data.get("enderecoEntrega") or {}
                             if delivery.get("entCEP") and delivery.get("entEndereco"):
+                                if delivery.get("entRazaoSocial") or delivery.get("entNome"):
+                                    client_name = str(delivery.get("entRazaoSocial") or delivery.get("entNome")).strip()
+                                if delivery.get("entCnpjCpf"):
+                                    client_doc = re.sub(r"\D", "", str(delivery.get("entCnpjCpf") or ""))
                                 cep = re.sub(r"\D", "", str(delivery.get("entCEP") or ""))
                                 logradouro = str(delivery.get("entEndereco") or "")
                                 numero = str(delivery.get("entNumero") or "S/N")
@@ -3729,6 +3743,10 @@ class CorreiosHubService:
 
                         end_ent = d_cli.get("enderecoEntrega") or {}
                         if end_ent.get("entCEP") and end_ent.get("entEndereco"):
+                            if end_ent.get("entRazaoSocial") or end_ent.get("entNome"):
+                                cli_nome = str(end_ent.get("entRazaoSocial") or end_ent.get("entNome")).strip()
+                            if end_ent.get("entCnpjCpf"):
+                                cli_cpf = re.sub(r"\D", "", str(end_ent.get("entCnpjCpf") or ""))
                             cep_fin = re.sub(r"\D", "", str(end_ent.get("entCEP") or ""))
                             logr_fin = str(end_ent.get("entEndereco") or "").strip()
                             num_fin = str(end_ent.get("entNumero") or "S/N").strip()
@@ -3830,6 +3848,10 @@ class CorreiosHubService:
                                     peso_kg = float(fr.get("peso_bruto") or 0.5)
                                 od = ((pvp.get("informacoes_adicionais") or {}).get("outros_detalhes") or {})
                                 if od.get("cCEPOd") and od.get("cEnderecoOd"):
+                                    if od.get("cNomeOd"):
+                                        cli_nome = str(od.get("cNomeOd")).strip()
+                                    if od.get("cCnpjCpfOd"):
+                                        cli_cpf = re.sub(r"\D", "", str(od.get("cCnpjCpfOd") or ""))
                                     cep_fin = re.sub(r"\D", "", str(od.get("cCEPOd") or ""))
                                     logr_fin = str(od.get("cEnderecoOd") or "").strip()
                                     num_fin = str(od.get("cNumeroOd") or "S/N").strip()

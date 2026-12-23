@@ -1893,13 +1893,19 @@ function atualizarPainelFrete() {
     if (elFreight) {
         elFreight.innerText = `R$ ${valorFrete.toFixed(2).replace('.', ',')}`;
         if (pesoTotal > 0) {
-            fetch(`/.netlify/functions/turso-db?action=cotar_frete_proprio&unidade=MATRIZ&formato=CAIXA&cep=01001000&peso=${pesoTotal.toFixed(2)}&valor_nf=100`)
+            const reqId = (window._seqFreteRemessa = (window._seqFreteRemessa || 0) + 1);
+            // CEP Fortaleza (60170001): consulta a escala exata do Roberto Souza na tabela_frete_propria do Turso
+            fetch(`/.netlify/functions/turso-db?action=cotar_frete_proprio&unidade=MATRIZ&formato=CAIXA&cep=60170001&peso=${pesoTotal.toFixed(2)}&valor_nf=100`)
                 .then(r => r.json())
                 .then(d => {
+                    if (reqId !== window._seqFreteRemessa) return;
                     const cots = (d && d.cotacoes) || [];
-                    const propria = cots.find(c => (c.transportadora || '').toUpperCase().includes('PROPRI') || (c.transportadora || '').toUpperCase().includes('SOUZA')) || cots[0];
-                    if (propria && typeof propria.valor === 'number') {
-                        elFreight.innerText = `R$ ${propria.valor.toFixed(2).replace('.', ',')}`;
+                    const souza = cots.find(c => (c.transportadora || '').toUpperCase().includes('SOUZA'));
+                    if (souza && typeof souza.valor === 'number') {
+                        elFreight.innerText = `R$ ${souza.valor.toFixed(2).replace('.', ',')}`;
+                        if (elBoxes && souza.servico) {
+                            elBoxes.innerText = `${volumes} VOLUME(S) (${souza.servico})`;
+                        }
                     }
                 })
                 .catch(() => {});
@@ -1986,9 +1992,8 @@ async function enviarRemessaOmie() {
         const qtd = state.itensSelecionadosRemessa[sku];
         const pesoUn = p.peso_kg || 0.25;
         pesoTotal += (pesoUn * qtd);
-        const vUnit = parseFloat((p.valor_unitario || p.preco_unitario || p.preco || 0).toString());
-        const subtotalItem = Math.round(qtd * vUnit * 100) / 100;
-        const desconto90 = Math.round(subtotalItem * 0.90 * 100) / 100;
+        const cmcVal = parseFloat((p.cmc || 0).toString());
+        const vUnit = cmcVal > 0 ? cmcVal : parseFloat((p.valor_unitario || p.preco_unitario || p.preco || 0).toString());
 
         produtosReq.push({
             cCodItInt: p.sku,
@@ -1996,7 +2001,7 @@ async function enviarRemessaOmie() {
             nCodProd: p.id_produto || 0,
             nQtde: qtd,
             nValUnit: vUnit,
-            nDesconto: desconto90,
+            nDesconto: 0,
             cCFOP: "6.152",
             codigo_local_estoque: 1794541746,
             infAdicItem: {
@@ -2047,13 +2052,13 @@ async function enviarRemessaOmie() {
             cCodCateg: "1.01.01", // Receitas Comercial
             cConsFinal: "S",
             cContato: "CD SP",
-            cDadosAdic: "Remessa Transferencia entre CD | Transportadora TRANSLATINO | Frete CIF | Destino: GUARULHOS MACEDO CNPJ 07.044.456/0092-30 | DESCONTO DE 90% NA NOTA FISCAL",
+            cDadosAdic: "Remessa Transferencia entre CD | Transportadora TRANSLATINO | Frete CIF | Destino: GUARULHOS MACEDO CNPJ 07.044.456/0092-30 | TRANSFERENCIA A PRECO DE CUSTO",
             cNumCtr: "",
             cPedido: "",
             nCodProj: 0
         },
         obs: {
-            cObs: "Remessa Transferencia entre CD | Transportadora TRANSLATINO | Frete CIF | Destino: GUARULHOS MACEDO CNPJ 07.044.456/0092-30||Fazer etiqueta com letras grandes e deixar a NF fora das caixas e quantidade de volumes:|A/C Sr. Gildo.|Entregar ao Tiberio|Comunidade Catolica Shalom|Translatino||ATENÇÃO: APLICAR DESCONTO DE 90% NA NOTA FISCAL"
+            cObs: "Remessa Transferencia entre CD | Transportadora TRANSLATINO | Frete CIF | Destino: GUARULHOS MACEDO CNPJ 07.044.456/0092-30||Fazer etiqueta com letras grandes e deixar a NF fora das caixas e quantidade de volumes:|A/C Sr. Gildo.|Entregar ao Tiberio|Comunidade Catolica Shalom|Translatino"
         },
         produtos: produtosReq
     };
@@ -3736,6 +3741,7 @@ function renderizarAbaAnaliseMatriz() {
 
         if (isDestaque) return true;
         if (p.ativo === false || p.inativo === 'S') return false;
+        if (famStr === 'COMBO' || famStr === 'COMBOS') return false;
         if (state.blacklist && (state.blacklist.has(p.sku) || state.blacklist.has(skuStr))) return false;
 
         // Excluir produtos antigos/descontinuados LV.
@@ -3971,6 +3977,7 @@ function renderizarAbaDepositosMatriz() {
 
         if (isDestaque) return true;
         if (p.ativo === false || p.inativo === 'S') return false;
+        if (famStr === 'COMBO' || famStr === 'COMBOS') return false;
         if (state.blacklist && (state.blacklist.has(p.sku) || state.blacklist.has(skuStr))) return false;
 
         // Excluir produtos antigos/descontinuados LV.
@@ -4281,6 +4288,10 @@ async function salvarContagemRow(sku) {
 function abrirModalTransferencia(sku, nomeProduto) {
     document.getElementById('transf-sku').value = sku;
     document.getElementById('transf-produto-nome').value = `${sku} - ${nomeProduto}`;
+    const elOrig = document.getElementById('transf-origem');
+    const elDest = document.getElementById('transf-destino');
+    if (elOrig) elOrig.value = 'DEP_2';
+    if (elDest) elDest.value = 'DEP_1';
     document.getElementById('transf-quantidade').value = 1;
     document.getElementById('transf-obs').value = '';
 
@@ -11335,6 +11346,8 @@ const LOGO_ETIQUETA_BASE64 = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQA
 
 const stateEtiquetas = {
     modo: 'estoque', // 'estoque' ou 'xml'
+    tipoEtiqueta: 'FRACIONADO', // 'FRACIONADO', 'DEP_1' ou 'DEP_2'
+    qtdPorCaixa: 50,
     selecionadosEstoque: {}, // { [sku]: { nome, codigo, qtd, estoqueMatriz, estoqueCD, familia, preco } }
     itensXML: [], // [ { id, nome, codigo, barcode, qtd, selecionado: true } ]
     filtroTexto: '',
@@ -11354,6 +11367,24 @@ function carregarModuloEtiquetas() {
 function configurarEventosEtiquetas() {
     if (stateEtiquetas.inicializado) return;
     stateEtiquetas.inicializado = true;
+
+    const selTipoLayout = document.getElementById('etq-tipo-layout');
+    const boxQtdCaixa = document.getElementById('etq-box-qtd-caixa');
+    const inpQtdCaixa = document.getElementById('etq-qtd-por-caixa');
+
+    if (selTipoLayout) {
+        selTipoLayout.addEventListener('change', (e) => {
+            stateEtiquetas.tipoEtiqueta = e.target.value || 'FRACIONADO';
+            if (boxQtdCaixa) {
+                boxQtdCaixa.style.display = stateEtiquetas.tipoEtiqueta === 'FRACIONADO' ? 'none' : 'flex';
+            }
+        });
+    }
+    if (inpQtdCaixa) {
+        inpQtdCaixa.addEventListener('input', (e) => {
+            stateEtiquetas.qtdPorCaixa = Math.max(1, parseInt(e.target.value, 10) || 1);
+        });
+    }
 
     // Subabas
     const btnSubEstoque = document.getElementById('btn-etq-subtab-estoque');
@@ -11903,18 +11934,21 @@ function abrirPreviaEtiquetas() {
             if (exibidas >= limitePrevia) break;
             const svgId = `etq-preview-svg-${exibidas}`;
             const barcodeVal = item.codigo_barras || item.codigo || item.sku;
+            const ehDeposito = stateEtiquetas.tipoEtiqueta === 'DEP_1' || stateEtiquetas.tipoEtiqueta === 'DEP_2';
+            const labelDeposito = stateEtiquetas.tipoEtiqueta === 'DEP_1' ? 'DEPÓSITO 1' : 'DEPÓSITO 2';
+            const qtdCx = item.qtd_por_caixa || stateEtiquetas.qtdPorCaixa || 50;
 
             html += `
                 <div class="etiqueta-card-preview">
                     <div class="etiqueta-header">
                         <img src="${LOGO_ETIQUETA_BASE64}" class="etiqueta-logo" alt="Logo">
-                        <span class="etiqueta-brand-text">EDIÇÕES SHALOM</span>
+                        <span class="etiqueta-brand-text">${ehDeposito ? `${labelDeposito} • CX ${qtdCx} UN` : 'EDIÇÕES SHALOM'}</span>
                     </div>
                     <div class="etiqueta-body">
                         <div class="etiqueta-descricao" title="${item.nome}">${item.nome}</div>
                         <div class="etiqueta-info-row">
                             <span>REF: <strong>${item.codigo || item.sku}</strong></span>
-                            <span>FABRICADO NO BRASIL</span>
+                            <span>${ehDeposito ? `<strong>CONTÉM: ${qtdCx} UN</strong>` : 'FABRICADO NO BRASIL'}</span>
                         </div>
                     </div>
                     <div class="etiqueta-barcode-container">
@@ -11945,17 +11979,20 @@ function abrirPreviaEtiquetas() {
         itemsBarcodeToRender.forEach(item => {
             const el = document.getElementById(item.svgId);
             if (el && typeof JsBarcode === 'function') {
+                const valStr = String(item.valor || '').trim();
+                const optsBase = { width: 2, height: 44, displayValue: true, fontSize: 11, margin: 8, textMargin: 2 };
                 try {
-                    JsBarcode(el, String(item.valor), {
-                        format: 'CODE128',
-                        width: 1.6,
-                        height: 38,
-                        displayValue: true,
-                        fontSize: 10,
-                        margin: 2
-                    });
+                    if (/^\d{13}$/.test(valStr)) {
+                        JsBarcode(el, valStr, { ...optsBase, format: 'EAN13' });
+                    } else {
+                        JsBarcode(el, valStr, { ...optsBase, format: 'CODE128' });
+                    }
                 } catch (err) {
-                    console.warn('Erro ao gerar código de barras para', item.valor, err);
+                    try {
+                        JsBarcode(el, valStr, { ...optsBase, format: 'CODE128' });
+                    } catch (e2) {
+                        console.warn('Erro ao gerar código de barras para', item.valor, e2);
+                    }
                 }
             }
         });
@@ -12027,23 +12064,40 @@ async function gerarPDFEtiquetas() {
 
         const gerarBarcodeDataUrl = (codigo) => {
             const canvas = document.createElement('canvas');
-            JsBarcode(canvas, String(codigo), {
-                format: 'CODE128',
-                width: 2,
-                height: 40,
+            const valStr = String(codigo || '').trim();
+            const opts = {
+                width: 4,
+                height: 70,
                 displayValue: true,
-                fontSize: 11,
-                margin: 4
-            });
-            return canvas.toDataURL('image/png');
+                fontSize: 18,
+                margin: 12,
+                textMargin: 3
+            };
+            try {
+                if (/^\d{13}$/.test(valStr)) {
+                    JsBarcode(canvas, valStr, { ...opts, format: 'EAN13' });
+                } else {
+                    JsBarcode(canvas, valStr, { ...opts, format: 'CODE128' });
+                }
+            } catch (eBar) {
+                JsBarcode(canvas, valStr, { ...opts, format: 'CODE128' });
+            }
+            return {
+                dataUrl: canvas.toDataURL('image/png'),
+                wPx: canvas.width || 1,
+                hPx: canvas.height || 1
+            };
         };
 
         let primeiraPagina = true;
+        const ehDeposito = stateEtiquetas.tipoEtiqueta === 'DEP_1' || stateEtiquetas.tipoEtiqueta === 'DEP_2';
+        const labelDeposito = stateEtiquetas.tipoEtiqueta === 'DEP_1' ? 'DEPÓSITO 1' : 'DEPÓSITO 2';
 
         for (const item of lista) {
             const qtd = parseInt(item.qtd, 10) || 1;
+            const qtdCx = item.qtd_por_caixa || stateEtiquetas.qtdPorCaixa || 50;
             const barcodeVal = item.codigo_barras || item.codigo || item.sku;
-            const barcodeDataUrl = gerarBarcodeDataUrl(barcodeVal);
+            const bcObj = gerarBarcodeDataUrl(barcodeVal);
 
             for (let q = 0; q < qtd; q++) {
                 if (!primeiraPagina) {
@@ -12056,35 +12110,66 @@ async function gerarPDFEtiquetas() {
                 doc.setLineWidth(0.3);
                 doc.rect(2, 2, 66, 46);
 
-                // 2. Linha divisória horizontal centralizada
+                // 2. Linha divisória horizontal
                 doc.setLineWidth(0.2);
-                doc.line(2, 25, 68, 25);
+                doc.line(2, 22.5, 68, 22.5);
 
                 // 3. Logo no topo esquerdo
                 try {
-                    doc.addImage(LOGO_ETIQUETA_BASE64, 'PNG', 4, 4, 15, 15);
+                    doc.addImage(LOGO_ETIQUETA_BASE64, 'PNG', 4, 3.5, 14, 14);
                 } catch (eLogo) {
                     console.warn('Erro ao inserir logo no PDF', eLogo);
                 }
 
-                // 4. Nome / Descrição do Produto (Topo direito)
-                doc.setFont('helvetica', 'bold');
-                doc.setFontSize(8);
-                const linhasNome = doc.splitTextToSize((item.nome || '').toUpperCase(), 46);
-                doc.text(linhasNome, 21, 8);
+                // 4. Nome / Descrição do Produto (Topo direito) + Tarja Depósito se aplicável
+                if (ehDeposito) {
+                    doc.setFillColor(15, 23, 42);
+                    doc.rect(20, 3.2, 46.5, 5.2, 'F');
+                    doc.setTextColor(255, 255, 255);
+                    doc.setFont('helvetica', 'bold');
+                    doc.setFontSize(7.2);
+                    doc.text(`${labelDeposito}  |  CONTÉM: ${qtdCx} UN`, 21.5, 6.8);
+                    doc.setTextColor(0, 0, 0);
+                    doc.setFontSize(7.6);
+                    const linhasNome = doc.splitTextToSize((item.nome || '').toUpperCase(), 46);
+                    doc.text(linhasNome.slice(0, 3), 20, 11.8);
+                } else {
+                    doc.setTextColor(0, 0, 0);
+                    doc.setFont('helvetica', 'bold');
+                    doc.setFontSize(8);
+                    const linhasNome = doc.splitTextToSize((item.nome || '').toUpperCase(), 46);
+                    doc.text(linhasNome.slice(0, 3), 20, 7.5);
+                }
 
                 // 5. Linha de Informações (Abaixo da divisória)
                 doc.setFont('helvetica', 'bold');
                 doc.setFontSize(7.5);
-                doc.text(`REF: ${item.codigo || item.sku}`, 4, 29);
+                doc.text(`REF: ${item.codigo || item.sku}`, 4, 26.2);
 
-                doc.setFont('helvetica', 'normal');
-                doc.setFontSize(7);
-                doc.text('FABRICADO NO BRASIL', 42, 29);
+                if (ehDeposito) {
+                    doc.setFont('helvetica', 'bold');
+                    doc.setFontSize(7.5);
+                    doc.text(`PCT/CX: ${qtdCx} UN`, 44, 26.2);
+                } else {
+                    doc.setFont('helvetica', 'normal');
+                    doc.setFontSize(6.8);
+                    doc.text('FABRICADO NO BRASIL', 41, 26.2);
+                }
 
-                // 6. Código de Barras (Parte inferior)
+                // 6. Código de Barras proporcional (sem distorcer/achatar barras)
                 try {
-                    doc.addImage(barcodeDataUrl, 'PNG', 9, 32, 52, 14);
+                    const maxW = 62;
+                    const maxH = 18.5;
+                    const aspect = bcObj.wPx / bcObj.hPx;
+                    let wMm = maxH * aspect;
+                    let hMm = maxH;
+                    if (wMm > maxW) {
+                        wMm = maxW;
+                        hMm = maxW / aspect;
+                    }
+                    const xMm = (70 - wMm) / 2;
+                    const yMm = 28 + (maxH - hMm) / 2;
+                    doc.addImage(bcObj.dataUrl, 'PNG', xMm, yMm, wMm, hMm);
                 } catch (eBar) {
                     console.warn('Erro ao inserir código de barras no PDF', eBar);
                 }
@@ -12124,8 +12209,12 @@ function imprimirEtiquetasDireto() {
     const itemsBarcodeToRender = [];
     let etiquetaIndex = 0;
 
+    const ehDeposito = stateEtiquetas.tipoEtiqueta === 'DEP_1' || stateEtiquetas.tipoEtiqueta === 'DEP_2';
+    const labelDeposito = stateEtiquetas.tipoEtiqueta === 'DEP_1' ? 'DEPÓSITO 1' : 'DEPÓSITO 2';
+
     lista.forEach(item => {
         const qtd = parseInt(item.qtd, 10) || 1;
+        const qtdCx = item.qtd_por_caixa || stateEtiquetas.qtdPorCaixa || 50;
         const barcodeVal = item.codigo_barras || item.codigo || item.sku;
 
         for (let q = 0; q < qtd; q++) {
@@ -12135,13 +12224,13 @@ function imprimirEtiquetasDireto() {
             div.innerHTML = `
                 <div class="etiqueta-header">
                     <img src="${LOGO_ETIQUETA_BASE64}" class="etiqueta-logo" alt="Logo">
-                    <span class="etiqueta-brand-text">EDIÇÕES SHALOM</span>
+                    <span class="etiqueta-brand-text">${ehDeposito ? `${labelDeposito} • CX ${qtdCx} UN` : 'EDIÇÕES SHALOM'}</span>
                 </div>
                 <div class="etiqueta-body">
                     <div class="etiqueta-descricao">${item.nome}</div>
                     <div class="etiqueta-info-row">
                         <span>REF: <strong>${item.codigo || item.sku}</strong></span>
-                        <span>FABRICADO NO BRASIL</span>
+                        <span>${ehDeposito ? `<strong>CONTÉM: ${qtdCx} UN</strong>` : 'FABRICADO NO BRASIL'}</span>
                     </div>
                 </div>
                 <div class="etiqueta-barcode-container">
@@ -12158,17 +12247,20 @@ function imprimirEtiquetasDireto() {
     itemsBarcodeToRender.forEach(item => {
         const el = document.getElementById(item.svgId);
         if (el && typeof JsBarcode === 'function') {
+            const valStr = String(item.valor || '').trim();
+            const optsBase = { width: 2, height: 46, displayValue: true, fontSize: 11, margin: 10, textMargin: 2 };
             try {
-                JsBarcode(el, String(item.valor), {
-                    format: 'CODE128',
-                    width: 1.8,
-                    height: 42,
-                    displayValue: true,
-                    fontSize: 10,
-                    margin: 2
-                });
+                if (/^\d{13}$/.test(valStr)) {
+                    JsBarcode(el, valStr, { ...optsBase, format: 'EAN13' });
+                } else {
+                    JsBarcode(el, valStr, { ...optsBase, format: 'CODE128' });
+                }
             } catch (err) {
-                console.warn('Erro ao renderizar código de barras para impressão', err);
+                try {
+                    JsBarcode(el, valStr, { ...optsBase, format: 'CODE128' });
+                } catch (e2) {
+                    console.warn('Erro ao renderizar código de barras para impressão', e2);
+                }
             }
         }
     });

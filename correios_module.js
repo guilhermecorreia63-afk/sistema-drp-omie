@@ -1575,8 +1575,10 @@ Itens com falha:
         try {
           // 1. Obter Rótulo
           const rotuloBase64 = await obterPdfRotulo(item, btn);
+          let jaContemDanfe = false;
           if (rotuloBase64) {
             const docRotulo = await PDFDocument.load(rotuloBase64);
+            jaContemDanfe = rotuloJaContemDanfe(item, docRotulo);
 
             if (layoutSel === "A4_4") {
               // Layout Folha A4 - 4 por folha (distribuição em quadrantes de 105 x 148.5 mm)
@@ -1603,12 +1605,14 @@ Itens com falha:
             }
           }
 
-          // 2. Obter DANFE Simplificada (ou Declaração) em página separada
-          const danfeBase64 = await obterPdfDanfeOuDeclaracao(item);
-          if (danfeBase64) {
-            const docDanfe = await PDFDocument.load(danfeBase64);
-            const paginasDanfe = await pdfFinal.copyPages(docDanfe, docDanfe.getPageIndices());
-            paginasDanfe.forEach(p => pdfFinal.addPage(p));
+          // 2. Obter DANFE Simplificada (ou Declaração) em página separada (apenas se o rótulo já não incluir)
+          if (!jaContemDanfe) {
+            const danfeBase64 = await obterPdfDanfeOuDeclaracao(item);
+            if (danfeBase64) {
+              const docDanfe = await PDFDocument.load(danfeBase64);
+              const paginasDanfe = await pdfFinal.copyPages(docDanfe, docDanfe.getPageIndices());
+              paginasDanfe.forEach(p => pdfFinal.addPage(p));
+            }
           }
 
           itensComSucesso.push(item);
@@ -1862,17 +1866,21 @@ function initArquivoTab() {
 
           try {
             const rotuloBase64 = await obterPdfRotulo(item, btnReimprimirSel);
+            let jaContemDanfe = false;
             if (rotuloBase64) {
               const docRotulo = await PDFDocument.load(rotuloBase64);
+              jaContemDanfe = rotuloJaContemDanfe(item, docRotulo);
               const paginasRotulo = await pdfFinal.copyPages(docRotulo, docRotulo.getPageIndices());
               paginasRotulo.forEach(p => pdfFinal.addPage(p));
             }
 
-            const danfeBase64 = await obterPdfDanfeOuDeclaracao(item);
-            if (danfeBase64) {
-              const docDanfe = await PDFDocument.load(danfeBase64);
-              const paginasDanfe = await pdfFinal.copyPages(docDanfe, docDanfe.getPageIndices());
-              paginasDanfe.forEach(p => pdfFinal.addPage(p));
+            if (!jaContemDanfe) {
+              const danfeBase64 = await obterPdfDanfeOuDeclaracao(item);
+              if (danfeBase64) {
+                const docDanfe = await PDFDocument.load(danfeBase64);
+                const paginasDanfe = await pdfFinal.copyPages(docDanfe, docDanfe.getPageIndices());
+                paginasDanfe.forEach(p => pdfFinal.addPage(p));
+              }
             }
 
             gerouAlgum = true;
@@ -2137,9 +2145,7 @@ async function reimprimirDocumentosObjetoArquivo(idx, btnElement = null) {
     let jaContemDanfe = false;
     if (rotuloBase64) {
       const docRotulo = await PDFDocument.load(rotuloBase64);
-      if (docRotulo.getPageCount() > 1) {
-        jaContemDanfe = true;
-      }
+      jaContemDanfe = rotuloJaContemDanfe(item, docRotulo);
       const paginasRotulo = await pdfItem.copyPages(docRotulo, docRotulo.getPageIndices());
       paginasRotulo.forEach(p => pdfItem.addPage(p));
     }
@@ -2603,6 +2609,14 @@ async function obterPdfDanfeOuDeclaracao(item) {
   return base64ArrayBuffer(bytes);
 }
 
+function rotuloJaContemDanfe(item, docRotulo) {
+  if (docRotulo && docRotulo.getPageCount() > 1) return true;
+  const serv = String(item?.servico || "").toUpperCase();
+  const idPre = String(item?.idPrePostagem || "");
+  const obj = String(item?.objeto || "").toUpperCase();
+  return serv.includes("TOTAL") || serv === "EXP" || serv === "STD" || idPre.startsWith("TOTAL_EXPRESS_") || obj.startsWith("TX");
+}
+
 async function imprimirDocumentosObjeto(idx, btnElement = null) {
   const item = etiquetasGeradas[idx];
   if (!item) return;
@@ -2618,9 +2632,7 @@ async function imprimirDocumentosObjeto(idx, btnElement = null) {
     let jaContemDanfe = false;
     if (rotuloBase64) {
       const docRotulo = await PDFDocument.load(rotuloBase64);
-      if (docRotulo.getPageCount() > 1) {
-        jaContemDanfe = true;
-      }
+      jaContemDanfe = rotuloJaContemDanfe(item, docRotulo);
       const paginasRotulo = await pdfItem.copyPages(docRotulo, docRotulo.getPageIndices());
       paginasRotulo.forEach(p => pdfItem.addPage(p));
     }

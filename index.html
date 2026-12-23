@@ -2840,7 +2840,19 @@
                         </div>
 
                         <!-- Ações Globais de Emissão -->
-                        <div style="display: flex; gap: 10px; align-items: center;">
+                        <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+                            <div style="display: flex; align-items: center; gap: 6px; background: rgba(15, 23, 42, 0.7); padding: 4px 10px; border-radius: 6px; border: 1px solid #334155;">
+                                <label for="etq-tipo-layout" style="font-size: 0.78rem; color: #94a3b8; font-weight: 600;">Tipo:</label>
+                                <select id="etq-tipo-layout" class="form-control" style="padding: 3px 8px; font-size: 0.82rem; background: #0f172a; color: #f8fafc; border: 1px solid #475569;">
+                                    <option value="FRACIONADO" selected>🏷️ Fracionado (Unitário)</option>
+                                    <option value="DEP_1">📦 Depósito 1 (Caixa / Pacote)</option>
+                                    <option value="DEP_2">📦 Depósito 2 (Caixa / Pacote)</option>
+                                </select>
+                                <div id="etq-box-qtd-caixa" style="display: none; align-items: center; gap: 5px; margin-left: 4px;">
+                                    <label for="etq-qtd-por-caixa" style="font-size: 0.78rem; color: #fbbf24; font-weight: 700;">Qtd/Cx:</label>
+                                    <input type="number" id="etq-qtd-por-caixa" min="1" value="50" style="width: 62px; text-align: center; padding: 3px 5px; border-radius: 4px; border: 1px solid #f59e0b; background: #0f172a; color: #fbbf24; font-weight: 700; font-size: 0.85rem;">
+                                </div>
+                            </div>
                             <button id="btn-etq-previa-modal" class="btn btn-secondary" style="border-color: #38bdf8; color: #38bdf8;">
                                 <i class="fa-solid fa-eye"></i> Prévia em Tela
                             </button>
@@ -4424,8 +4436,8 @@
                         <div class="form-group">
                             <label><b>Destino:</b></label>
                             <select id="transf-destino" class="form-control" required>
-                                <option value="FRACIONADO" selected>Fracionado (Picking)</option>
-                                <option value="DEP_1">Depósito 1</option>
+                                <option value="DEP_1" selected>Depósito 1</option>
+                                <option value="FRACIONADO">Fracionado (Picking)</option>
                                 <option value="DEP_2">Depósito 2</option>
                             </select>
                         </div>

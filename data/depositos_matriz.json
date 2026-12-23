@@ -1,177 +1,4382 @@
 {
-  "000135": {
-    "fracionado": 67,
-    "deposito_1": 540,
+  "008594": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 3069
+  },
+  "PRD00876": {
+    "fracionado": 270,
+    "deposito_1": 269,
     "deposito_2": 0
+  },
+  "PRD00385": {
+    "fracionado": 30,
+    "deposito_1": 268,
+    "deposito_2": 0
+  },
+  "000505": {
+    "fracionado": 4,
+    "deposito_1": 5245,
+    "deposito_2": 0
+  },
+  "002495": {
+    "fracionado": 17,
+    "deposito_1": 312,
+    "deposito_2": 510
+  },
+  "010476": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 111
+  },
+  "000566": {
+    "fracionado": 10,
+    "deposito_1": 137,
+    "deposito_2": 6228
+  },
+  "PRD00225": {
+    "fracionado": 13,
+    "deposito_1": 664,
+    "deposito_2": 0
+  },
+  "PRD00855": {
+    "fracionado": 22,
+    "deposito_1": 631,
+    "deposito_2": 0
+  },
+  "002077": {
+    "fracionado": 118,
+    "deposito_1": 508,
+    "deposito_2": 0
+  },
+  "PRD00004": {
+    "fracionado": 0,
+    "deposito_1": 8184,
+    "deposito_2": 0
+  },
+  "PRD00450": {
+    "fracionado": 1875,
+    "deposito_1": 1875,
+    "deposito_2": 0
+  },
+  "PRD00856": {
+    "fracionado": 3,
+    "deposito_1": 939,
+    "deposito_2": 0
+  },
+  "PRD00262": {
+    "fracionado": 22,
+    "deposito_1": 289,
+    "deposito_2": 0
+  },
+  "004483": {
+    "fracionado": 32,
+    "deposito_1": 673,
+    "deposito_2": 0
+  },
+  "009637": {
+    "fracionado": 30,
+    "deposito_1": 30,
+    "deposito_2": 0
+  },
+  "PRD00452": {
+    "fracionado": 1579,
+    "deposito_1": 1579,
+    "deposito_2": 0
+  },
+  "PRD00634": {
+    "fracionado": 3,
+    "deposito_1": 3,
+    "deposito_2": 0
+  },
+  "PRD00382": {
+    "fracionado": 24,
+    "deposito_1": 82,
+    "deposito_2": 0
+  },
+  "PRD00122": {
+    "fracionado": 47,
+    "deposito_1": 221,
+    "deposito_2": 160
+  },
+  "PRD00112": {
+    "fracionado": 23,
+    "deposito_1": 272,
+    "deposito_2": 1575
+  },
+  "PRD00451": {
+    "fracionado": 1392,
+    "deposito_1": 1392,
+    "deposito_2": 0
+  },
+  "PRD00020": {
+    "fracionado": 29,
+    "deposito_1": 137,
+    "deposito_2": 1254
+  },
+  "010327": {
+    "fracionado": 18,
+    "deposito_1": 358,
+    "deposito_2": 0
+  },
+  "000511": {
+    "fracionado": 44,
+    "deposito_1": 73,
+    "deposito_2": 0
+  },
+  "002769": {
+    "fracionado": 11,
+    "deposito_1": 11,
+    "deposito_2": 0
+  },
+  "008827": {
+    "fracionado": 66,
+    "deposito_1": 980,
+    "deposito_2": 0
+  },
+  "002767": {
+    "fracionado": 19,
+    "deposito_1": 17,
+    "deposito_2": 0
+  },
+  "PRD00532": {
+    "fracionado": 10,
+    "deposito_1": 1644,
+    "deposito_2": 0
+  },
+  "010252": {
+    "fracionado": 16,
+    "deposito_1": 44,
+    "deposito_2": 640
+  },
+  "PRD00337": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 1
   },
   "002853": {
-    "fracionado": 61,
-    "deposito_1": 240,
+    "fracionado": 13,
+    "deposito_1": 153,
     "deposito_2": 0
+  },
+  "010580": {
+    "fracionado": 128,
+    "deposito_1": 128,
+    "deposito_2": 0
+  },
+  "003959": {
+    "fracionado": 21,
+    "deposito_1": 21,
+    "deposito_2": 0
+  },
+  "007153": {
+    "fracionado": 11,
+    "deposito_1": 691,
+    "deposito_2": 150
+  },
+  "000547": {
+    "fracionado": 9,
+    "deposito_1": 83,
+    "deposito_2": 360
+  },
+  "P6125-05": {
+    "fracionado": 897,
+    "deposito_1": 897,
+    "deposito_2": 0
+  },
+  "002710": {
+    "fracionado": 36,
+    "deposito_1": 215,
+    "deposito_2": 0
+  },
+  "P6125-06": {
+    "fracionado": 898,
+    "deposito_1": 898,
+    "deposito_2": 0
+  },
+  "001238": {
+    "fracionado": 33,
+    "deposito_1": 33,
+    "deposito_2": 0
+  },
+  "002038": {
+    "fracionado": 21,
+    "deposito_1": 18,
+    "deposito_2": 0
+  },
+  "010563": {
+    "fracionado": 9,
+    "deposito_1": 227,
+    "deposito_2": 506
+  },
+  "008310": {
+    "fracionado": 11,
+    "deposito_1": 81,
+    "deposito_2": 0
+  },
+  "PRD00609": {
+    "fracionado": 102,
+    "deposito_1": 1591,
+    "deposito_2": 0
+  },
+  "007723": {
+    "fracionado": 49,
+    "deposito_1": 789,
+    "deposito_2": 600
+  },
+  "P6125-02": {
+    "fracionado": 766,
+    "deposito_1": 766,
+    "deposito_2": 0
+  },
+  "P6125-03": {
+    "fracionado": 777,
+    "deposito_1": 777,
+    "deposito_2": 0
+  },
+  "000156": {
+    "fracionado": 10,
+    "deposito_1": 7,
+    "deposito_2": 0
+  },
+  "000507": {
+    "fracionado": 49,
+    "deposito_1": 676,
+    "deposito_2": 0
+  },
+  "010328": {
+    "fracionado": 15,
+    "deposito_1": 533,
+    "deposito_2": 0
+  },
+  "002914": {
+    "fracionado": 8,
+    "deposito_1": 7,
+    "deposito_2": 0
+  },
+  "003707": {
+    "fracionado": 48,
+    "deposito_1": 346,
+    "deposito_2": 0
+  },
+  "PRD00338": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 18
+  },
+  "009624": {
+    "fracionado": 1,
+    "deposito_1": 212,
+    "deposito_2": 442
+  },
+  "PRD00109": {
+    "fracionado": 10,
+    "deposito_1": 166,
+    "deposito_2": 0
+  },
+  "PRD00306": {
+    "fracionado": 37,
+    "deposito_1": 677,
+    "deposito_2": 0
+  },
+  "000204": {
+    "fracionado": 9,
+    "deposito_1": 9,
+    "deposito_2": 0
+  },
+  "008309": {
+    "fracionado": 52,
+    "deposito_1": 752,
+    "deposito_2": 0
+  },
+  "000136": {
+    "fracionado": 27,
+    "deposito_1": 1055,
+    "deposito_2": 0
+  },
+  "P6125-04": {
+    "fracionado": 635,
+    "deposito_1": 635,
+    "deposito_2": 0
+  },
+  "004332": {
+    "fracionado": 32,
+    "deposito_1": 82,
+    "deposito_2": 0
+  },
+  "PRD00359": {
+    "fracionado": 49,
+    "deposito_1": 2336,
+    "deposito_2": 0
+  },
+  "007918": {
+    "fracionado": 15,
+    "deposito_1": 143,
+    "deposito_2": 0
+  },
+  "PRD00043": {
+    "fracionado": 5,
+    "deposito_1": 247,
+    "deposito_2": 0
+  },
+  "PRD00898": {
+    "fracionado": 14,
+    "deposito_1": 12,
+    "deposito_2": 0
+  },
+  "PRD00641": {
+    "fracionado": 22,
+    "deposito_1": 646,
+    "deposito_2": 0
+  },
+  "PRD00270": {
+    "fracionado": 0,
+    "deposito_1": 40,
+    "deposito_2": 0
+  },
+  "PRD00106": {
+    "fracionado": 19,
+    "deposito_1": 17,
+    "deposito_2": 0
+  },
+  "010326": {
+    "fracionado": 6,
+    "deposito_1": 36,
+    "deposito_2": 0
+  },
+  "PRD00334": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 12
+  },
+  "009410": {
+    "fracionado": 17,
+    "deposito_1": 17,
+    "deposito_2": 0
+  },
+  "PRD00387": {
+    "fracionado": 20,
+    "deposito_1": 205,
+    "deposito_2": 0
+  },
+  "009545": {
+    "fracionado": 16,
+    "deposito_1": 16,
+    "deposito_2": 0
+  },
+  "010093": {
+    "fracionado": 19,
+    "deposito_1": 176,
+    "deposito_2": 272
+  },
+  "005704": {
+    "fracionado": 4,
+    "deposito_1": 4,
+    "deposito_2": 0
+  },
+  "009433": {
+    "fracionado": 12,
+    "deposito_1": 11,
+    "deposito_2": 0
+  },
+  "PRD00640": {
+    "fracionado": 47,
+    "deposito_1": 776,
+    "deposito_2": 0
+  },
+  "005573": {
+    "fracionado": 7,
+    "deposito_1": 7,
+    "deposito_2": 0
+  },
+  "006433": {
+    "fracionado": 9,
+    "deposito_1": 25,
+    "deposito_2": 0
+  },
+  "000205": {
+    "fracionado": 1,
+    "deposito_1": 1,
+    "deposito_2": 0
+  },
+  "000135": {
+    "fracionado": 11,
+    "deposito_1": 171,
+    "deposito_2": 0
+  },
+  "PRD00041": {
+    "fracionado": 7,
+    "deposito_1": 320,
+    "deposito_2": 0
+  },
+  "008771": {
+    "fracionado": 25,
+    "deposito_1": 25,
+    "deposito_2": 0
+  },
+  "005267": {
+    "fracionado": 13,
+    "deposito_1": 13,
+    "deposito_2": 0
+  },
+  "P6125-07": {
+    "fracionado": 420,
+    "deposito_1": 420,
+    "deposito_2": 0
+  },
+  "008612": {
+    "fracionado": 1,
+    "deposito_1": 1,
+    "deposito_2": 0
+  },
+  "007378": {
+    "fracionado": 6,
+    "deposito_1": 26,
+    "deposito_2": 0
+  },
+  "PRD00268": {
+    "fracionado": 8,
+    "deposito_1": 8,
+    "deposito_2": 0
+  },
+  "001212": {
+    "fracionado": 6,
+    "deposito_1": 4,
+    "deposito_2": 0
+  },
+  "001151": {
+    "fracionado": 7,
+    "deposito_1": 7,
+    "deposito_2": 0
+  },
+  "009421": {
+    "fracionado": 15,
+    "deposito_1": 13,
+    "deposito_2": 0
+  },
+  "010369": {
+    "fracionado": 12,
+    "deposito_1": 140,
+    "deposito_2": 2282
+  },
+  "000541": {
+    "fracionado": 31,
+    "deposito_1": 1455,
+    "deposito_2": 0
+  },
+  "PRD00412": {
+    "fracionado": 21,
+    "deposito_1": 19,
+    "deposito_2": 0
+  },
+  "PRD00411": {
+    "fracionado": 8,
+    "deposito_1": 135,
+    "deposito_2": 0
+  },
+  "PRD00335": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 12
+  },
+  "000524": {
+    "fracionado": 32,
+    "deposito_1": 201,
+    "deposito_2": 0
+  },
+  "PRD00524": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 9
   },
   "003251": {
+    "fracionado": 14,
+    "deposito_1": 454,
+    "deposito_2": 0
+  },
+  "008623": {
+    "fracionado": 42,
+    "deposito_1": 42,
+    "deposito_2": 0
+  },
+  "PRD00438": {
+    "fracionado": 0,
+    "deposito_1": 380,
+    "deposito_2": 0
+  },
+  "000564": {
+    "fracionado": 34,
+    "deposito_1": 188,
+    "deposito_2": 400
+  },
+  "000203": {
+    "fracionado": 4,
+    "deposito_1": 4,
+    "deposito_2": 0
+  },
+  "010154": {
+    "fracionado": 37,
+    "deposito_1": 318,
+    "deposito_2": 0
+  },
+  "010616": {
+    "fracionado": 2,
+    "deposito_1": 27,
+    "deposito_2": 200
+  },
+  "010614": {
+    "fracionado": 5,
+    "deposito_1": 4,
+    "deposito_2": 40
+  },
+  "010622": {
+    "fracionado": 1,
+    "deposito_1": 134,
+    "deposito_2": 0
+  },
+  "008775": {
+    "fracionado": 26,
+    "deposito_1": 25,
+    "deposito_2": 0
+  },
+  "006601": {
+    "fracionado": 11,
+    "deposito_1": 11,
+    "deposito_2": 0
+  },
+  "009434": {
+    "fracionado": 26,
+    "deposito_1": 26,
+    "deposito_2": 0
+  },
+  "006644": {
+    "fracionado": 21,
+    "deposito_1": 200,
+    "deposito_2": 0
+  },
+  "000158": {
+    "fracionado": 7,
+    "deposito_1": 12,
+    "deposito_2": 0
+  },
+  "002770": {
+    "fracionado": 17,
+    "deposito_1": 16,
+    "deposito_2": 0
+  },
+  "010325": {
+    "fracionado": 14,
+    "deposito_1": 131,
+    "deposito_2": 0
+  },
+  "002046": {
+    "fracionado": 5,
+    "deposito_1": 2,
+    "deposito_2": 0
+  },
+  "010324": {
+    "fracionado": 5,
+    "deposito_1": 222,
+    "deposito_2": 0
+  },
+  "004217": {
+    "fracionado": 35,
+    "deposito_1": 156,
+    "deposito_2": 0
+  },
+  "008042": {
+    "fracionado": 20,
+    "deposito_1": 199,
+    "deposito_2": 0
+  },
+  "000556": {
+    "fracionado": 55,
+    "deposito_1": 53,
+    "deposito_2": 0
+  },
+  "002978": {
+    "fracionado": 39,
+    "deposito_1": 99,
+    "deposito_2": 0
+  },
+  "006437": {
+    "fracionado": 63,
+    "deposito_1": 302,
+    "deposito_2": 0
+  },
+  "PRD00027": {
     "fracionado": 0,
     "deposito_1": 0,
-    "deposito_2": 11
+    "deposito_2": 8
   },
-  "003236": {
+  "PRD00051": {
     "fracionado": 0,
-    "deposito_1": 0,
-    "deposito_2": 99
+    "deposito_1": 36,
+    "deposito_2": 808
   },
-  "000561": {
-    "fracionado": 0,
-    "deposito_1": 0,
-    "deposito_2": 39
+  "PRD00579": {
+    "fracionado": 41,
+    "deposito_1": 1100,
+    "deposito_2": 0
   },
-  "010031": {
+  "009236": {
+    "fracionado": 2,
+    "deposito_1": 2,
+    "deposito_2": 0
+  },
+  "PRD00436": {
     "fracionado": 0,
+    "deposito_1": 426,
+    "deposito_2": 0
+  },
+  "008742": {
+    "fracionado": 30,
+    "deposito_1": 210,
+    "deposito_2": 0
+  },
+  "008693": {
+    "fracionado": 32,
+    "deposito_1": 891,
+    "deposito_2": 0
+  },
+  "PRD00416": {
+    "fracionado": 2,
+    "deposito_1": 407,
+    "deposito_2": 0
+  },
+  "008694": {
+    "fracionado": 61,
+    "deposito_1": 1103,
+    "deposito_2": 0
+  },
+  "006091": {
+    "fracionado": 13,
+    "deposito_1": 365,
+    "deposito_2": 3608
+  },
+  "007449": {
+    "fracionado": 2,
     "deposito_1": 0,
     "deposito_2": 0
+  },
+  "010095": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 6
+  },
+  "PRD00442": {
+    "fracionado": 15,
+    "deposito_1": 615,
+    "deposito_2": 0
+  },
+  "009629": {
+    "fracionado": 20,
+    "deposito_1": 20,
+    "deposito_2": 0
+  },
+  "002544": {
+    "fracionado": 57,
+    "deposito_1": 57,
+    "deposito_2": 0
+  },
+  "007928": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 40
+  },
+  "PRD00227": {
+    "fracionado": 1,
+    "deposito_1": 442,
+    "deposito_2": 0
+  },
+  "007929": {
+    "fracionado": 172,
+    "deposito_1": 172,
+    "deposito_2": 0
+  },
+  "006910": {
+    "fracionado": 6,
+    "deposito_1": 6,
+    "deposito_2": 0
+  },
+  "002940": {
+    "fracionado": 13,
+    "deposito_1": 13,
+    "deposito_2": 0
+  },
+  "010613": {
+    "fracionado": 2,
+    "deposito_1": 19,
+    "deposito_2": 260
+  },
+  "PRD00048": {
+    "fracionado": 67,
+    "deposito_1": 1023,
+    "deposito_2": 0
+  },
+  "PRD00861": {
+    "fracionado": 13,
+    "deposito_1": 46,
+    "deposito_2": 0
+  },
+  "010256": {
+    "fracionado": 12,
+    "deposito_1": 12,
+    "deposito_2": 0
+  },
+  "005706": {
+    "fracionado": 26,
+    "deposito_1": 62,
+    "deposito_2": 0
+  },
+  "010141": {
+    "fracionado": 3,
+    "deposito_1": 1,
+    "deposito_2": 0
+  },
+  "004262": {
+    "fracionado": 15,
+    "deposito_1": 12,
+    "deposito_2": 0
+  },
+  "008580": {
+    "fracionado": 4,
+    "deposito_1": 2,
+    "deposito_2": 0
+  },
+  "009243": {
+    "fracionado": 6,
+    "deposito_1": 4,
+    "deposito_2": 0
+  },
+  "PRD00108": {
+    "fracionado": 27,
+    "deposito_1": 83,
+    "deposito_2": 0
+  },
+  "PRD00110": {
+    "fracionado": 19,
+    "deposito_1": 120,
+    "deposito_2": 0
+  },
+  "004917": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 4
+  },
+  "010094": {
+    "fracionado": 20,
+    "deposito_1": 20,
+    "deposito_2": 0
+  },
+  "003236": {
+    "fracionado": 74,
+    "deposito_1": 154,
+    "deposito_2": 0
+  },
+  "007510": {
+    "fracionado": 4,
+    "deposito_1": 4,
+    "deposito_2": 0
+  },
+  "002543": {
+    "fracionado": 14,
+    "deposito_1": 14,
+    "deposito_2": 0
+  },
+  "004336": {
+    "fracionado": 8,
+    "deposito_1": 8,
+    "deposito_2": 0
+  },
+  "009630": {
+    "fracionado": 5,
+    "deposito_1": 5,
+    "deposito_2": 0
+  },
+  "PRD00383": {
+    "fracionado": 10,
+    "deposito_1": 139,
+    "deposito_2": 0
+  },
+  "PRD00531": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 5
+  },
+  "008826": {
+    "fracionado": 1,
+    "deposito_1": 1,
+    "deposito_2": 0
+  },
+  "007011": {
+    "fracionado": 53,
+    "deposito_1": 143,
+    "deposito_2": 0
+  },
+  "009247": {
+    "fracionado": 5,
+    "deposito_1": 5,
+    "deposito_2": 0
+  },
+  "010621": {
+    "fracionado": 6,
+    "deposito_1": 447,
+    "deposito_2": 0
+  },
+  "007713": {
+    "fracionado": 3,
+    "deposito_1": 1,
+    "deposito_2": 0
+  },
+  "PRD00463": {
+    "fracionado": 5,
+    "deposito_1": 182,
+    "deposito_2": 0
+  },
+  "009237": {
+    "fracionado": 3,
+    "deposito_1": 3,
+    "deposito_2": 0
+  },
+  "010677": {
+    "fracionado": 27,
+    "deposito_1": 25,
+    "deposito_2": 0
+  },
+  "PRD00009": {
+    "fracionado": 1,
+    "deposito_1": 0,
+    "deposito_2": 0
+  },
+  "000891": {
+    "fracionado": 10,
+    "deposito_1": 8,
+    "deposito_2": 0
+  },
+  "010562": {
+    "fracionado": 29,
+    "deposito_1": 142,
+    "deposito_2": 0
+  },
+  "PRD00044": {
+    "fracionado": 1,
+    "deposito_1": 1,
+    "deposito_2": 0
+  },
+  "009364": {
+    "fracionado": 7,
+    "deposito_1": 5,
+    "deposito_2": 0
+  },
+  "PRD00522": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 9
+  },
+  "PRD00198": {
+    "fracionado": 3,
+    "deposito_1": 3,
+    "deposito_2": 0
+  },
+  "003125": {
+    "fracionado": 15,
+    "deposito_1": 15,
+    "deposito_2": 0
+  },
+  "PRD00068": {
+    "fracionado": 23,
+    "deposito_1": 828,
+    "deposito_2": 1506
+  },
+  "000140": {
+    "fracionado": 4,
+    "deposito_1": 4,
+    "deposito_2": 0
+  },
+  "009308": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 3
+  },
+  "PRD00325": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 4
+  },
+  "001532": {
+    "fracionado": 19,
+    "deposito_1": 83,
+    "deposito_2": 0
+  },
+  "001240": {
+    "fracionado": 2,
+    "deposito_1": 2,
+    "deposito_2": 0
+  },
+  "001533": {
+    "fracionado": 77,
+    "deposito_1": 984,
+    "deposito_2": 0
+  },
+  "009238": {
+    "fracionado": 12,
+    "deposito_1": 12,
+    "deposito_2": 0
+  },
+  "000137": {
+    "fracionado": 113,
+    "deposito_1": 863,
+    "deposito_2": 0
+  },
+  "006090": {
+    "fracionado": 12,
+    "deposito_1": 12,
+    "deposito_2": 0
+  },
+  "007924": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 77
+  },
+  "PRD00549": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 12
+  },
+  "001519": {
+    "fracionado": 13,
+    "deposito_1": 13,
+    "deposito_2": 0
+  },
+  "003544": {
+    "fracionado": 11,
+    "deposito_1": 127,
+    "deposito_2": 100
+  },
+  "PRD00550": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 7
+  },
+  "PRD00127": {
+    "fracionado": 34,
+    "deposito_1": 141,
+    "deposito_2": 0
+  },
+  "PRD00029": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 2
+  },
+  "009420": {
+    "fracionado": 7,
+    "deposito_1": 7,
+    "deposito_2": 0
+  },
+  "007926": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 60
+  },
+  "002768": {
+    "fracionado": 13,
+    "deposito_1": 11,
+    "deposito_2": 0
+  },
+  "PRD00035": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 4
+  },
+  "007147": {
+    "fracionado": 37,
+    "deposito_1": 73,
+    "deposito_2": 0
+  },
+  "PRD00768": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 6
+  },
+  "PRD00769": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 14
+  },
+  "000561": {
+    "fracionado": 1,
+    "deposito_1": 1,
+    "deposito_2": 0
+  },
+  "PRD00329": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 10
+  },
+  "004218": {
+    "fracionado": 6,
+    "deposito_1": 6,
+    "deposito_2": 0
+  },
+  "010371": {
+    "fracionado": 39,
+    "deposito_1": 626,
+    "deposito_2": 0
+  },
+  "010593": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 7
+  },
+  "PRD00128": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 4
+  },
+  "007824": {
+    "fracionado": 8,
+    "deposito_1": 7,
+    "deposito_2": 0
+  },
+  "004010": {
+    "fracionado": 3,
+    "deposito_1": 3,
+    "deposito_2": 0
+  },
+  "002504": {
+    "fracionado": 7,
+    "deposito_1": 7,
+    "deposito_2": 0
+  },
+  "PRD00865": {
+    "fracionado": 1,
+    "deposito_1": 1,
+    "deposito_2": 0
+  },
+  "004264": {
+    "fracionado": 4,
+    "deposito_1": 14,
+    "deposito_2": 0
+  },
+  "009297": {
+    "fracionado": 4,
+    "deposito_1": 4,
+    "deposito_2": 0
+  },
+  "008581": {
+    "fracionado": 23,
+    "deposito_1": 20,
+    "deposito_2": 0
+  },
+  "010058": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 8
+  },
+  "007716": {
+    "fracionado": 7,
+    "deposito_1": 5,
+    "deposito_2": 0
+  },
+  "PRD00528": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 9
+  },
+  "008767": {
+    "fracionado": 20,
+    "deposito_1": 20,
+    "deposito_2": 0
+  },
+  "PRD00863": {
+    "fracionado": 11,
+    "deposito_1": 36,
+    "deposito_2": 0
+  },
+  "010019": {
+    "fracionado": 5,
+    "deposito_1": 266,
+    "deposito_2": 493
+  },
+  "002937": {
+    "fracionado": 15,
+    "deposito_1": 413,
+    "deposito_2": 928
+  },
+  "006913": {
+    "fracionado": 11,
+    "deposito_1": 11,
+    "deposito_2": 0
+  },
+  "009248": {
+    "fracionado": 9,
+    "deposito_1": 9,
+    "deposito_2": 0
+  },
+  "001707": {
+    "fracionado": 12,
+    "deposito_1": 12,
+    "deposito_2": 0
+  },
+  "PRD00527": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 2
+  },
+  "PRD00581": {
+    "fracionado": 29,
+    "deposito_1": 1126,
+    "deposito_2": 0
+  },
+  "005989": {
+    "fracionado": 11,
+    "deposito_1": 11,
+    "deposito_2": 0
+  },
+  "005198": {
+    "fracionado": 6,
+    "deposito_1": 6,
+    "deposito_2": 0
+  },
+  "010059": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 8
+  },
+  "008753": {
+    "fracionado": 45,
+    "deposito_1": 525,
+    "deposito_2": 0
+  },
+  "PRD00440": {
+    "fracionado": 1,
+    "deposito_1": 0,
+    "deposito_2": 0
+  },
+  "007145": {
+    "fracionado": 2,
+    "deposito_1": 1,
+    "deposito_2": 0
+  },
+  "009542": {
+    "fracionado": 15,
+    "deposito_1": 15,
+    "deposito_2": 0
+  },
+  "001210": {
+    "fracionado": 1,
+    "deposito_1": 1,
+    "deposito_2": 0
+  },
+  "003929": {
+    "fracionado": 20,
+    "deposito_1": 20,
+    "deposito_2": 0
+  },
+  "PRD00777": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 2
+  },
+  "PRD00386": {
+    "fracionado": 5,
+    "deposito_1": 238,
+    "deposito_2": 0
+  },
+  "007408": {
+    "fracionado": 26,
+    "deposito_1": 160,
+    "deposito_2": 0
+  },
+  "010560": {
+    "fracionado": 52,
+    "deposito_1": 165,
+    "deposito_2": 0
+  },
+  "008499": {
+    "fracionado": 13,
+    "deposito_1": 13,
+    "deposito_2": 0
+  },
+  "008604": {
+    "fracionado": 33,
+    "deposito_1": 32,
+    "deposito_2": 0
+  },
+  "003032": {
+    "fracionado": 5,
+    "deposito_1": 5,
+    "deposito_2": 0
+  },
+  "008584": {
+    "fracionado": 11,
+    "deposito_1": 11,
+    "deposito_2": 0
+  },
+  "010464": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 10
+  },
+  "010467": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 6
+  },
+  "009244": {
+    "fracionado": 5,
+    "deposito_1": 5,
+    "deposito_2": 0
+  },
+  "009746": {
+    "fracionado": 84,
+    "deposito_1": 114,
+    "deposito_2": 0
+  },
+  "PRD00771": {
+    "fracionado": 19,
+    "deposito_1": 210,
+    "deposito_2": 0
+  },
+  "PRD00674": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 6
+  },
+  "PRD00679": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 3
+  },
+  "009240": {
+    "fracionado": 4,
+    "deposito_1": 4,
+    "deposito_2": 0
+  },
+  "008763": {
+    "fracionado": 32,
+    "deposito_1": 32,
+    "deposito_2": 0
+  },
+  "008770": {
+    "fracionado": 23,
+    "deposito_1": 23,
+    "deposito_2": 0
+  },
+  "009306": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 6
+  },
+  "PRD00793": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 18
+  },
+  "PRD00794": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 8
+  },
+  "010063": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 2
+  },
+  "PRD00032": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 6
+  },
+  "PRD00141": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 2
+  },
+  "002079": {
+    "fracionado": 132,
+    "deposito_1": 131,
+    "deposito_2": 0
+  },
+  "010047": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 5
+  },
+  "PRD00033": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 8
+  },
+  "009233": {
+    "fracionado": 13,
+    "deposito_1": 11,
+    "deposito_2": 0
+  },
+  "PRD00028": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 2
+  },
+  "002454": {
+    "fracionado": 5,
+    "deposito_1": 5,
+    "deposito_2": 0
+  },
+  "PRD00038": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 5
+  },
+  "PRD00348": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 3
+  },
+  "010396": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 3
+  },
+  "008397": {
+    "fracionado": 2,
+    "deposito_1": 2,
+    "deposito_2": 0
+  },
+  "PRD00449": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 3
+  },
+  "PRD00331": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 2
+  },
+  "008145": {
+    "fracionado": 20,
+    "deposito_1": 311,
+    "deposito_2": 0
+  },
+  "001215": {
+    "fracionado": 3,
+    "deposito_1": 3,
+    "deposito_2": 0
+  },
+  "PRD00336": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 8
+  },
+  "PRD00616": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 3
+  },
+  "PRD00077": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 10
+  },
+  "PRD00137": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 18
+  },
+  "001534": {
+    "fracionado": 31,
+    "deposito_1": 1436,
+    "deposito_2": 0
+  },
+  "009544": {
+    "fracionado": 12,
+    "deposito_1": 12,
+    "deposito_2": 0
+  },
+  "008175": {
+    "fracionado": 41,
+    "deposito_1": 161,
+    "deposito_2": 20
+  },
+  "PRD00340": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 2
+  },
+  "PRD00026": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 7
+  },
+  "PRD00330": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 10
+  },
+  "PRD00145": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 3
+  },
+  "010360": {
+    "fracionado": 1,
+    "deposito_1": 1,
+    "deposito_2": 0
+  },
+  "010365": {
+    "fracionado": 6,
+    "deposito_1": 6,
+    "deposito_2": 0
+  },
+  "PRD00130": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 1
+  },
+  "PRD00577": {
+    "fracionado": 23,
+    "deposito_1": 420,
+    "deposito_2": 0
+  },
+  "PRD00332": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 8
+  },
+  "PRD00024": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 7
+  },
+  "PRD00417": {
+    "fracionado": 57,
+    "deposito_1": 520,
+    "deposito_2": 0
+  },
+  "PRD00083": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 5
+  },
+  "PRD00101": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 7
+  },
+  "PRD00102": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 9
+  },
+  "PRD00085": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 2
+  },
+  "PRD00530": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 9
+  },
+  "PRD00599": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 3
+  },
+  "PRD00606": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 6
+  },
+  "PRD00586": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 1
+  },
+  "PRD00588": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 2
+  },
+  "002001": {
+    "fracionado": 11,
+    "deposito_1": 11,
+    "deposito_2": 0
+  },
+  "000038": {
+    "fracionado": 1,
+    "deposito_1": 1,
+    "deposito_2": 0
+  },
+  "PRD00529": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 5
+  },
+  "009241": {
+    "fracionado": 6,
+    "deposito_1": 6,
+    "deposito_2": 0
+  },
+  "PRD00596": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 4
+  },
+  "PRD00862": {
+    "fracionado": 5,
+    "deposito_1": 1,
+    "deposito_2": 0
+  },
+  "007905": {
+    "fracionado": 12,
+    "deposito_1": 12,
+    "deposito_2": 0
+  },
+  "PRD00595": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 4
+  },
+  "008802": {
+    "fracionado": 3,
+    "deposito_1": 3,
+    "deposito_2": 0
+  },
+  "PRD00052": {
+    "fracionado": 5,
+    "deposito_1": 5,
+    "deposito_2": 0
+  },
+  "PRD00512": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 3
+  },
+  "PRD00344": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 10
+  },
+  "007906": {
+    "fracionado": 6,
+    "deposito_1": 6,
+    "deposito_2": 0
+  },
+  "PRD00607": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 6
+  },
+  "PRD00233": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 3
+  },
+  "PRD00100": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 7
+  },
+  "PRD00084": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 7
+  },
+  "PRD00518": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 3
+  },
+  "PRD00261": {
+    "fracionado": 14,
+    "deposito_1": 14,
+    "deposito_2": 0
+  },
+  "007146": {
+    "fracionado": 3,
+    "deposito_1": 3,
+    "deposito_2": 0
+  },
+  "PRD00105": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 6
+  },
+  "002078": {
+    "fracionado": 39,
+    "deposito_1": 39,
+    "deposito_2": 0
+  },
+  "000849": {
+    "fracionado": 6,
+    "deposito_1": 4,
+    "deposito_2": 0
+  },
+  "010477": {
+    "fracionado": 135,
+    "deposito_1": 135,
+    "deposito_2": 0
+  },
+  "PRD00236": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 3
+  },
+  "PRD00240": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 3
+  },
+  "PRD00228": {
+    "fracionado": 30,
+    "deposito_1": 290,
+    "deposito_2": 0
+  },
+  "PRD00770": {
+    "fracionado": 21,
+    "deposito_1": 1305,
+    "deposito_2": 0
+  },
+  "009040": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 5
+  },
+  "PRD00778": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 19
+  },
+  "007533": {
+    "fracionado": 3,
+    "deposito_1": 3,
+    "deposito_2": 0
+  },
+  "PRD00010": {
+    "fracionado": 2,
+    "deposito_1": 2,
+    "deposito_2": 0
+  },
+  "PRD00497": {
+    "fracionado": 204,
+    "deposito_1": 204,
+    "deposito_2": 0
+  },
+  "001343": {
+    "fracionado": 36,
+    "deposito_1": 35,
+    "deposito_2": 0
+  },
+  "002944": {
+    "fracionado": 6,
+    "deposito_1": 5,
+    "deposito_2": 0
+  },
+  "007509": {
+    "fracionado": 7,
+    "deposito_1": 7,
+    "deposito_2": 0
+  },
+  "009298": {
+    "fracionado": 7,
+    "deposito_1": 7,
+    "deposito_2": 0
+  },
+  "007930": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 9
+  },
+  "008768": {
+    "fracionado": 28,
+    "deposito_1": 28,
+    "deposito_2": 0
+  },
+  "008769": {
+    "fracionado": 40,
+    "deposito_1": 40,
+    "deposito_2": 0
+  },
+  "008625": {
+    "fracionado": 30,
+    "deposito_1": 30,
+    "deposito_2": 0
+  },
+  "010067": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 6
+  },
+  "008764": {
+    "fracionado": 12,
+    "deposito_1": 12,
+    "deposito_2": 0
+  },
+  "PRD00059": {
+    "fracionado": 51,
+    "deposito_1": 50,
+    "deposito_2": 0
+  },
+  "PRD00500": {
+    "fracionado": 172,
+    "deposito_1": 172,
+    "deposito_2": 0
+  },
+  "PRD00501": {
+    "fracionado": 11,
+    "deposito_1": 11,
+    "deposito_2": 0
+  },
+  "002501": {
+    "fracionado": 61,
+    "deposito_1": 130,
+    "deposito_2": 0
+  },
+  "003653": {
+    "fracionado": 4,
+    "deposito_1": 3,
+    "deposito_2": 0
+  },
+  "PRD00927": {
+    "fracionado": 8985,
+    "deposito_1": 9775,
+    "deposito_2": 0
+  },
+  "000069": {
+    "fracionado": 7,
+    "deposito_1": 7,
+    "deposito_2": 0
+  },
+  "PRD00008": {
+    "fracionado": 1,
+    "deposito_1": 1,
+    "deposito_2": 0
+  },
+  "PRD00573": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 110
+  },
+  "PRD00012": {
+    "fracionado": 4,
+    "deposito_1": 4,
+    "deposito_2": 0
+  },
+  "001999": {
+    "fracionado": 16,
+    "deposito_1": 16,
+    "deposito_2": 0
+  },
+  "PRD00499": {
+    "fracionado": 192,
+    "deposito_1": 192,
+    "deposito_2": 0
+  },
+  "PRD00496": {
+    "fracionado": 77,
+    "deposito_1": 77,
+    "deposito_2": 0
+  },
+  "009481": {
+    "fracionado": 17,
+    "deposito_1": 17,
+    "deposito_2": 0
+  },
+  "001798": {
+    "fracionado": 43,
+    "deposito_1": 43,
+    "deposito_2": 0
+  },
+  "007156": {
+    "fracionado": 1,
+    "deposito_1": 1,
+    "deposito_2": 0
+  },
+  "008490": {
+    "fracionado": 38,
+    "deposito_1": 38,
+    "deposito_2": 0
+  },
+  "001801": {
+    "fracionado": 27,
+    "deposito_1": 27,
+    "deposito_2": 0
+  },
+  "PRD00877": {
+    "fracionado": 33,
+    "deposito_1": 33,
+    "deposito_2": 0
+  },
+  "000501": {
+    "fracionado": 14,
+    "deposito_1": 14,
+    "deposito_2": 0
+  },
+  "000664": {
+    "fracionado": 4,
+    "deposito_1": 4,
+    "deposito_2": 0
+  },
+  "007128": {
+    "fracionado": 89,
+    "deposito_1": 79,
+    "deposito_2": 0
+  },
+  "PRD00630": {
+    "fracionado": 35,
+    "deposito_1": 321,
+    "deposito_2": 0
+  },
+  "002190": {
+    "fracionado": 14,
+    "deposito_1": 14,
+    "deposito_2": 0
+  },
+  "001922": {
+    "fracionado": 6,
+    "deposito_1": 6,
+    "deposito_2": 0
+  },
+  "000663": {
+    "fracionado": 3,
+    "deposito_1": 3,
+    "deposito_2": 0
+  },
+  "000046": {
+    "fracionado": 2,
+    "deposito_1": 2,
+    "deposito_2": 0
+  },
+  "009557": {
+    "fracionado": 22,
+    "deposito_1": 22,
+    "deposito_2": 0
+  },
+  "006364": {
+    "fracionado": 53,
+    "deposito_1": 284,
+    "deposito_2": 0
+  },
+  "007127": {
+    "fracionado": 41,
+    "deposito_1": 24,
+    "deposito_2": 0
+  },
+  "PRD00493": {
+    "fracionado": 50,
+    "deposito_1": 50,
+    "deposito_2": 0
+  },
+  "002701": {
+    "fracionado": 156,
+    "deposito_1": 156,
+    "deposito_2": 0
+  },
+  "PRD00502": {
+    "fracionado": 204,
+    "deposito_1": 204,
+    "deposito_2": 0
+  },
+  "002249": {
+    "fracionado": 34,
+    "deposito_1": 221,
+    "deposito_2": 0
+  },
+  "PRD00561": {
+    "fracionado": 25,
+    "deposito_1": 2073,
+    "deposito_2": 0
+  },
+  "000579": {
+    "fracionado": 2,
+    "deposito_1": 2,
+    "deposito_2": 0
+  },
+  "007004": {
+    "fracionado": 2,
+    "deposito_1": 2,
+    "deposito_2": 0
+  },
+  "PRD00313": {
+    "fracionado": 78,
+    "deposito_1": 78,
+    "deposito_2": 0
+  },
+  "010472": {
+    "fracionado": 161,
+    "deposito_1": 161,
+    "deposito_2": 0
+  },
+  "010473": {
+    "fracionado": 35,
+    "deposito_1": 35,
+    "deposito_2": 0
+  },
+  "010474": {
+    "fracionado": 14,
+    "deposito_1": 14,
+    "deposito_2": 0
+  },
+  "001998": {
+    "fracionado": 14,
+    "deposito_1": 14,
+    "deposito_2": 0
+  },
+  "008481": {
+    "fracionado": 4,
+    "deposito_1": 4,
+    "deposito_2": 0
+  },
+  "PRD00494": {
+    "fracionado": 48,
+    "deposito_1": 48,
+    "deposito_2": 0
+  },
+  "007126": {
+    "fracionado": 69,
+    "deposito_1": 29,
+    "deposito_2": 0
+  },
+  "PRD00563": {
+    "fracionado": 32,
+    "deposito_1": 2763,
+    "deposito_2": 0
+  },
+  "PRD00899": {
+    "fracionado": 118,
+    "deposito_1": 118,
+    "deposito_2": 0
+  },
+  "008475": {
+    "fracionado": 129,
+    "deposito_1": 129,
+    "deposito_2": 0
+  },
+  "PRD00415": {
+    "fracionado": 25,
+    "deposito_1": 476,
+    "deposito_2": 0
+  },
+  "000004": {
+    "fracionado": 3,
+    "deposito_1": 3,
+    "deposito_2": 0
+  },
+  "000020": {
+    "fracionado": 4,
+    "deposito_1": 4,
+    "deposito_2": 0
+  },
+  "000041": {
+    "fracionado": 1,
+    "deposito_1": 1,
+    "deposito_2": 0
+  },
+  "000054": {
+    "fracionado": 4,
+    "deposito_1": 4,
+    "deposito_2": 0
+  },
+  "000066": {
+    "fracionado": 2,
+    "deposito_1": 2,
+    "deposito_2": 0
+  },
+  "000087": {
+    "fracionado": 7,
+    "deposito_1": 7,
+    "deposito_2": 0
+  },
+  "000088": {
+    "fracionado": 9,
+    "deposito_1": 8,
+    "deposito_2": 0
+  },
+  "000090": {
+    "fracionado": 2,
+    "deposito_1": 0,
+    "deposito_2": 0
+  },
+  "000109": {
+    "fracionado": 2,
+    "deposito_1": 2,
+    "deposito_2": 0
+  },
+  "000110": {
+    "fracionado": 2,
+    "deposito_1": 2,
+    "deposito_2": 0
+  },
+  "000111": {
+    "fracionado": 6,
+    "deposito_1": 6,
+    "deposito_2": 0
+  },
+  "000124": {
+    "fracionado": 1,
+    "deposito_1": 1,
+    "deposito_2": 0
+  },
+  "000201": {
+    "fracionado": 4,
+    "deposito_1": 4,
+    "deposito_2": 0
+  },
+  "000202": {
+    "fracionado": 6,
+    "deposito_1": 6,
+    "deposito_2": 0
+  },
+  "000272": {
+    "fracionado": 2,
+    "deposito_1": 2,
+    "deposito_2": 0
+  },
+  "000275": {
+    "fracionado": 1,
+    "deposito_1": 1,
+    "deposito_2": 0
+  },
+  "000536": {
+    "fracionado": 4,
+    "deposito_1": 4,
+    "deposito_2": 0
+  },
+  "000539": {
+    "fracionado": 6,
+    "deposito_1": 6,
+    "deposito_2": 0
+  },
+  "000540": {
+    "fracionado": 5,
+    "deposito_1": 5,
+    "deposito_2": 0
+  },
+  "000560": {
+    "fracionado": 6,
+    "deposito_1": 5,
+    "deposito_2": 0
+  },
+  "000562": {
+    "fracionado": 1,
+    "deposito_1": 1,
+    "deposito_2": 0
+  },
+  "000577": {
+    "fracionado": 11,
+    "deposito_1": 11,
+    "deposito_2": 0
+  },
+  "000607": {
+    "fracionado": 17,
+    "deposito_1": 17,
+    "deposito_2": 0
+  },
+  "000624": {
+    "fracionado": 3,
+    "deposito_1": 3,
+    "deposito_2": 0
+  },
+  "000627": {
+    "fracionado": 7,
+    "deposito_1": 7,
+    "deposito_2": 0
+  },
+  "000633": {
+    "fracionado": 2,
+    "deposito_1": 2,
+    "deposito_2": 0
+  },
+  "000634": {
+    "fracionado": 3,
+    "deposito_1": 3,
+    "deposito_2": 0
+  },
+  "000639": {
+    "fracionado": 1,
+    "deposito_1": 1,
+    "deposito_2": 0
+  },
+  "000648": {
+    "fracionado": 3,
+    "deposito_1": 3,
+    "deposito_2": 0
+  },
+  "000649": {
+    "fracionado": 2,
+    "deposito_1": 2,
+    "deposito_2": 0
+  },
+  "000650": {
+    "fracionado": 6,
+    "deposito_1": 6,
+    "deposito_2": 0
+  },
+  "000660": {
+    "fracionado": 1,
+    "deposito_1": 1,
+    "deposito_2": 0
+  },
+  "000662": {
+    "fracionado": 14,
+    "deposito_1": 14,
+    "deposito_2": 0
+  },
+  "000678": {
+    "fracionado": 11,
+    "deposito_1": 11,
+    "deposito_2": 0
+  },
+  "000680": {
+    "fracionado": 1,
+    "deposito_1": 1,
+    "deposito_2": 0
+  },
+  "000682": {
+    "fracionado": 1,
+    "deposito_1": 1,
+    "deposito_2": 0
+  },
+  "000685": {
+    "fracionado": 1,
+    "deposito_1": 1,
+    "deposito_2": 0
+  },
+  "001364": {
+    "fracionado": 5,
+    "deposito_1": 5,
+    "deposito_2": 0
+  },
+  "001800": {
+    "fracionado": 25,
+    "deposito_1": 25,
+    "deposito_2": 0
+  },
+  "001919": {
+    "fracionado": 2,
+    "deposito_1": 2,
+    "deposito_2": 0
+  },
+  "001920": {
+    "fracionado": 11,
+    "deposito_1": 11,
+    "deposito_2": 0
+  },
+  "001921": {
+    "fracionado": 1,
+    "deposito_1": 0,
+    "deposito_2": 0
+  },
+  "001926": {
+    "fracionado": 20,
+    "deposito_1": 20,
+    "deposito_2": 0
+  },
+  "001927": {
+    "fracionado": 15,
+    "deposito_1": 15,
+    "deposito_2": 0
+  },
+  "001929": {
+    "fracionado": 4,
+    "deposito_1": 4,
+    "deposito_2": 0
+  },
+  "001930": {
+    "fracionado": 4,
+    "deposito_1": 4,
+    "deposito_2": 0
+  },
+  "001952": {
+    "fracionado": 1,
+    "deposito_1": 0,
+    "deposito_2": 0
+  },
+  "002002": {
+    "fracionado": 5,
+    "deposito_1": 5,
+    "deposito_2": 0
+  },
+  "002040": {
+    "fracionado": 5,
+    "deposito_1": 5,
+    "deposito_2": 0
+  },
+  "002305": {
+    "fracionado": 8,
+    "deposito_1": 7,
+    "deposito_2": 0
+  },
+  "002375": {
+    "fracionado": 7,
+    "deposito_1": 7,
+    "deposito_2": 0
+  },
+  "002376": {
+    "fracionado": 3,
+    "deposito_1": 3,
+    "deposito_2": 0
+  },
+  "002377": {
+    "fracionado": 4,
+    "deposito_1": 4,
+    "deposito_2": 0
+  },
+  "002429": {
+    "fracionado": 2,
+    "deposito_1": 2,
+    "deposito_2": 0
+  },
+  "002451": {
+    "fracionado": 1,
+    "deposito_1": 1,
+    "deposito_2": 0
+  },
+  "002678": {
+    "fracionado": 45,
+    "deposito_1": 45,
+    "deposito_2": 0
+  },
+  "002686": {
+    "fracionado": 10,
+    "deposito_1": 10,
+    "deposito_2": 0
+  },
+  "002714": {
+    "fracionado": 11,
+    "deposito_1": 11,
+    "deposito_2": 0
+  },
+  "002743": {
+    "fracionado": 7,
+    "deposito_1": 7,
+    "deposito_2": 0
+  },
+  "002766": {
+    "fracionado": 15,
+    "deposito_1": 14,
+    "deposito_2": 0
+  },
+  "002886": {
+    "fracionado": 5,
+    "deposito_1": 4,
+    "deposito_2": 0
+  },
+  "003175": {
+    "fracionado": 13,
+    "deposito_1": 13,
+    "deposito_2": 0
+  },
+  "003556": {
+    "fracionado": 2,
+    "deposito_1": 2,
+    "deposito_2": 0
+  },
+  "003900": {
+    "fracionado": 1,
+    "deposito_1": 1,
+    "deposito_2": 0
+  },
+  "003942": {
+    "fracionado": 3,
+    "deposito_1": 3,
+    "deposito_2": 0
+  },
+  "004014": {
+    "fracionado": 2,
+    "deposito_1": 2,
+    "deposito_2": 0
+  },
+  "004281": {
+    "fracionado": 13,
+    "deposito_1": 13,
+    "deposito_2": 0
+  },
+  "004313": {
+    "fracionado": 4,
+    "deposito_1": 4,
+    "deposito_2": 0
+  },
+  "004337": {
+    "fracionado": 13,
+    "deposito_1": 50,
+    "deposito_2": 0
+  },
+  "004338": {
+    "fracionado": 9,
+    "deposito_1": 9,
+    "deposito_2": 0
+  },
+  "004650": {
+    "fracionado": 7,
+    "deposito_1": 7,
+    "deposito_2": 0
+  },
+  "004768": {
+    "fracionado": 6,
+    "deposito_1": 6,
+    "deposito_2": 0
+  },
+  "004884": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 1
+  },
+  "004887": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 5
+  },
+  "004941": {
+    "fracionado": 1,
+    "deposito_1": 1,
+    "deposito_2": 0
+  },
+  "005080": {
+    "fracionado": 6,
+    "deposito_1": 6,
+    "deposito_2": 0
+  },
+  "005576": {
+    "fracionado": 8,
+    "deposito_1": 8,
+    "deposito_2": 0
+  },
+  "006223": {
+    "fracionado": 5,
+    "deposito_1": 4,
+    "deposito_2": 0
+  },
+  "006405": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 1
+  },
+  "006407": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 3
+  },
+  "006911": {
+    "fracionado": 4,
+    "deposito_1": 4,
+    "deposito_2": 0
+  },
+  "006919": {
+    "fracionado": 10,
+    "deposito_1": 9,
+    "deposito_2": 0
+  },
+  "006949": {
+    "fracionado": 1,
+    "deposito_1": 1,
+    "deposito_2": 0
+  },
+  "006999": {
+    "fracionado": 2,
+    "deposito_1": 2,
+    "deposito_2": 0
+  },
+  "007000": {
+    "fracionado": 1,
+    "deposito_1": 1,
+    "deposito_2": 0
+  },
+  "007002": {
+    "fracionado": 2,
+    "deposito_1": 2,
+    "deposito_2": 0
+  },
+  "007003": {
+    "fracionado": 2,
+    "deposito_1": 2,
+    "deposito_2": 0
+  },
+  "007124": {
+    "fracionado": 46,
+    "deposito_1": 11,
+    "deposito_2": 0
+  },
+  "007136": {
+    "fracionado": 5,
+    "deposito_1": 5,
+    "deposito_2": 0
+  },
+  "007143": {
+    "fracionado": 1,
+    "deposito_1": 1,
+    "deposito_2": 0
+  },
+  "007144": {
+    "fracionado": 5,
+    "deposito_1": 5,
+    "deposito_2": 0
+  },
+  "007154": {
+    "fracionado": 4,
+    "deposito_1": 4,
+    "deposito_2": 0
+  },
+  "007158": {
+    "fracionado": 3,
+    "deposito_1": 3,
+    "deposito_2": 0
+  },
+  "007159": {
+    "fracionado": 2,
+    "deposito_1": 2,
+    "deposito_2": 0
+  },
+  "007162": {
+    "fracionado": 4,
+    "deposito_1": 4,
+    "deposito_2": 0
+  },
+  "007163": {
+    "fracionado": 3,
+    "deposito_1": 2,
+    "deposito_2": 0
+  },
+  "007164": {
+    "fracionado": 5,
+    "deposito_1": 5,
+    "deposito_2": 0
+  },
+  "007197": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 2
+  },
+  "007307": {
+    "fracionado": 1,
+    "deposito_1": 1,
+    "deposito_2": 0
+  },
+  "007308": {
+    "fracionado": 2,
+    "deposito_1": 2,
+    "deposito_2": 0
+  },
+  "007309": {
+    "fracionado": 2,
+    "deposito_1": 2,
+    "deposito_2": 0
+  },
+  "007383": {
+    "fracionado": 2,
+    "deposito_1": 2,
+    "deposito_2": 0
+  },
+  "007448": {
+    "fracionado": 10,
+    "deposito_1": 8,
+    "deposito_2": 0
+  },
+  "007456": {
+    "fracionado": 4,
+    "deposito_1": 4,
+    "deposito_2": 0
+  },
+  "007508": {
+    "fracionado": 2,
+    "deposito_1": 2,
+    "deposito_2": 0
+  },
+  "007524": {
+    "fracionado": 1,
+    "deposito_1": 1,
+    "deposito_2": 0
+  },
+  "007652": {
+    "fracionado": 13,
+    "deposito_1": 13,
+    "deposito_2": 0
+  },
+  "007654": {
+    "fracionado": 5,
+    "deposito_1": 5,
+    "deposito_2": 0
+  },
+  "007672": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 7
+  },
+  "007675": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 1
+  },
+  "007715": {
+    "fracionado": 3,
+    "deposito_1": 3,
+    "deposito_2": 0
+  },
+  "007925": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 44
+  },
+  "007927": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 3
+  },
+  "007931": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 23
+  },
+  "007932": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 9
+  },
+  "008143": {
+    "fracionado": 1,
+    "deposito_1": 1,
+    "deposito_2": 0
+  },
+  "008146": {
+    "fracionado": 2,
+    "deposito_1": 2,
+    "deposito_2": 0
+  },
+  "008148": {
+    "fracionado": 1,
+    "deposito_1": 1,
+    "deposito_2": 0
+  },
+  "008149": {
+    "fracionado": 5,
+    "deposito_1": 5,
+    "deposito_2": 0
+  },
+  "008216": {
+    "fracionado": 2,
+    "deposito_1": 2,
+    "deposito_2": 0
+  },
+  "008217": {
+    "fracionado": 2,
+    "deposito_1": 2,
+    "deposito_2": 0
+  },
+  "008218": {
+    "fracionado": 2,
+    "deposito_1": 2,
+    "deposito_2": 0
+  },
+  "008272": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 1
+  },
+  "008324": {
+    "fracionado": 13,
+    "deposito_1": 13,
+    "deposito_2": 0
+  },
+  "008378": {
+    "fracionado": 13,
+    "deposito_1": 13,
+    "deposito_2": 0
+  },
+  "008394": {
+    "fracionado": 3,
+    "deposito_1": 3,
+    "deposito_2": 0
+  },
+  "008472": {
+    "fracionado": 22,
+    "deposito_1": 22,
+    "deposito_2": 0
+  },
+  "008496": {
+    "fracionado": 2,
+    "deposito_1": 2,
+    "deposito_2": 0
+  },
+  "008498": {
+    "fracionado": 31,
+    "deposito_1": 31,
+    "deposito_2": 0
+  },
+  "008500": {
+    "fracionado": 10,
+    "deposito_1": 10,
+    "deposito_2": 0
+  },
+  "008501": {
+    "fracionado": 8,
+    "deposito_1": 8,
+    "deposito_2": 0
+  },
+  "008502": {
+    "fracionado": 20,
+    "deposito_1": 20,
+    "deposito_2": 0
+  },
+  "008509": {
+    "fracionado": 14,
+    "deposito_1": 14,
+    "deposito_2": 0
+  },
+  "008510": {
+    "fracionado": 16,
+    "deposito_1": 16,
+    "deposito_2": 0
+  },
+  "008511": {
+    "fracionado": 1,
+    "deposito_1": 1,
+    "deposito_2": 0
+  },
+  "008512": {
+    "fracionado": 2,
+    "deposito_1": 2,
+    "deposito_2": 0
+  },
+  "008513": {
+    "fracionado": 1,
+    "deposito_1": 1,
+    "deposito_2": 0
+  },
+  "008514": {
+    "fracionado": 10,
+    "deposito_1": 10,
+    "deposito_2": 0
+  },
+  "008582": {
+    "fracionado": 6,
+    "deposito_1": 6,
+    "deposito_2": 0
+  },
+  "008583": {
+    "fracionado": 4,
+    "deposito_1": 2,
+    "deposito_2": 0
+  },
+  "008710": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 1
+  },
+  "008765": {
+    "fracionado": 35,
+    "deposito_1": 34,
+    "deposito_2": 0
+  },
+  "008766": {
+    "fracionado": 14,
+    "deposito_1": 12,
+    "deposito_2": 0
+  },
+  "008772": {
+    "fracionado": 6,
+    "deposito_1": 6,
+    "deposito_2": 0
+  },
+  "008773": {
+    "fracionado": 36,
+    "deposito_1": 36,
+    "deposito_2": 0
+  },
+  "008774": {
+    "fracionado": 22,
+    "deposito_1": 22,
+    "deposito_2": 0
+  },
+  "008776": {
+    "fracionado": 42,
+    "deposito_1": 42,
+    "deposito_2": 0
+  },
+  "008777": {
+    "fracionado": 37,
+    "deposito_1": 37,
+    "deposito_2": 0
+  },
+  "008778": {
+    "fracionado": 27,
+    "deposito_1": 27,
+    "deposito_2": 0
+  },
+  "008818": {
+    "fracionado": 2,
+    "deposito_1": 2,
+    "deposito_2": 0
+  },
+  "008825": {
+    "fracionado": 4,
+    "deposito_1": 4,
+    "deposito_2": 0
+  },
+  "008858": {
+    "fracionado": 1,
+    "deposito_1": 1,
+    "deposito_2": 0
+  },
+  "008898": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 1
+  },
+  "008906": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 2
+  },
+  "008976": {
+    "fracionado": 5,
+    "deposito_1": 5,
+    "deposito_2": 0
+  },
+  "009035": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 4
+  },
+  "009036": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 2
   },
   "009038": {
     "fracionado": 0,
     "deposito_1": 0,
+    "deposito_2": 1
+  },
+  "009039": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 2
+  },
+  "009041": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 1
+  },
+  "009242": {
+    "fracionado": 16,
+    "deposito_1": 16,
     "deposito_2": 0
   },
-  "000566": {
-    "fracionado": 0,
-    "deposito_1": 0,
-    "deposito_2": 6714
-  },
-  "PRD00051": {
-    "fracionado": 0,
-    "deposito_1": 0,
-    "deposito_2": 844
-  },
-  "006091": {
-    "fracionado": 0,
-    "deposito_1": 0,
-    "deposito_2": 4048
-  },
-  "010252": {
-    "fracionado": 0,
-    "deposito_1": 0,
-    "deposito_2": 640
-  },
-  "PRD00068": {
-    "fracionado": 0,
-    "deposito_1": 0,
-    "deposito_2": 1641
-  },
-  "PRD00112": {
-    "fracionado": 0,
-    "deposito_1": 0,
-    "deposito_2": 1450
-  },
-  "010093": {
-    "fracionado": 0,
-    "deposito_1": 0,
-    "deposito_2": 272
-  },
-  "010369": {
-    "fracionado": 0,
-    "deposito_1": 0,
-    "deposito_2": 2324
-  },
-  "009624": {
-    "fracionado": 0,
-    "deposito_1": 0,
-    "deposito_2": 850
-  },
-  "010616": {
-    "fracionado": 0,
-    "deposito_1": 0,
-    "deposito_2": 240
-  },
-  "010613": {
-    "fracionado": 0,
-    "deposito_1": 0,
-    "deposito_2": 260
-  },
-  "010614": {
-    "fracionado": 0,
-    "deposito_1": 0,
-    "deposito_2": 80
-  },
-  "002495": {
-    "fracionado": 0,
-    "deposito_1": 0,
-    "deposito_2": 810
-  },
-  "010019": {
-    "fracionado": 33,
-    "deposito_1": 265,
-    "deposito_2": 493
-  },
-  "000547": {
-    "fracionado": 7,
-    "deposito_1": 373,
-    "deposito_2": 360
-  },
-  "PRD00020": {
-    "fracionado": 0,
-    "deposito_1": 0,
-    "deposito_2": 1254
-  },
-  "002937": {
-    "fracionado": 0,
-    "deposito_1": 0,
-    "deposito_2": 928
-  },
-  "001534": {
-    "fracionado": 46,
-    "deposito_1": 1456,
+  "009245": {
+    "fracionado": 2,
+    "deposito_1": 2,
     "deposito_2": 0
   },
-  "004332": {
-    "fracionado": 23,
-    "deposito_1": 255,
+  "009249": {
+    "fracionado": 5,
+    "deposito_1": 5,
     "deposito_2": 0
   },
-  "PRD00641": {
-    "fracionado": 35,
-    "deposito_1": 740,
+  "009283": {
+    "fracionado": 9,
+    "deposito_1": 9,
     "deposito_2": 0
   },
-  "PRD00770": {
-    "fracionado": 51,
+  "009300": {
+    "fracionado": 2,
+    "deposito_1": 1,
+    "deposito_2": 0
+  },
+  "009307": {
+    "fracionado": 0,
     "deposito_1": 0,
-    "deposito_2": 0
+    "deposito_2": 1
   },
-  "PRD00048": {
+  "009391": {
     "fracionado": 45,
-    "deposito_1": 1024,
+    "deposito_1": 45,
+    "deposito_2": 0
+  },
+  "009393": {
+    "fracionado": 20,
+    "deposito_1": 20,
+    "deposito_2": 0
+  },
+  "009394": {
+    "fracionado": 3,
+    "deposito_1": 3,
+    "deposito_2": 0
+  },
+  "009408": {
+    "fracionado": 3,
+    "deposito_1": 3,
+    "deposito_2": 0
+  },
+  "009409": {
+    "fracionado": 3,
+    "deposito_1": 3,
+    "deposito_2": 0
+  },
+  "009412": {
+    "fracionado": 5,
+    "deposito_1": 3,
+    "deposito_2": 0
+  },
+  "009422": {
+    "fracionado": 9,
+    "deposito_1": 9,
+    "deposito_2": 0
+  },
+  "009423": {
+    "fracionado": 16,
+    "deposito_1": 16,
+    "deposito_2": 0
+  },
+  "009424": {
+    "fracionado": 9,
+    "deposito_1": 8,
+    "deposito_2": 0
+  },
+  "009426": {
+    "fracionado": 6,
+    "deposito_1": 5,
+    "deposito_2": 0
+  },
+  "009427": {
+    "fracionado": 8,
+    "deposito_1": 8,
+    "deposito_2": 0
+  },
+  "009428": {
+    "fracionado": 6,
+    "deposito_1": 6,
+    "deposito_2": 0
+  },
+  "009429": {
+    "fracionado": 2,
+    "deposito_1": 0,
+    "deposito_2": 0
+  },
+  "009430": {
+    "fracionado": 15,
+    "deposito_1": 15,
+    "deposito_2": 0
+  },
+  "009431": {
+    "fracionado": 12,
+    "deposito_1": 12,
+    "deposito_2": 0
+  },
+  "009432": {
+    "fracionado": 8,
+    "deposito_1": 8,
+    "deposito_2": 0
+  },
+  "009540": {
+    "fracionado": 5,
+    "deposito_1": 5,
+    "deposito_2": 0
+  },
+  "009541": {
+    "fracionado": 1,
+    "deposito_1": 1,
+    "deposito_2": 0
+  },
+  "009543": {
+    "fracionado": 8,
+    "deposito_1": 8,
+    "deposito_2": 0
+  },
+  "009546": {
+    "fracionado": 3,
+    "deposito_1": 3,
+    "deposito_2": 0
+  },
+  "009547": {
+    "fracionado": 5,
+    "deposito_1": 5,
+    "deposito_2": 0
+  },
+  "009556": {
+    "fracionado": 14,
+    "deposito_1": 14,
+    "deposito_2": 0
+  },
+  "009605": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 19
+  },
+  "009631": {
+    "fracionado": 1,
+    "deposito_1": 1,
+    "deposito_2": 0
+  },
+  "009633": {
+    "fracionado": 3,
+    "deposito_1": 3,
+    "deposito_2": 0
+  },
+  "009634": {
+    "fracionado": 1,
+    "deposito_1": 1,
+    "deposito_2": 0
+  },
+  "009635": {
+    "fracionado": 12,
+    "deposito_1": 11,
+    "deposito_2": 0
+  },
+  "009636": {
+    "fracionado": 2,
+    "deposito_1": 2,
+    "deposito_2": 0
+  },
+  "009670": {
+    "fracionado": 16,
+    "deposito_1": 16,
+    "deposito_2": 0
+  },
+  "009690": {
+    "fracionado": 6,
+    "deposito_1": 6,
+    "deposito_2": 0
+  },
+  "009708": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 1
+  },
+  "009726": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 1
+  },
+  "009733": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 1
+  },
+  "009740": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 1
+  },
+  "009876": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 2
+  },
+  "009877": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 1
+  },
+  "009931": {
+    "fracionado": 1,
+    "deposito_1": 1,
+    "deposito_2": 0
+  },
+  "009948": {
+    "fracionado": 5,
+    "deposito_1": 5,
+    "deposito_2": 0
+  },
+  "009971": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 1
+  },
+  "009972": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 8
+  },
+  "009973": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 5
+  },
+  "009974": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 1
+  },
+  "009975": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 2
+  },
+  "009976": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 2
+  },
+  "009977": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 3
+  },
+  "009978": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 1
+  },
+  "009980": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 1
+  },
+  "009984": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 6
+  },
+  "009985": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 3
+  },
+  "009988": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 1
+  },
+  "009996": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 1
+  },
+  "010027": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 5
+  },
+  "010028": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 2
+  },
+  "010029": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 2
+  },
+  "010031": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 1
+  },
+  "010033": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 8
+  },
+  "010034": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 3
+  },
+  "010037": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 4
+  },
+  "010043": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 1
+  },
+  "010053": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 4
+  },
+  "010055": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 2
+  },
+  "010061": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 3
+  },
+  "010065": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 3
+  },
+  "010066": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 3
+  },
+  "010068": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 4
+  },
+  "010069": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 4
+  },
+  "010096": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 18
+  },
+  "010097": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 7
+  },
+  "010098": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 4
+  },
+  "010099": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 4
+  },
+  "010121": {
+    "fracionado": 9,
+    "deposito_1": 9,
+    "deposito_2": 0
+  },
+  "010142": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 1
+  },
+  "010144": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 1
+  },
+  "010146": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 3
+  },
+  "010147": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 1
+  },
+  "010153": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 1
+  },
+  "010255": {
+    "fracionado": 1,
+    "deposito_1": 0,
+    "deposito_2": 0
+  },
+  "010303": {
+    "fracionado": 1,
+    "deposito_1": 1,
+    "deposito_2": 0
+  },
+  "010320": {
+    "fracionado": 1,
+    "deposito_1": 1,
+    "deposito_2": 0
+  },
+  "010321": {
+    "fracionado": 1,
+    "deposito_1": 1,
+    "deposito_2": 0
+  },
+  "010323": {
+    "fracionado": 3,
+    "deposito_1": 3,
+    "deposito_2": 0
+  },
+  "010359": {
+    "fracionado": 10,
+    "deposito_1": 10,
+    "deposito_2": 0
+  },
+  "010362": {
+    "fracionado": 2,
+    "deposito_1": 2,
+    "deposito_2": 0
+  },
+  "010366": {
+    "fracionado": 6,
+    "deposito_1": 6,
+    "deposito_2": 0
+  },
+  "010367": {
+    "fracionado": 10,
+    "deposito_1": 10,
+    "deposito_2": 0
+  },
+  "010382": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 1
+  },
+  "010383": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 24
+  },
+  "010386": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 1
+  },
+  "010388": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 10
+  },
+  "010389": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 22
+  },
+  "010391": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 4
+  },
+  "010392": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 10
+  },
+  "010393": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 6
+  },
+  "010394": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 6
+  },
+  "010395": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 6
+  },
+  "010402": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 11
+  },
+  "010403": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 11
+  },
+  "010404": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 20
+  },
+  "010406": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 10
+  },
+  "010407": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 17
+  },
+  "010465": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 28
+  },
+  "010468": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 7
+  },
+  "010479": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 97
+  },
+  "010538": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 17
+  },
+  "010539": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 6
+  },
+  "010540": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 8
+  },
+  "010541": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 1
+  },
+  "010542": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 2
+  },
+  "010543": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 7
+  },
+  "010544": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 5
+  },
+  "010545": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 1
+  },
+  "010546": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 1
+  },
+  "010547": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 1
+  },
+  "010553": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 1
+  },
+  "010554": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 1
+  },
+  "010555": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 1
+  },
+  "010556": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 1
+  },
+  "010581": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 5
+  },
+  "010582": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 5
+  },
+  "010583": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 6
+  },
+  "010584": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 2
+  },
+  "010585": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 2
+  },
+  "010587": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 5
+  },
+  "010588": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 7
+  },
+  "010589": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 8
+  },
+  "010590": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 3
+  },
+  "010591": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 1
+  },
+  "010592": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 5
+  },
+  "010594": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 2
+  },
+  "010596": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 2
+  },
+  "010597": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 5
+  },
+  "010598": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 4
+  },
+  "010599": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 5
+  },
+  "010601": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 1
+  },
+  "010620": {
+    "fracionado": 22,
+    "deposito_1": 21,
+    "deposito_2": 0
+  },
+  "PRD00007": {
+    "fracionado": 5,
+    "deposito_1": 4,
+    "deposito_2": 0
+  },
+  "PRD00011": {
+    "fracionado": 1,
+    "deposito_1": 1,
+    "deposito_2": 0
+  },
+  "PRD00014": {
+    "fracionado": 3,
+    "deposito_1": 3,
+    "deposito_2": 0
+  },
+  "PRD00018": {
+    "fracionado": 1,
+    "deposito_1": 1,
+    "deposito_2": 0
+  },
+  "PRD00021": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 5
+  },
+  "PRD00022": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 6
+  },
+  "PRD00023": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 7
+  },
+  "PRD00025": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 1
+  },
+  "PRD00034": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 6
+  },
+  "PRD00036": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 1
+  },
+  "PRD00039": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 4
+  },
+  "PRD00040": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 4
+  },
+  "PRD00047": {
+    "fracionado": 1,
+    "deposito_1": 1,
+    "deposito_2": 0
+  },
+  "PRD00060": {
+    "fracionado": 22,
+    "deposito_1": 22,
+    "deposito_2": 0
+  },
+  "PRD00072": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 1
+  },
+  "PRD00073": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 24
+  },
+  "PRD00076": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 11
+  },
+  "PRD00078": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 10
+  },
+  "PRD00079": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 4
+  },
+  "PRD00080": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 8
+  },
+  "PRD00081": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 2
+  },
+  "PRD00082": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 11
+  },
+  "PRD00086": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 4
+  },
+  "PRD00087": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 2
+  },
+  "PRD00088": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 10
+  },
+  "PRD00089": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 9
+  },
+  "PRD00090": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 10
+  },
+  "PRD00091": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 8
+  },
+  "PRD00092": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 9
+  },
+  "PRD00093": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 7
+  },
+  "PRD00094": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 6
+  },
+  "PRD00095": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 7
+  },
+  "PRD00096": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 17
+  },
+  "PRD00097": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 3
+  },
+  "PRD00098": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 4
+  },
+  "PRD00099": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 7
+  },
+  "PRD00103": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 5
+  },
+  "PRD00104": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 6
+  },
+  "PRD00124": {
+    "fracionado": 1,
+    "deposito_1": 1,
+    "deposito_2": 0
+  },
+  "PRD00125": {
+    "fracionado": 1,
+    "deposito_1": 1,
+    "deposito_2": 0
+  },
+  "PRD00129": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 1
+  },
+  "PRD00132": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 2
+  },
+  "PRD00133": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 8
+  },
+  "PRD00134": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 18
+  },
+  "PRD00135": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 16
+  },
+  "PRD00136": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 19
+  },
+  "PRD00138": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 8
+  },
+  "PRD00139": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 7
+  },
+  "PRD00140": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 7
+  },
+  "PRD00142": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 4
+  },
+  "PRD00143": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 6
+  },
+  "PRD00144": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 3
+  },
+  "PRD00193": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 1
+  },
+  "PRD00223": {
+    "fracionado": 1,
+    "deposito_1": 1,
+    "deposito_2": 0
+  },
+  "PRD00232": {
+    "fracionado": 15,
+    "deposito_1": 15,
+    "deposito_2": 0
+  },
+  "PRD00234": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 3
+  },
+  "PRD00235": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 1
+  },
+  "PRD00237": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 6
+  },
+  "PRD00238": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 11
+  },
+  "PRD00239": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 3
+  },
+  "PRD00243": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 7
+  },
+  "PRD00244": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 10
+  },
+  "PRD00251": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 12
+  },
+  "PRD00252": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 9
+  },
+  "PRD00253": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 2
+  },
+  "PRD00254": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 5
+  },
+  "PRD00255": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 5
+  },
+  "PRD00256": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 8
+  },
+  "PRD00271": {
+    "fracionado": 2,
+    "deposito_1": 2,
     "deposito_2": 0
   },
   "PRD00305": {
-    "fracionado": 30,
-    "deposito_1": 780,
+    "fracionado": 20,
+    "deposito_1": 920,
     "deposito_2": 0
   },
-  "000507": {
-    "fracionado": 60,
-    "deposito_1": 1173,
+  "PRD00311": {
+    "fracionado": 26,
+    "deposito_1": 26,
     "deposito_2": 0
   },
-  "001533": {
-    "fracionado": 56,
-    "deposito_1": 1020,
+  "PRD00312": {
+    "fracionado": 2,
+    "deposito_1": 2,
     "deposito_2": 0
   },
-  "PRD00227": {
-    "fracionado": 15,
-    "deposito_1": 473,
+  "PRD00324": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 4
+  },
+  "PRD00326": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 3
+  },
+  "PRD00327": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 1
+  },
+  "PRD00328": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 2
+  },
+  "PRD00333": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 2
+  },
+  "PRD00339": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 3
+  },
+  "PRD00341": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 2
+  },
+  "PRD00347": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 4
+  },
+  "PRD00375": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 4
+  },
+  "PRD00376": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 7
+  },
+  "PRD00377": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 3
+  },
+  "PRD00378": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 6
+  },
+  "PRD00443": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 15
+  },
+  "PRD00444": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 10
+  },
+  "PRD00446": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 5
+  },
+  "PRD00447": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 11
+  },
+  "PRD00448": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 16
+  },
+  "PRD00464": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 55
+  },
+  "PRD00465": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 115
+  },
+  "PRD00467": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 34
+  },
+  "PRD00474": {
+    "fracionado": 4,
+    "deposito_1": 4,
     "deposito_2": 0
   },
-  "PRD00856": {
-    "fracionado": 90,
-    "deposito_1": 1213,
+  "PRD00475": {
+    "fracionado": 3,
+    "deposito_1": 3,
     "deposito_2": 0
   },
-  "000505": {
-    "fracionado": 4449,
-    "deposito_1": 1250,
+  "PRD00476": {
+    "fracionado": 2,
+    "deposito_1": 2,
     "deposito_2": 0
+  },
+  "PRD00477": {
+    "fracionado": 5,
+    "deposito_1": 5,
+    "deposito_2": 0
+  },
+  "PRD00511": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 0
+  },
+  "PRD00513": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 3
+  },
+  "PRD00519": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 2
+  },
+  "PRD00520": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 1
+  },
+  "PRD00521": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 1
+  },
+  "PRD00523": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 3
+  },
+  "PRD00525": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 7
+  },
+  "PRD00526": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 8
+  },
+  "PRD00551": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 2
+  },
+  "PRD00552": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 2
+  },
+  "PRD00556": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 5
+  },
+  "PRD00557": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 2
+  },
+  "PRD00558": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 5
+  },
+  "PRD00559": {
+    "fracionado": 2,
+    "deposito_1": 2,
+    "deposito_2": 0
+  },
+  "PRD00562": {
+    "fracionado": 24,
+    "deposito_1": 2396,
+    "deposito_2": 0
+  },
+  "PRD00582": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 1
+  },
+  "PRD00583": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 1
+  },
+  "PRD00587": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 1
+  },
+  "PRD00594": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 1
+  },
+  "PRD00597": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 2
+  },
+  "PRD00604": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 4
+  },
+  "PRD00605": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 5
+  },
+  "PRD00610": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 17
+  },
+  "PRD00613": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 1
+  },
+  "PRD00615": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 9
+  },
+  "PRD00623": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 11
+  },
+  "PRD00624": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 6
+  },
+  "PRD00625": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 1
+  },
+  "PRD00631": {
+    "fracionado": 1,
+    "deposito_1": 1,
+    "deposito_2": 0
+  },
+  "PRD00635": {
+    "fracionado": 10,
+    "deposito_1": 10,
+    "deposito_2": 0
+  },
+  "PRD00637_1": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 4
+  },
+  "PRD00637_2": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 6
+  },
+  "PRD00637_3": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 5
+  },
+  "PRD00637_4": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 3
+  },
+  "PRD00637_5": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 2
+  },
+  "PRD00637_6": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 1
+  },
+  "PRD00638_1": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 4
+  },
+  "PRD00638_2": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 7
+  },
+  "PRD00638_3": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 5
+  },
+  "PRD00638_4": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 3
+  },
+  "PRD00652": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 1
+  },
+  "PRD00653": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 1
+  },
+  "PRD00658": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 4
+  },
+  "PRD00659": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 3
+  },
+  "PRD00660": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 1
+  },
+  "PRD00661": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 2
+  },
+  "PRD00663": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 1
+  },
+  "PRD00668": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 1
+  },
+  "PRD00669": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 1
+  },
+  "PRD00673": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 8
+  },
+  "PRD00675": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 8
+  },
+  "PRD00680": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 2
+  },
+  "PRD00681": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 2
+  },
+  "PRD00683": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 5
+  },
+  "PRD00684": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 1
+  },
+  "PRD00685": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 1
+  },
+  "PRD00688": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 1
+  },
+  "PRD00698": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 1
+  },
+  "PRD00699": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 1
+  },
+  "PRD00701": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 2
+  },
+  "PRD00710": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 1
+  },
+  "PRD00734": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 1
+  },
+  "PRD00737": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 2
+  },
+  "PRD00738": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 1
+  },
+  "PRD00746": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 1
+  },
+  "PRD00747": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 1
+  },
+  "PRD00752": {
+    "fracionado": 1,
+    "deposito_1": 1,
+    "deposito_2": 0
+  },
+  "PRD00780": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 2
+  },
+  "PRD00781": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 6
+  },
+  "PRD00782": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 3
+  },
+  "PRD00783": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 4
+  },
+  "PRD00784": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 4
+  },
+  "PRD00785": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 3
+  },
+  "PRD00786": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 1
+  },
+  "PRD00787": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 2
+  },
+  "PRD00789": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 2
+  },
+  "PRD00790": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 4
+  },
+  "PRD00791": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 8
+  },
+  "PRD00792": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 13
+  },
+  "PRD00795": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 8
+  },
+  "PRD00796": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 3
+  },
+  "PRD00866": {
+    "fracionado": 1,
+    "deposito_1": 0,
+    "deposito_2": 0
+  },
+  "PRD00869": {
+    "fracionado": 3,
+    "deposito_1": 3,
+    "deposito_2": 0
+  },
+  "PRD00882": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 1
+  },
+  "PRD00883": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 3
+  },
+  "PRD00884": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 4
+  },
+  "PRD00885": {
+    "fracionado": 0,
+    "deposito_1": 0,
+    "deposito_2": 3
   }
 }
