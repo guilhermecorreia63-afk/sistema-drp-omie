@@ -6010,7 +6010,7 @@ class CorreiosHubService:
         except Exception as e_pp:
             resumo["correios"] = {"sucesso": False, "erro": str(e_pp)}
         try:
-            _, res_sro = CorreiosHubService.handle_turso_db("POST", {"action": ["atualizar_rastreamentos"]}, {"limit": 50})
+            _, res_sro = CorreiosHubService.handle_turso_db("POST", {"action": ["atualizar_rastreamentos"]}, {"limit": 15})
             resumo["correios_sro"] = res_sro.get("metricas") or res_sro
         except Exception as e_sro:
             resumo["correios_sro"] = {"sucesso": False, "erro": str(e_sro)}
