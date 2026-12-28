@@ -241,3 +241,155 @@ def carregar_lista_vencimentos_pdv(filtro_status: str = "todos") -> Dict[str, An
     }
 
     return {"success": True, "totais": totais, "assinantes": resultado}
+
+
+def sincronizar_remessas_liturgias_fora_lote(limite_remessas: int = 80) -> Dict[str, Any]:
+    """
+    Detecta remessas faturadas individuais (nunca lotes de paróquias >= 15 un/item ou >= 20 total)
+    que contenham Liturgias Diárias destinadas a assinantes de assinantes_base, registrando-as
+    em assinaturas_rastreios como envio 'Fora do Lote (Remessa)'.
+    """
+    import json
+    import re
+    from pathlib import Path
+    from datetime import datetime
+    from services.correios_hub_service import execute_turso_query, _cell_val
+
+    prods_path = Path("data") / "produtos_turso.json"
+    by_id: Dict[int, Dict[str, Any]] = {}
+    by_sku: Dict[str, Dict[str, Any]] = {}
+    if prods_path.exists():
+        try:
+            for p in json.loads(prods_path.read_text(encoding="utf-8")):
+                if p.get("id_produto"):
+                    by_id[int(p["id_produto"])] = p
+                if p.get("sku"):
+                    by_sku[str(p["sku"]).strip().upper()] = p
+        except Exception:
+            pass
+
+    df_ass = db.executar_query("SELECT cliente_nome, cpf_cnpj FROM assinantes_base")
+    cpfs_assinantes = set()
+    nomes_assinantes = set()
+    if df_ass is not None and not df_ass.empty:
+        for _, row in df_ass.iterrows():
+            c_dig = re.sub(r"\D", "", str(row.get("cpf_cnpj") or ""))
+            if c_dig:
+                cpfs_assinantes.add(c_dig)
+            n_up = str(row.get("cliente_nome") or "").strip().upper()
+            if n_up:
+                nomes_assinantes.add(n_up)
+
+    q_rem = execute_turso_query(
+        """
+        SELECT numero_remessa, numero_nf, cliente_nome, cliente_cpf_cnpj, cidade, uf, data_emissao, dados_remessa_json
+        FROM omie_expedicoes_prata
+        WHERE tipo_origem = 'REMESSA'
+        ORDER BY id DESC
+        LIMIT ?
+        """,
+        [int(limite_remessas)],
+    )
+    rows_rem = (q_rem or {}).get("rows") or []
+
+    registrados = 0
+    atualizados = 0
+    detalhes: List[Dict[str, Any]] = []
+
+    for r in rows_rem:
+        num_rem = str(_cell_val(r[0]) or "").strip()
+        num_nf = str(_cell_val(r[1]) or "").strip()
+        cli_nome = str(_cell_val(r[2]) or "").strip()
+        cli_cpf = re.sub(r"\D", "", str(_cell_val(r[3]) or ""))
+        cidade = str(_cell_val(r[4]) or "").strip()
+        uf = str(_cell_val(r[5]) or "").strip()
+        dt_emissao = str(_cell_val(r[6]) or "").strip()
+        raw_json = _cell_val(r[7]) or "{}"
+        if not num_rem:
+            continue
+
+        cli_up = cli_nome.upper()
+        if any(k in cli_up for k in ("EDICOES SHALOM", "COMUNIDADE CATOLICA", "LIVRARIA", "CENTRO DE DISTRIBUICAO")):
+            continue
+        if (cli_cpf not in cpfs_assinantes) and (cli_up not in nomes_assinantes):
+            continue
+
+        try:
+            d_rem = json.loads(raw_json) if isinstance(raw_json, str) else {}
+        except Exception:
+            d_rem = {}
+
+        liturgias_itens: List[str] = []
+        max_qtd_item = 0.0
+        total_qtd_lit = 0.0
+        for it in (d_rem.get("produtos") or []):
+            ncod = int(it.get("nCodProd") or 0)
+            sku_it = str(it.get("cCodItInt") or "").strip().upper()
+            p_info = by_id.get(ncod) or by_sku.get(sku_it) or {}
+            sku = str(p_info.get("sku") or sku_it).upper()
+            nome_p = str(p_info.get("nome") or "").upper()
+            qtde = float(it.get("nQtde") or 0)
+            if "LITURGIA DIARIA" in nome_p or sku.startswith(("PRD0056", "PRD0057", "PRD0035", "PRD00468", "PRD00469", "PRD0047")):
+                max_qtd_item = max(max_qtd_item, qtde)
+                total_qtd_lit += qtde
+                liturgias_itens.append(f"{nome_p or sku} ({int(qtde) if qtde.is_integer() else qtde}un)")
+
+        # Nunca confundir com lotes de paróquias (30 a 200+ unidades)
+        if not liturgias_itens or max_qtd_item >= 15 or total_qtd_lit >= 20:
+            continue
+
+        ped_ref = f"REM-{num_rem}"
+        q_pre = execute_turso_query(
+            "SELECT codigo_objeto FROM prepostagens WHERE COALESCE(cancelado, 0) = 0 AND (pedido = ? OR numero_nf = ?) ORDER BY id DESC LIMIT 1",
+            [num_rem, num_nf],
+        )
+        cod_obj = str(_cell_val(((q_pre or {}).get("rows") or [[None]])[0][0]) or ped_ref).strip()
+        cid_uf = f"{cidade}/{uf}".strip("/")
+        lote_ref = f"Fora do Lote (Remessa {num_rem})"
+        evento_txt = f"Envio fora do lote — Remessa {num_rem}" + (f" (NF {num_nf})" if num_nf else "") + ": " + ", ".join(liturgias_itens)
+
+        df_ex = db.executar_query(
+            "SELECT id, codigo_rastreio FROM assinaturas_rastreios WHERE numero_pedido = ? OR codigo_rastreio = ? LIMIT 1",
+            [ped_ref, cod_obj],
+        )
+        if df_ex is not None and not df_ex.empty:
+            rid = int(df_ex.iloc[0]["id"])
+            cod_atual = str(df_ex.iloc[0]["codigo_rastreio"] or "")
+            if cod_obj != ped_ref and cod_atual == ped_ref:
+                db.executar_query(
+                    "UPDATE assinaturas_rastreios SET codigo_rastreio = :cod, ultimo_evento = :ev WHERE id = :id",
+                    {"cod": cod_obj, "ev": evento_txt, "id": rid},
+                    is_select=False,
+                )
+                atualizados += 1
+            continue
+
+        db.executar_query(
+            """
+            INSERT INTO assinaturas_rastreios (
+                codigo_rastreio, cliente_nome, numero_pedido, cidade_uf,
+                lote_referencia, tipo_envio, cpf_cnpj, data_postagem,
+                status_rastreio, ultimo_evento, criado_em
+            ) VALUES (
+                :cod, :nome, :ped, :cid, :lote, :tipo, :cpf, :dt, :st, :ev, :criado
+            )
+            """,
+            {
+                "cod": cod_obj,
+                "nome": cli_nome,
+                "ped": ped_ref,
+                "cid": cid_uf,
+                "lote": lote_ref,
+                "tipo": "Fora do Lote (Remessa)",
+                "cpf": cli_cpf,
+                "dt": dt_emissao or datetime.now().strftime("%d/%m/%Y"),
+                "st": "Enviado" if cod_obj != ped_ref else "Faturada (Sem Etiqueta)",
+                "ev": evento_txt,
+                "criado": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+            },
+            is_select=False,
+        )
+        registrados += 1
+        detalhes.append({"remessa": num_rem, "cliente": cli_nome, "rastreio": cod_obj, "itens": liturgias_itens})
+
+    return {"sucesso": True, "registrados": registrados, "atualizados": atualizados, "detalhes": detalhes}

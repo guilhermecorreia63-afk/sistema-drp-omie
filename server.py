@@ -3272,6 +3272,11 @@ class DRPRequestHandler(http.server.SimpleHTTPRequestHandler):
 
     def handle_api_assinaturas_listar_rastreios(self):
         try:
+            try:
+                from services.assinaturas_vencimentos_service import sincronizar_remessas_liturgias_fora_lote
+                sincronizar_remessas_liturgias_fora_lote(limite_remessas=60)
+            except Exception as e_rem_fl:
+                print(f"[API RASTREIO] Aviso sync remessas fora do lote: {e_rem_fl}")
             sql = """
                 SELECT r.*, 
                        COALESCE(f.valor_frete, p.valor_frete, 0.0) as valor_frete,
@@ -3439,6 +3444,11 @@ class DRPRequestHandler(http.server.SimpleHTTPRequestHandler):
 
     def handle_api_assinaturas_sincronizar_rastreios_correios(self):
         try:
+            try:
+                from services.assinaturas_vencimentos_service import sincronizar_remessas_liturgias_fora_lote
+                sincronizar_remessas_liturgias_fora_lote(limite_remessas=80)
+            except Exception as e_rem_fl:
+                print(f"[API RASTREIO CORREIOS] Aviso sync remessas fora do lote: {e_rem_fl}")
             from services.rastreio_correios_service import sincronizar_rastreios_correios
             res = sincronizar_rastreios_correios()
             self._send_json(res)
