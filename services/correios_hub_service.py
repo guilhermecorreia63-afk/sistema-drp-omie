@@ -413,7 +413,15 @@ class CorreiosHubService:
                 limit_count = int(b.get("limit") or (query_params.get("limit", ["10"])[0]) or 10)
 
                 q_eleg = execute_turso_query(
-                    "SELECT id, codigo_objeto FROM prepostagens WHERE cancelado = 0 AND codigo_objeto IS NOT NULL AND LENGTH(codigo_objeto) > 0"
+                    "SELECT id, codigo_objeto FROM prepostagens "
+                    "WHERE COALESCE(cancelado, 0) = 0 "
+                    "AND codigo_objeto IS NOT NULL AND LENGTH(codigo_objeto) > 0 "
+                    "AND COALESCE(status_entrega, '') != 'ENTREGUE' "
+                    "AND UPPER(codigo_objeto) NOT LIKE 'TX%' "
+                    "AND UPPER(codigo_objeto) NOT LIKE '888%' "
+                    "AND UPPER(codigo_objeto) NOT LIKE 'SZ%' "
+                    "AND UPPER(COALESCE(servico, '')) NOT IN ('EXP', 'STD', 'TOTAL_EXPRESS', 'JT_EXPRESS', 'JT_STANDARD', 'SOUZA', 'ENTREGA_PROPRIA', 'SOUZA_TRANSLATINO') "
+                    "ORDER BY id DESC"
                 )
                 rows_eleg = (q_eleg or {}).get("rows") or []
                 pre_map: Dict[str, int] = {}
@@ -6001,6 +6009,11 @@ class CorreiosHubService:
             }
         except Exception as e_pp:
             resumo["correios"] = {"sucesso": False, "erro": str(e_pp)}
+        try:
+            _, res_sro = CorreiosHubService.handle_turso_db("POST", {"action": ["atualizar_rastreamentos"]}, {"limit": 50})
+            resumo["correios_sro"] = res_sro.get("metricas") or res_sro
+        except Exception as e_sro:
+            resumo["correios_sro"] = {"sucesso": False, "erro": str(e_sro)}
         try:
             _, res_tx = CorreiosHubService.handle_turso_db("GET", {"action": ["sincronizar_total_express_pendentes"]}, {})
             resumo["total_jt"] = res_tx
