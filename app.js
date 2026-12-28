@@ -7089,144 +7089,156 @@ async function gerarEspelhoConsignacaoPDF() {
         return;
     }
 
-    const { jsPDF } = window.jspdf;
-    const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+    try {
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
 
-    const cli = stateConsignacao.clienteAtual || {};
-    const itensVendidos = stateConsignacao.itensUnificados.filter(x => x.qtd_vendida > 0);
-    const remsNums = stateConsignacao.remessasSelecionadas.map(r => `#${r.numero_remessa}`).join(', ');
+        const cli = stateConsignacao.clienteAtual || {};
+        const listaItens = Array.isArray(stateConsignacao.itensUnificados) ? stateConsignacao.itensUnificados : [];
+        const itensVendidos = listaItens.filter(x => (parseFloat(x.qtd_vendida) || 0) > 0);
+        const listaRems = Array.isArray(stateConsignacao.remessasSelecionadas) ? stateConsignacao.remessasSelecionadas : [];
+        const remsNums = listaRems.map(r => `#${r.numero_remessa || r}`).join(', ') || '-';
+        const nomeCli = String(cli.nome_fantasia || cli.razao_social || cli.nome || 'Cliente');
 
-    // 1. Cabeçalho
-    doc.setFillColor(15, 23, 42);
-    doc.rect(0, 0, 210, 32, 'F');
+        // 1. Cabeçalho
+        doc.setFillColor(15, 23, 42);
+        doc.rect(0, 0, 210, 32, 'F');
 
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(14);
-    doc.setTextColor(255, 255, 255);
-    doc.text("EDIÇÕES SHALOM — ESPELHO DE ACERTO DE CONSIGNAÇÃO", 14, 14);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(14);
+        doc.setTextColor(255, 255, 255);
+        doc.text("EDIÇÕES SHALOM — ESPELHO DE ACERTO DE CONSIGNAÇÃO", 14, 14);
 
-    doc.setFontSize(8.5);
-    doc.setFont('helvetica', 'normal');
-    doc.setTextColor(148, 163, 184);
-    doc.text(`Cliente: ${cli.nome_fantasia || cli.razao_social} | CNPJ/CPF: ${cli.cnpj_cpf || '-'}`, 14, 21);
-    doc.text(`Remessas Unificadas: ${remsNums} | Emissão: ${new Date().toLocaleDateString('pt-BR')} às ${new Date().toLocaleTimeString('pt-BR')}`, 14, 27);
+        doc.setFontSize(8.5);
+        doc.setFont('helvetica', 'normal');
+        doc.setTextColor(148, 163, 184);
+        doc.text(`Cliente: ${nomeCli} | CNPJ/CPF: ${cli.cnpj_cpf || '-'}`, 14, 21);
+        doc.text(`Remessas Unificadas: ${remsNums} | Emissão: ${new Date().toLocaleDateString('pt-BR')} às ${new Date().toLocaleTimeString('pt-BR')}`, 14, 27);
 
-    // 2. Resumo Financeiro Box (5 Colunas)
-    doc.setFillColor(241, 245, 249);
-    doc.rect(14, 38, 182, 18, 'F');
-    doc.setDrawColor(203, 213, 225);
-    doc.rect(14, 38, 182, 18, 'S');
+        // 2. Resumo Financeiro Box (5 Colunas)
+        doc.setFillColor(241, 245, 249);
+        doc.rect(14, 38, 182, 18, 'F');
+        doc.setDrawColor(203, 213, 225);
+        doc.rect(14, 38, 182, 18, 'S');
 
-    doc.setFontSize(7.5);
-    doc.setFont('helvetica', 'bold');
-    doc.setTextColor(71, 85, 105);
-    doc.text("TOTAL ENVIADO", 18, 44);
-    doc.text("DEVOLVIDO (FÍSICO)", 54, 44);
-    doc.text("PEÇAS VENDIDAS", 92, 44);
-    doc.text("DESCONTO TOTAL", 126, 44);
-    doc.text("FATURAMENTO LÍQUIDO", 158, 44);
+        doc.setFontSize(7.5);
+        doc.setFont('helvetica', 'bold');
+        doc.setTextColor(71, 85, 105);
+        doc.text("TOTAL ENVIADO", 18, 44);
+        doc.text("DEVOLVIDO (FÍSICO)", 54, 44);
+        doc.text("PEÇAS VENDIDAS", 92, 44);
+        doc.text("DESCONTO TOTAL", 126, 44);
+        doc.text("FATURAMENTO LÍQUIDO", 158, 44);
 
-    doc.setFontSize(10.5);
-    doc.setTextColor(15, 23, 42);
-    doc.text(String(stateConsignacao.totalEnviado || 0), 18, 51);
-    doc.text(String(stateConsignacao.totalRetorno || 0), 54, 51);
-    doc.setTextColor(22, 163, 74);
-    doc.text(String(stateConsignacao.totalVendido || 0), 92, 51);
-    doc.setTextColor(217, 119, 6);
-    doc.text(`R$ ${(stateConsignacao.valorTotalDesconto || 0).toFixed(2).replace('.', ',')}`, 126, 51);
-    doc.setTextColor(2, 132, 199);
-    doc.text(`R$ ${(stateConsignacao.valorTotalLiquido || 0).toFixed(2).replace('.', ',')}`, 158, 51);
+        doc.setFontSize(10.5);
+        doc.setTextColor(15, 23, 42);
+        doc.text(String(stateConsignacao.totalEnviado || 0), 18, 51);
+        doc.text(String(stateConsignacao.totalRetorno || 0), 54, 51);
+        doc.setTextColor(22, 163, 74);
+        doc.text(String(stateConsignacao.totalVendido || 0), 92, 51);
+        doc.setTextColor(217, 119, 6);
+        doc.text(`R$ ${(parseFloat(stateConsignacao.valorTotalDesconto) || 0).toFixed(2).replace('.', ',')}`, 126, 51);
+        doc.setTextColor(2, 132, 199);
+        doc.text(`R$ ${(parseFloat(stateConsignacao.valorTotalLiquido) || 0).toFixed(2).replace('.', ',')}`, 158, 51);
 
-    // 3. Tabela de Itens Vendidos
-    let y = 65;
-    doc.setFontSize(10);
-    doc.setFont('helvetica', 'bold');
-    doc.setTextColor(15, 23, 42);
-    doc.text(`Relação de Livros e Produtos Vendidos (${itensVendidos.length} títulos)`, 14, y);
+        // 3. Tabela de Itens Vendidos
+        let y = 65;
+        doc.setFontSize(10);
+        doc.setFont('helvetica', 'bold');
+        doc.setTextColor(15, 23, 42);
+        doc.text(`Relação de Livros e Produtos Vendidos (${itensVendidos.length} títulos)`, 14, y);
 
-    y += 5;
-    doc.setFillColor(30, 41, 59);
-    doc.rect(14, y, 182, 6, 'F');
+        y += 5;
+        doc.setFillColor(30, 41, 59);
+        doc.rect(14, y, 182, 6, 'F');
 
-    doc.setFontSize(7.5);
-    doc.setTextColor(255, 255, 255);
-    doc.text("SKU", 16, y + 4.2);
-    doc.text("Título / Descrição", 35, y + 4.2);
-    doc.text("Env.", 100, y + 4.2, { align: 'center' });
-    doc.text("Ret.", 114, y + 4.2, { align: 'center' });
-    doc.text("Vend.", 128, y + 4.2, { align: 'center' });
-    doc.text("Preço Capa", 150, y + 4.2, { align: 'right' });
-    doc.text("Desc. %", 168, y + 4.2, { align: 'center' });
-    doc.text("Total Líq.", 194, y + 4.2, { align: 'right' });
+        doc.setFontSize(7.5);
+        doc.setTextColor(255, 255, 255);
+        doc.text("SKU", 16, y + 4.2);
+        doc.text("Título / Descrição", 35, y + 4.2);
+        doc.text("Env.", 100, y + 4.2, { align: 'center' });
+        doc.text("Ret.", 114, y + 4.2, { align: 'center' });
+        doc.text("Vend.", 128, y + 4.2, { align: 'center' });
+        doc.text("Preço Capa", 150, y + 4.2, { align: 'right' });
+        doc.text("Desc. %", 168, y + 4.2, { align: 'center' });
+        doc.text("Total Líq.", 194, y + 4.2, { align: 'right' });
 
-    y += 6;
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(7);
-    doc.setTextColor(30, 41, 59);
-
-    if (itensVendidos.length === 0) {
         y += 6;
-        doc.text("Nenhum item vendido (100% de retorno da mercadoria remetida).", 16, y);
-    } else {
-        itensVendidos.forEach((it, idx) => {
-            if (y > 275) {
-                doc.addPage();
-                y = 15;
-            }
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(7);
+        doc.setTextColor(30, 41, 59);
 
-            if (idx % 2 === 1) {
-                doc.setFillColor(248, 250, 252);
-                doc.rect(14, y, 182, 5.5, 'F');
-            }
+        if (itensVendidos.length === 0) {
+            y += 6;
+            doc.text("Nenhum item vendido (100% de retorno da mercadoria remetida).", 16, y);
+        } else {
+            itensVendidos.forEach((it, idx) => {
+                if (y > 275) {
+                    doc.addPage();
+                    y = 15;
+                }
 
-            const descTrunc = it.descricao.length > 36 ? it.descricao.substring(0, 36) + '...' : it.descricao;
-            const descPct = parseFloat(it.desconto_pct) || 0;
+                if (idx % 2 === 1) {
+                    doc.setFillColor(248, 250, 252);
+                    doc.rect(14, y, 182, 5.5, 'F');
+                }
 
-            doc.text(it.sku, 16, y + 3.8);
-            doc.text(descTrunc, 35, y + 3.8);
-            doc.text(String(it.qtd_enviada), 100, y + 3.8, { align: 'center' });
-            doc.text(String(it.qtd_retorno), 114, y + 3.8, { align: 'center' });
-            doc.setFont('helvetica', 'bold');
-            doc.text(String(it.qtd_vendida), 128, y + 3.8, { align: 'center' });
-            doc.setFont('helvetica', 'normal');
-            doc.text(`R$ ${it.preco_unitario.toFixed(2).replace('.', ',')}`, 150, y + 3.8, { align: 'right' });
-            doc.setTextColor(217, 119, 6);
-            doc.text(`${descPct.toFixed(0)}%`, 168, y + 3.8, { align: 'center' });
-            doc.setTextColor(30, 41, 59);
-            doc.setFont('helvetica', 'bold');
-            doc.text(`R$ ${it.valor_total_liquido.toFixed(2).replace('.', ',')}`, 194, y + 3.8, { align: 'right' });
-            doc.setFont('helvetica', 'normal');
+                const rawDesc = String(it.descricao || it.nome || '-');
+                const descTrunc = rawDesc.length > 36 ? rawDesc.substring(0, 36) + '...' : rawDesc;
+                const descPct = parseFloat(it.desconto_pct) || 0;
+                const precoUnit = parseFloat(it.preco_unitario ?? it.valor_unitario ?? 0) || 0;
+                const qtdVend = parseFloat(it.qtd_vendida) || 0;
+                const valLiq = parseFloat(it.valor_total_liquido ?? (qtdVend * precoUnit * (1 - descPct / 100))) || 0;
 
-            y += 5.5;
-        });
+                doc.text(String(it.sku || '-'), 16, y + 3.8);
+                doc.text(descTrunc, 35, y + 3.8);
+                doc.text(String(it.qtd_enviada || 0), 100, y + 3.8, { align: 'center' });
+                doc.text(String(it.qtd_retorno || 0), 114, y + 3.8, { align: 'center' });
+                doc.setFont('helvetica', 'bold');
+                doc.text(String(qtdVend), 128, y + 3.8, { align: 'center' });
+                doc.setFont('helvetica', 'normal');
+                doc.text(`R$ ${precoUnit.toFixed(2).replace('.', ',')}`, 150, y + 3.8, { align: 'right' });
+                doc.setTextColor(217, 119, 6);
+                doc.text(`${descPct.toFixed(0)}%`, 168, y + 3.8, { align: 'center' });
+                doc.setTextColor(30, 41, 59);
+                doc.setFont('helvetica', 'bold');
+                doc.text(`R$ ${valLiq.toFixed(2).replace('.', ',')}`, 194, y + 3.8, { align: 'right' });
+                doc.setFont('helvetica', 'normal');
+
+                y += 5.5;
+            });
+        }
+
+        // Rodapé de Assinatura Comercial
+        y = Math.min(y + 15, 270);
+        doc.setFontSize(7.5);
+        doc.setTextColor(100, 116, 139);
+        doc.text("Conferido por: ____________________________     Validado Vendedora: ____________________________", 14, y);
+        doc.text("Este documento destina-se ao acerto comercial prévio para emissão da NF de Devolução (CFOP 1.917) e Venda.", 14, y + 5);
+
+        // Salvar PDF
+        const nomeArquivo = `Espelho_Consignacao_${nomeCli.replace(/[^a-zA-Z0-9_-]+/g, '_')}_${stateConsignacao.codigoAcerto || 'Acerto'}.pdf`;
+        doc.save(nomeArquivo);
+
+        // Atualizar status para AGUARDANDO_VENDEDORA
+        stateConsignacao.statusAcerto = 'AGUARDANDO_VENDEDORA';
+        atualizarStepperConsignacao(3);
+
+        const badge = document.getElementById('badge-status-acerto');
+        if (badge) {
+            badge.style.background = 'rgba(234, 179, 8, 0.2)';
+            badge.style.color = '#fbbf24';
+            badge.style.borderColor = 'rgba(234, 179, 8, 0.4)';
+            badge.innerHTML = '⏳ Aguardando Validação Comercial (Vendedora)';
+        }
+
+        // Salvar no Turso DB
+        await salvarAcertoNoTursoDB();
+        alert(`📄 Espelho em PDF gerado com sucesso!\nArquivo: ${nomeArquivo}\n\nStatus atualizado para: Aguardando Validação Comercial.`);
+    } catch (err) {
+        console.error('Erro ao gerar PDF Espelho:', err);
+        alert(`❌ Erro ao gerar o Espelho em PDF: ${err.message || err}`);
     }
-
-    // Rodapé de Assinatura Comercial
-    y = Math.min(y + 15, 270);
-    doc.setFontSize(7.5);
-    doc.setTextColor(100, 116, 139);
-    doc.text("Conferido por: ____________________________     Validado Vendedora: ____________________________", 14, y);
-    doc.text("Este documento destina-se ao acerto comercial prévio para emissão da NF de Devolução (CFOP 1.917) e Venda.", 14, y + 5);
-
-    // Salvar PDF
-    const nomeArquivo = `Espelho_Consignacao_${(cli.nome_fantasia || 'Cliente').replace(/\s+/g, '_')}_${stateConsignacao.codigoAcerto}.pdf`;
-    doc.save(nomeArquivo);
-
-    // Atualizar status para AGUARDANDO_VENDEDORA
-    stateConsignacao.statusAcerto = 'AGUARDANDO_VENDEDORA';
-    atualizarStepperConsignacao(3);
-
-    const badge = document.getElementById('badge-status-acerto');
-    if (badge) {
-        badge.style.background = 'rgba(234, 179, 8, 0.2)';
-        badge.style.color = '#fbbf24';
-        badge.style.borderColor = 'rgba(234, 179, 8, 0.4)';
-        badge.innerHTML = '⏳ Aguardando Validação Comercial (Vendedora)';
-    }
-
-    // Salvar no Turso DB
-    await salvarAcertoNoTursoDB();
-    alert(`📄 Espelho em PDF gerado com sucesso!\nArquivo: ${nomeArquivo}\n\nStatus atualizado para: Aguardando Validação Comercial.`);
 }
 
 function atualizarStepperConsignacao(passo) {
@@ -9076,6 +9088,9 @@ function renderizarTabelaHistoricoConsignacao() {
                         </button>
                         <button class="btn btn-sm" onclick="iniciarConferenciaAcertoExistente(${item.id}, '${nomeClienteEscaped}', '${item.codigo_acerto}')" title="Iniciar contagem física dos produtos devolvidos" style="background: rgba(56, 189, 248, 0.2); border: 1px solid #38bdf8; color: #38bdf8; padding: 4px 10px; font-size: 0.8rem; font-weight: 600;">
                             <i class="fa-solid fa-clipboard-check"></i> Conferência
+                        </button>
+                        <button class="btn btn-sm" onclick="encerrarOuExcluirAcerto(${item.id}, '${item.codigo_acerto}')" title="Marcar como concluído ou excluir do histórico" style="background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.4); color: #f87171; padding: 4px 8px; font-size: 0.8rem;">
+                            <i class="fa-solid fa-trash-can"></i>
                         </button>
                     </div>
                 </td>
