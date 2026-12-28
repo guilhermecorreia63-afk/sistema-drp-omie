@@ -2751,9 +2751,16 @@ async function consultarPortalPostalIndependente() {
       console.warn("Timeout/erro ao consultar Portal Postal (seguindo com base local/Turso):", ePortal);
     }
 
-    // Sincronizar Total Express e J&T Express pendentes via API antes de listar
+    // Sincronizar Correios (SRO CWS), Total Express e J&T Express pendentes via API antes de listar
     try {
-      await fetch('/.netlify/functions/turso-db?action=sincronizar_total_express_pendentes');
+      await Promise.allSettled([
+        fetch('/.netlify/functions/turso-db?action=sincronizar_total_express_pendentes'),
+        fetch('/.netlify/functions/turso-db?action=atualizar_rastreamentos', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ limit: 50 })
+        })
+      ]);
     } catch (eTx) {}
 
     // Criar Map para garantir sem duplicidade de SRO/Rastreio
