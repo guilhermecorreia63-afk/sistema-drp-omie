@@ -444,15 +444,16 @@ def sincronizar_dados_seletivo(tipo_sync: str = "TUDO"):
                 continue
         lista_final.append(p)
 
-    # 4. Gravar lista atualizada em data/produtos_turso.json
-    caminho_json = os.path.join("data", "produtos_turso.json")
-    os.makedirs("data", exist_ok=True)
-    try:
-        with open(caminho_json, "w", encoding="utf-8") as f:
-            json.dump(lista_final, f, ensure_ascii=False, indent=2)
-        print(f"[SYNC] data/produtos_turso.json atualizado com {len(lista_final)} produtos.")
-    except Exception as e:
-        print(f"[SYNC] Erro ao salvar produtos_turso.json: {e}")
+    # 4. Gravar lista atualizada em data/produtos_turso.json (apenas em ambiente gravável)
+    if not os.environ.get("VERCEL") and not os.environ.get("AWS_LAMBDA_FUNCTION_NAME"):
+        caminho_json = os.path.join("data", "produtos_turso.json")
+        try:
+            os.makedirs("data", exist_ok=True)
+            with open(caminho_json, "w", encoding="utf-8") as f:
+                json.dump(lista_final, f, ensure_ascii=False, indent=2)
+            print(f"[SYNC] data/produtos_turso.json atualizado com {len(lista_final)} produtos.")
+        except Exception as e:
+            print(f"[SYNC] Erro ao salvar produtos_turso.json: {e}")
 
     # 4. Gravar no Banco de Dados Turso DB em lote
     try:
