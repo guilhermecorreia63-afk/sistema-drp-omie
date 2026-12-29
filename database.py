@@ -504,6 +504,7 @@ def obter_blacklist() -> set[str]:
         df = executar_query("SELECT sku FROM drp_blacklist")
         if df is not None and not df.empty:
             skus.update(df['sku'].dropna().astype(str).tolist())
+            return skus
     except Exception:
         pass
 
