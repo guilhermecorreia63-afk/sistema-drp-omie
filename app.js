@@ -867,7 +867,8 @@ function getProdutosFiltrados(modo = 'cd') {
         if (state.blacklist.has(p.sku)) return false;
         
         const fam = (p.familia || 'GERAL').toUpperCase();
-        if (state.familiasExcluidas.has(fam)) return false;
+        const _isForc = (state.destaques && state.destaques.has(p.sku)) || (state.destaquesMatriz && state.destaquesMatriz.has(p.sku));
+        if (!_isForc && state.familiasExcluidas.has(fam)) return false;
         
         if (state.termoBusca) {
             const busca = state.termoBusca;
@@ -1115,7 +1116,8 @@ function renderTabCD() {
     state.produtos.forEach(p => {
         if (p.ativo === false || state.blacklist.has(p.sku)) return;
         const fam = (p.familia || 'GERAL').toUpperCase();
-        if (state.familiasExcluidas.has(fam)) return;
+        const _isForc = (state.destaques && state.destaques.has(p.sku)) || (state.destaquesMatriz && state.destaquesMatriz.has(p.sku));
+        if (!_isForc && state.familiasExcluidas.has(fam)) return;
 
         const vendas = p[`vendas_sul_sudeste_${state.periodoDias}d`] || 0;
         const estEfetivo = (p.cd_sp || 0) + (p.em_transito || 0);
@@ -1258,7 +1260,8 @@ function renderTabMatriz() {
     state.produtos.forEach(p => {
         if (p.ativo === false || state.blacklist.has(p.sku)) return;
         const fam = (p.familia || 'GERAL').toUpperCase();
-        if (state.familiasExcluidas.has(fam)) return;
+        const _isForc = (state.destaques && state.destaques.has(p.sku)) || (state.destaquesMatriz && state.destaquesMatriz.has(p.sku));
+        if (!_isForc && state.familiasExcluidas.has(fam)) return;
 
         const vendas = p[`vendas_geral_${state.periodoDias}d`] || 0;
         const estMatrizDisp = getMatrizDisponivel(p);
@@ -3286,7 +3289,8 @@ function abrirModalRequisicaoCompra(itensExclusivos = null) {
         produtosCompra = state.produtos.filter(p => {
             if (p.ativo === false || state.blacklist.has(p.sku)) return false;
             const fam = (p.familia || 'GERAL').toUpperCase();
-            if (state.familiasExcluidas.has(fam)) return false;
+            const _isForc = (state.destaques && state.destaques.has(p.sku)) || (state.destaquesMatriz && state.destaquesMatriz.has(p.sku));
+        if (!_isForc && state.familiasExcluidas.has(fam)) return false;
 
             const vendas = p[`vendas_geral_${state.periodoDias}d`] || 0;
             const lt = getLeadTimeFamilia(p.familia, 'matriz');
