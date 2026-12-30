@@ -2773,9 +2773,15 @@ class DRPRequestHandler(http.server.SimpleHTTPRequestHandler):
         try:
             query = parse_qs(urlparse(self.path).query)
             cli_id = query.get('nCodCli', ['0'])[0].strip()
+            incluir_antigas = query.get('incluir_antigas', ['0'])[0].strip().lower() in ('1', 'true', 'sim')
+            numero_remessa = query.get('numero_remessa', [''])[0].strip()
             from services.consignacao_service import ConsignacaoService
             service = ConsignacaoService()
-            remessas = service.listar_remessas_cliente(int(cli_id) if cli_id.isdigit() else 0)
+            remessas = service.listar_remessas_cliente(
+                int(cli_id) if cli_id.isdigit() else 0,
+                incluir_antigas=incluir_antigas,
+                numero_remessa=numero_remessa,
+            )
             self._send_json({"success": True, "remessas": remessas})
         except Exception as e:
             print(f"[API SERVER] Erro em consignacao_remessas: {e}")

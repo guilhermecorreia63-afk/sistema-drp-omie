@@ -6696,6 +6696,89 @@ async function selecionarClienteConsignacao(cliente) {
     }
 }
 
+function _adicionarCardRemessaConsignacao(r) {
+    const gridRemessas = document.getElementById('grid-remessas-cliente');
+    if (!gridRemessas) return;
+    if (document.getElementById(`chk-rem-${r.nCodRem}`)) return;
+    const card = document.createElement('div');
+    card.style.cssText = 'background: #0f1c33; border: 1px solid #1e3a63; padding: 12px 14px; border-radius: 8px; display: flex; align-items: center; gap: 12px; cursor: pointer;';
+    const badgeFat = (r.faturada === 'S')
+        ? '<span class="badge" style="background: rgba(16, 185, 129, 0.2); color: #34d399; font-size: 0.72rem; padding: 2px 6px;"><i class="fa-solid fa-file-invoice"></i> Faturada</span>'
+        : '<span class="badge" style="background: rgba(245, 158, 11, 0.2); color: #fbbf24; font-size: 0.72rem; padding: 2px 6px;"><i class="fa-solid fa-hand"></i> Manual / Não Faturada</span>';
+    card.innerHTML = `
+        <input type="checkbox" id="chk-rem-${r.nCodRem}" value="${r.nCodRem}" class="chk-remessa-consignacao" style="width: 18px; height: 18px; cursor: pointer;" checked>
+        <div style="flex: 1;">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px;">
+                <strong style="color: #ffffff; font-size: 0.95rem;">Remessa #${r.numero_remessa}</strong>
+                <div style="display: flex; gap: 6px;">
+                    ${badgeFat}
+                    <span class="badge" style="background: rgba(148, 163, 184, 0.15); color: #94a3b8; font-size: 0.75rem;">${r.etapa || 'Concluído'}</span>
+                </div>
+            </div>
+            <div style="font-size: 0.78rem; color: var(--text-muted); margin-top: 3px;">
+                Data: <strong>${r.data_previsao}</strong> | NF: <strong>${r.numero_nf || '-'}</strong>
+            </div>
+            <div style="font-size: 0.85rem; color: #38bdf8; font-weight: 700; margin-top: 2px;">
+                Valor: R$ ${parseFloat(r.valor_total || 0).toFixed(2).replace('.', ',')}
+            </div>
+        </div>
+    `;
+    card.onclick = (e) => {
+        if (e.target.tagName !== 'INPUT') {
+            const chk = card.querySelector('input');
+            if (chk) chk.checked = !chk.checked;
+        }
+    };
+    gridRemessas.appendChild(card);
+}
+
+async function incluirRemessaNumeroConsignacao() {
+    const inp = document.getElementById('input-incluir-remessa-num');
+    const num = (inp?.value || '').trim();
+    if (!num) return alert('Informe o número da remessa (ex: 1220).');
+    try {
+        const cliId = stateConsignacao.clienteAtual?.codigo_cliente || 0;
+        const resp = await fetch(`/api/consignacao/remessas?nCodCli=${cliId}&numero_remessa=${encodeURIComponent(num)}`);
+        const data = await resp.json();
+        const rems = data.remessas || [];
+        if (!rems.length) return alert(`Remessa #${num} não encontrada ou cancelada no Omie.`);
+        const r = rems[0];
+        if (!stateConsignacao.remessasDisponiveis.some(x => String(x.nCodRem) === String(r.nCodRem))) {
+            stateConsignacao.remessasDisponiveis.push(r);
+        }
+        _adicionarCardRemessaConsignacao(r);
+        if (inp) inp.value = '';
+    } catch (e) {
+        alert('Erro ao buscar remessa: ' + e.message);
+    }
+}
+
+async function buscarRemessasAntigasConsignacao() {
+    const cli = stateConsignacao.clienteAtual;
+    if (!cli || !cli.codigo_cliente) return alert('Selecione um cliente primeiro.');
+    const btn = document.getElementById('btn-buscar-remessas-antigas');
+    if (btn) { btn.disabled = true; btn.textContent = '⏳ Buscando todas...'; }
+    try {
+        const resp = await fetch(`/api/consignacao/remessas?nCodCli=${cli.codigo_cliente}&incluir_antigas=1`);
+        const data = await resp.json();
+        const rems = data.remessas || [];
+        rems.forEach(r => {
+            if (!stateConsignacao.remessasDisponiveis.some(x => String(x.nCodRem) === String(r.nCodRem))) {
+                stateConsignacao.remessasDisponiveis.push(r);
+            }
+            _adicionarCardRemessaConsignacao(r);
+        });
+        alert(`Busca concluída: ${rems.length} remessa(s) encontrada(s) para ${cli.nome_fantasia || cli.razao_social}.`);
+    } catch (e) {
+        alert('Erro ao buscar remessas antigas: ' + e.message);
+    } finally {
+        if (btn) { btn.disabled = false; btn.textContent = '🔎 Buscar remessas antigas'; }
+    }
+}
+
+window.incluirRemessaNumeroConsignacao = incluirRemessaNumeroConsignacao;
+window.buscarRemessasAntigasConsignacao = buscarRemessasAntigasConsignacao;
+
 async function unificarRemessasSelecionadas() {
     const chks = document.querySelectorAll('.chk-remessa-consignacao:checked');
     const remessasIds = Array.from(chks).map(c => parseInt(c.value));

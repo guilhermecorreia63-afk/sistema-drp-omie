@@ -1912,8 +1912,15 @@
                             </div>
                         </div>
 
-                        <div style="font-size: 0.82rem; font-weight: 700; color: #cbd5e1; margin-bottom: 8px;">
-                            Selecione as remessas que deseja unificar neste acerto:
+                        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px;">
+                            <div style="font-size: 0.82rem; font-weight: 700; color: #cbd5e1;">
+                                Selecione as remessas que deseja unificar neste acerto:
+                            </div>
+                            <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+                                <input type="text" id="input-incluir-remessa-num" placeholder="Nº remessa (ex: 1220)" style="padding: 6px 10px; border-radius: 6px; border: 1px solid #334155; background: #0f172a; color: #f8fafc; width: 170px; font-size: 0.8rem;">
+                                <button type="button" class="btn btn-sm btn-secondary" onclick="incluirRemessaNumeroConsignacao()" style="padding: 6px 10px; font-size: 0.78rem;">+ Incluir pelo nº</button>
+                                <button type="button" id="btn-buscar-remessas-antigas" class="btn btn-sm" onclick="buscarRemessasAntigasConsignacao()" style="padding: 6px 10px; font-size: 0.78rem; background: rgba(56,189,248,0.18); border: 1px solid #38bdf8; color: #38bdf8; font-weight: 600;">🔎 Buscar remessas antigas</button>
+                            </div>
                         </div>
                         <div id="grid-remessas-cliente" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; margin-bottom: 18px;">
                             <!-- Cards de remessas via JS -->

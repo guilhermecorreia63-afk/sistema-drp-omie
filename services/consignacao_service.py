@@ -233,7 +233,7 @@ class ConsignacaoService:
                 # Tentar achar a remessa nas últimas páginas ou cache
                 res_rem = self.client.executar('produtos/remessa/', 'ListarRemessas', [{'nPagina': 1, 'nRegistrosPorPagina': 50}])
                 tot_pags = res_rem.get('nTotalPaginas', 1)
-                for p in range(tot_pags, max(1, tot_pags - 6), -1):
+                for p in range(tot_pags, 0, -1):
                     p_res = self.client.executar('produtos/remessa/', 'ListarRemessas', [{'nPagina': p, 'nRegistrosPorPagina': 50}])
                     for r in p_res.get('remessas', []):
                         cab = r.get('cabec', {})
@@ -325,20 +325,34 @@ class ConsignacaoService:
         except Exception:
             return resultado
 
-    def listar_remessas_cliente(self, codigo_cliente: int) -> List[Dict[str, Any]]:
-        """Lista remessas emitidas para o cliente buscando páginas recentes."""
+    def listar_remessas_cliente(self, codigo_cliente: int, incluir_antigas: bool = False, numero_remessa: str = "") -> List[Dict[str, Any]]:
+        """Lista remessas emitidas para o cliente buscando páginas recentes (ou todas com incluir_antigas=True, ou uma específica por numero_remessa)."""
         try:
             # Pegar total de páginas
             init_res = self.client.executar('produtos/remessa/', 'ListarRemessas', [{'nPagina': 1, 'nRegistrosPorPagina': 50}])
             tot_pags = init_res.get('nTotalPaginas', 1)
 
             remessas_encontradas = []
-            # Varre as últimas páginas onde estão as remessas recentes
-            pag_inicio = max(1, tot_pags - 6)
+            num_alvo = str(numero_remessa or "").strip()
+            pag_inicio = 1 if (incluir_antigas or num_alvo) else max(1, tot_pags - 6)
             for p in range(tot_pags, pag_inicio - 1, -1):
                 res = self.client.executar('produtos/remessa/', 'ListarRemessas', [{'nPagina': p, 'nRegistrosPorPagina': 50}])
                 for r in res.get('remessas', []):
                     c = r.get('cabec', {})
+                    if num_alvo:
+                        if str(c.get('cNumeroRemessa') or '').strip() == num_alvo and c.get('cCancelado') != 'S':
+                            remessas_encontradas.append({
+                                "nCodRem": c.get('nCodRem'),
+                                "numero_remessa": str(c.get('cNumeroRemessa') or ''),
+                                "numero_nf": c.get('cNumeroNF') or '',
+                                "data_previsao": c.get('dPrevisao') or '',
+                                "valor_total": float(c.get('nValorTotal') or 0.0),
+                                "etapa": c.get('cEtapa') or 'Concluído',
+                                "cenario_impostos": c.get('codigo_cenario_impostos'),
+                                "faturada": c.get('faturada') or 'N'
+                            })
+                            return remessas_encontradas
+                        continue
                     if int(c.get('nCodCli') or 0) == int(codigo_cliente):
                         # Só remessas não canceladas
                         if c.get('cCancelado') != 'S':
