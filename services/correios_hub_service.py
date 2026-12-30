@@ -2616,17 +2616,27 @@ class CorreiosHubService:
                             """,
                             [cod_r, nome_r, desc_r, tipo_r, acao_t, acao_v, unid_r, ini_v, fim_v, hab_r, cep_i, cep_f, reg_n, srvs_j, f_modo, skus_r, cats_r, v_min]
                         )
+                    CorreiosHubService._disparar_webhook_regra_frete("save", {
+                        "id": rid, "codigo": cod_r, "nome": nome_r, "tipo_regra": tipo_r,
+                        "acao_tipo": acao_t, "acao_valor": acao_v, "unidade": unid_r,
+                        "habilitado": bool(hab_r), "cep_inicio": cep_i, "cep_fim": cep_f,
+                        "inicio_vigencia": ini_v, "fim_vigencia": fim_v,
+                        "filtro_modo": f_modo, "skus": skus_r, "categorias": cats_r,
+                        "valor_minimo_carrinho": v_min,
+                    })
                     return 200, {"sucesso": True, "mensagem": "Regra salva com sucesso."}
 
                 if action == "toggle_regra_frete":
                     rid = int(b.get("id") or 0)
                     hab = 1 if b.get("habilitado") else 0
                     execute_turso_query("UPDATE frete_regras_simples SET habilitado = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?", [hab, rid])
+                    CorreiosHubService._disparar_webhook_regra_frete("toggle", {"id": rid, "habilitado": bool(hab)})
                     return 200, {"sucesso": True}
 
                 if action == "delete_regra_frete":
                     rid = int(b.get("id") or (query_params.get("id", ["0"])[0]) or 0)
                     execute_turso_query("DELETE FROM frete_regras_simples WHERE id = ?", [rid])
+                    CorreiosHubService._disparar_webhook_regra_frete("delete", {"id": rid})
                     return 200, {"sucesso": True}
 
             # --- ACTION: list_tarefas / save_tarefa / delete_tarefa / ia_assistente ---
@@ -6384,3 +6394,43 @@ class CorreiosHubService:
                 })
             return 200, {"rates": rates}
         return 200, res
+
+    @staticmethod
+    def _disparar_webhook_regra_frete(acao: str, dados: Dict[str, Any]) -> None:
+        """Notifica a Nuvemshop/integracao externa sempre que uma regra de frete for criada, alterada ou removida."""
+        hook_url = (os.getenv("NUVEMSHOP_REGRAS_WEBHOOK_URL") or os.getenv("NUVEMSHOP_WEBHOOK_URL") or "").strip()
+        if not hook_url:
+            return
+        try:
+            drp_key = (os.getenv("DRP_API_KEY") or "").strip()
+            headers = {"Content-Type": "application/json"}
+            if drp_key:
+                headers["X-API-Key"] = drp_key
+            requests.post(
+                hook_url,
+                json={
+                    "evento": "regra_frete_atualizada",
+                    "acao": acao,
+                    "timestamp": datetime.now().isoformat(),
+                    "regra": dados,
+                },
+                headers=headers,
+                timeout=3,
+            )
+        except Exception as e_wh:
+            logger.warning(f"Falha ao disparar webhook de regra de frete ({acao}): {e_wh}")
+
+    @staticmethod
+    def listar_regras_frete_v1(query_params: Dict[str, List[str]]) -> Tuple[int, Dict[str, Any]]:
+        """Endpoint v1 publico autenticado (DRP_API_KEY) para consulta das regras de frete."""
+        st, res = CorreiosHubService.handle_turso_db("GET", {"action": ["list_regras_frete"]}, {})
+        if st != 200 or not res.get("sucesso"):
+            return st, res
+        regras = res.get("regras") or []
+        unid = str(query_params.get("unidade", [""])[0] or "").strip().upper()
+        apenas_hab = str(query_params.get("habilitadas", [""])[0] or "").strip().lower() in ("1", "true", "sim")
+        if unid:
+            regras = [r for r in regras if r.get("unidade") in ("GERAL", unid)]
+        if apenas_hab:
+            regras = [r for r in regras if r.get("habilitado")]
+        return 200, {"sucesso": True, "total": len(regras), "regras": regras}

@@ -83,6 +83,8 @@ class DRPRequestHandler(http.server.SimpleHTTPRequestHandler):
             self.handle_api_cron_rastreio()
         elif url_path == '/api/v1/rastreio':
             self.handle_api_v1_rastreio()
+        elif url_path == '/api/v1/frete/regras':
+            self.handle_api_v1_frete_regras()
         elif url_path == '/api/blacklist':
             self.handle_api_blacklist_get()
         elif url_path == '/api/destaques':
@@ -3835,6 +3837,18 @@ class DRPRequestHandler(http.server.SimpleHTTPRequestHandler):
                 return
             from services.correios_hub_service import CorreiosHubService
             st, res = CorreiosHubService.consultar_rastreio_v1(qs)
+            self._send_json(res, status=st)
+        except Exception as e:
+            self._send_json({"sucesso": False, "erro": str(e)}, status=500)
+
+    def handle_api_v1_frete_regras(self):
+        try:
+            qs = parse_qs(urlparse(self.path).query)
+            if not self._validar_drp_api_key(qs):
+                self._send_json({"sucesso": False, "erro": "Chave DRP_API_KEY invalida ou ausente (use header X-API-Key ou Authorization: Bearer)."}, status=401)
+                return
+            from services.correios_hub_service import CorreiosHubService
+            st, res = CorreiosHubService.listar_regras_frete_v1(qs)
             self._send_json(res, status=st)
         except Exception as e:
             self._send_json({"sucesso": False, "erro": str(e)}, status=500)
