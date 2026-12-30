@@ -1989,7 +1989,7 @@ class CorreiosHubService:
                         "total_user": os.getenv("EDI_TOTAL_EXPRESS_USER") or "",
                         "total_pass": os.getenv("EDI_TOTAL_EXPRESS_SENHA") or "",
                         "total_cubagem": float(os.getenv("EDI_TOTAL_EXPRESS_CUBAGEM") or 167),
-                        "transportadoras": {"SOUZA", "IMPRESSO_MODICO", "CORREIOS", "TOTAL_EXPRESS", "JADLOG"},
+                        "transportadoras": {"SOUZA", "IMPRESSO_MODICO", "CORREIOS", "TOTAL_EXPRESS"},
                     },
                     "CD_SP": {
                         "cep_origem": "07181160",
