@@ -122,10 +122,6 @@ class DRPRequestHandler(http.server.SimpleHTTPRequestHandler):
             self.handle_api_consignacao_disparar_alertas_prazos()
         elif url_path == '/api/consignacao/acerto/encerrar':
             self.handle_api_consignacao_acerto_encerrar()
-        elif url_path == '/api/estoque_minimo/analisar_pedido':
-            self.handle_api_estoque_minimo_analisar_pedido()
-        elif url_path == '/api/estoque_minimo/job_status':
-            self.handle_api_estoque_minimo_job_status()
         elif url_path == '/api/conserto_pedido/config':
             self.handle_api_conserto_pedido_config_get()
         elif url_path == '/api/conserto_pedido/pedido':
@@ -294,8 +290,6 @@ class DRPRequestHandler(http.server.SimpleHTTPRequestHandler):
             self.handle_api_consignacao_disparar_alertas_prazos()
         elif url_path == '/api/consignacao/acerto/encerrar':
             self.handle_api_consignacao_acerto_encerrar()
-        elif url_path == '/api/estoque_minimo/devolver_remessa_bg':
-            self.handle_api_estoque_minimo_devolver_remessa_bg()
         elif url_path == '/api/conserto_pedido/config':
             self.handle_api_conserto_pedido_config_post()
         elif url_path == '/api/conserto_pedido/previa':
@@ -4057,166 +4051,6 @@ class DRPRequestHandler(http.server.SimpleHTTPRequestHandler):
     # =========================================================================
     # AUTENTICAÇÃO E GESTÃO DE USUÁRIOS
     # =========================================================================
-    _ESTOQUE_MINIMO_JOBS = {}
-
-    def handle_api_estoque_minimo_analisar_pedido(self):
-        try:
-            from urllib.parse import urlparse, parse_qs
-            import requests as _req
-            qs = parse_qs(urlparse(self.path).query)
-            num_ped = (qs.get('numero_pedido') or [''])[0].strip()
-            if not num_ped:
-                return self._send_json({"success": False, "error": "Informe o número do pedido."}, 400)
-            ak = os.getenv('APP_KEY_MATRIZ') or os.getenv('OMIE_APP_KEY') or ''
-            as_ = os.getenv('APP_SECRET_MATRIZ') or os.getenv('OMIE_APP_SECRET') or ''
-            rp = _req.post("https://app.omie.com.br/api/v1/produtos/pedido/", json={
-                "call": "ConsultarPedido", "app_key": ak, "app_secret": as_,
-                "param": [{"numero_pedido": num_ped}]
-            }, timeout=20).json()
-            ped = rp.get("pedido_venda_produto") or {}
-            cab = ped.get("cabecalho") or {}
-            if not cab:
-                return self._send_json({"success": False, "error": f"Pedido {num_ped} não encontrado no Omie."}, 404)
-            cod_cli = cab.get("codigo_cliente")
-            cli_nome = ""
-            try:
-                rc = _req.post("https://app.omie.com.br/api/v1/geral/clientes/", json={
-                    "call": "ConsultarCliente", "app_key": ak, "app_secret": as_,
-                    "param": [{"codigo_cliente_omie": cod_cli}]
-                }, timeout=15).json()
-                cli_nome = rc.get("nome_fantasia") or rc.get("razao_social") or ""
-            except Exception:
-                pass
-            est_map = {}
-            try:
-                from services.correios_hub_service import execute_turso_query, _cell_val
-                q_est = execute_turso_query("SELECT sku, estoque_matriz FROM drp_produtos_cache", [])
-                for r_e in ((q_est or {}).get("rows") or []):
-                    sku_e = str(_cell_val(r_e[0]) or "").strip()
-                    if sku_e:
-                        est_map[sku_e] = float(_cell_val(r_e[1]) or 0)
-            except Exception:
-                pass
-            if not est_map:
-                try:
-                    with open(os.path.join(BASE_DIR, "data", "produtos_turso.json"), "r", encoding="utf-8") as fp:
-                        prods_cache = json.load(fp)
-                        if isinstance(prods_cache, dict):
-                            prods_cache = prods_cache.get("produtos") or list(prods_cache.values())
-                        for pr in prods_cache:
-                            est_map[str(pr.get("sku") or pr.get("codigo") or "").strip()] = float(pr.get("matriz") or pr.get("estoque_matriz") or pr.get("saldo_matriz") or 0)
-                except Exception:
-                    pass
-            rem_idx = {}
-            try:
-                with open(os.path.join(BASE_DIR, "data", "remessas_3_livrarias.json"), "r", encoding="utf-8") as fr:
-                    for rm in (json.load(fr) or []):
-                        if int(rm.get("nCodCli") or 0) == int(cod_cli or 0):
-                            for rp_i in (rm.get("produtos") or []):
-                                nid_k = int(rp_i.get("nCodProd") or 0)
-                                rem_idx.setdefault(nid_k, []).append({
-                                    "nCodRem": rm.get("nCodRem"),
-                                    "numero": rm.get("cNumeroRemessa"),
-                                    "qtd": rp_i.get("nQtde"),
-                                    "vUnit": rp_i.get("nValUnit"),
-                                    "data": rm.get("dPrevisao"),
-                                    "movimenta_estoque": str(rm.get("cNumeroRemessa") or "").strip() not in ("1911", "1.911", "1923", "1.923"),
-                                })
-            except Exception:
-                pass
-            obs_venda = str((ped.get("observacoes") or {}).get("obs_venda") or (ped.get("informacoes_adicionais") or {}).get("dados_adicionais_nf") or "").strip()
-            itens = []
-            for it in (ped.get("det") or []):
-                p = it.get("produto") or {}
-                cod = str(p.get("codigo") or "").strip()
-                nid_p = int(p.get("codigo_produto") or 0)
-                qtd = float(p.get("quantidade") or 0)
-                est = est_map.get(cod, 0.0)
-                falta = max(0.0, qtd - est)
-                itens.append({
-                    "codigo": cod,
-                    "nIdProd": nid_p,
-                    "descricao": p.get("descricao") or "",
-                    "qtd_pedido": qtd,
-                    "estoque_matriz": est,
-                    "falta": falta,
-                    "remessas": rem_idx.get(nid_p, []),
-                })
-            self._send_json({
-                "success": True,
-                "numero_pedido": num_ped,
-                "codigo_cliente": cod_cli,
-                "cliente_nome": cli_nome,
-                "observacao": obs_venda,
-                "itens": itens,
-            }, 200)
-        except Exception as e:
-            self._send_json({"success": False, "error": str(e)}, 500)
-
-    def handle_api_estoque_minimo_job_status(self):
-        from urllib.parse import urlparse, parse_qs
-        qs = parse_qs(urlparse(self.path).query)
-        jid = (qs.get("job_id") or [""])[0].strip()
-        job = self._ESTOQUE_MINIMO_JOBS.get(jid)
-        if not job:
-            return self._send_json({"success": False, "error": "Job não encontrado."}, 404)
-        self._send_json({"success": True, "job": job}, 200)
-
-    def handle_api_estoque_minimo_devolver_remessa_bg(self):
-        try:
-            import threading, uuid, requests as _req
-            body = self._read_json_body()
-            n_cod_rem = int(body.get("nCodRem") or 0)
-            n_cod_cli = int(body.get("nCodCli") or 0)
-            itens = body.get("itens") or []
-            modo = str(body.get("modo") or "total_e_limpar")
-            if not n_cod_rem or not itens:
-                return self._send_json({"success": False, "error": "Informe nCodRem e pelo menos 1 item."}, 400)
-            jid = "em_" + uuid.uuid4().hex[:10]
-            self._ESTOQUE_MINIMO_JOBS[jid] = {"status": "EM_ANDAMENTO", "mensagem": "Executando DevolverRemessa em segundo plano..."}
-            ak = os.getenv('APP_KEY_MATRIZ') or os.getenv('OMIE_APP_KEY') or ''
-            as_ = os.getenv('APP_SECRET_MATRIZ') or os.getenv('OMIE_APP_SECRET') or ''
-            jobs_ref = self._ESTOQUE_MINIMO_JOBS
-
-            def _worker():
-                try:
-                    param_dev = {"nCodRem": n_cod_rem}
-                    if modo == "parcial":
-                        param_dev["itens"] = [{"nIdProd": int(i["nIdProd"]), "nQuant": int(i["nQuant"])} for i in itens]
-                    rd = _req.post("https://app.omie.com.br/api/v1/produtos/remessa/", json={
-                        "call": "DevolverRemessa", "app_key": ak, "app_secret": as_, "param": [param_dev]
-                    }, timeout=180).json()
-                    n_cod_nota = rd.get("nIdDevolucao") or rd.get("nCodNotaEnt")
-                    if not n_cod_nota:
-                        jobs_ref[jid] = {"status": "ERRO", "mensagem": f"DevolverRemessa não retornou ID da nota: {rd}"}
-                        return
-                    if modo == "total_e_limpar":
-                        jobs_ref[jid]["mensagem"] = f"Nota {n_cod_nota} gerada. Removendo itens extras via AlterarNotaEnt..."
-                        rn = _req.post("https://app.omie.com.br/api/v1/produtos/notaentrada/", json={
-                            "call": "ConsultarNotaEnt", "app_key": ak, "app_secret": as_,
-                            "param": [{"nCodNotaEnt": int(n_cod_nota)}]
-                        }, timeout=45).json()
-                        ids_ficar = {int(i["nIdProd"]) for i in itens}
-                        prods_nota = rn.get("produtos") or []
-                        sair = [{"nCodIt": int(p["nCodIt"]), "cAcaoItem": "E"} for p in prods_nota if int(p.get("nCodProd") or 0) not in ids_ficar]
-                        if sair:
-                            _req.post("https://app.omie.com.br/api/v1/produtos/notaentrada/", json={
-                                "call": "AlterarNotaEnt", "app_key": ak, "app_secret": as_,
-                                "param": [{"cabec": {"nCodNotaEnt": int(n_cod_nota), "nCodCli": n_cod_cli}, "produtos": sair}]
-                            }, timeout=60)
-                    jobs_ref[jid] = {
-                        "status": "CONCLUIDO",
-                        "nCodNotaEnt": n_cod_nota,
-                        "mensagem": f"Nota de Entrada (nCodNotaEnt: {n_cod_nota}) pronta para conferência no Omie!"
-                    }
-                except Exception as ex:
-                    jobs_ref[jid] = {"status": "ERRO", "mensagem": str(ex)}
-
-            threading.Thread(target=_worker, daemon=True).start()
-            self._send_json({"success": True, "job_id": jid}, 200)
-        except Exception as e:
-            self._send_json({"success": False, "error": str(e)}, 500)
-
     def handle_api_consignacao_acerto_encerrar(self):
         try:
             body = self._read_json_body()

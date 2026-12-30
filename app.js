@@ -147,7 +147,6 @@ window.navegarParaAba = function(tabId) {
         'tab-comite-decisao': 'nav-group-modulo-1',
         'tab-consignacao': 'nav-group-modulo-2',
         'tab-eventos-mobile': 'nav-group-modulo-2',
-        'tab-estoque-minimo': 'nav-group-modulo-2',
         'tab-conserto-pedido': 'nav-group-modulo-2',
         'tab-assinaturas': 'nav-group-modulo-3',
         'tab-assinaturas-pedidos': 'nav-group-modulo-3',
@@ -9386,102 +9385,6 @@ async function encerrarOuExcluirAcerto(id, codigo) {
     } catch (e) {
         alert('❌ Erro de conexão: ' + e.message);
     }
-}
-
-let stateEstoqueMinimo = { nCodCli: 0, itens: [] };
-
-async function analisarPedidoEstoqueMinimo() {
-    const num = (document.getElementById('em-num-pedido')?.value || '').trim();
-    if (!num) return alert('Informe o número do pedido.');
-    const infoEl = document.getElementById('em-cliente-info');
-    if (infoEl) infoEl.textContent = 'Consultando pedido e estoque no Omie...';
-    try {
-        const r = await fetch(`/api/estoque_minimo/analisar_pedido?numero_pedido=${encodeURIComponent(num)}`);
-        const d = await r.json();
-        if (!r.ok || !d.success) {
-            if (infoEl) infoEl.textContent = '❌ ' + (d.error || 'Erro ao consultar pedido.');
-            return;
-        }
-        stateEstoqueMinimo.nCodCli = d.codigo_cliente || 0;
-        stateEstoqueMinimo.itens = d.itens || [];
-        if (infoEl) infoEl.innerHTML = `Cliente: <strong>${d.cliente_nome}</strong> (nCodCli: ${d.codigo_cliente}) — ${stateEstoqueMinimo.itens.length} item(ns)${d.observacao ? `<div style="margin-top:6px;padding:8px 10px;border-radius:6px;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.3);color:#fbbf24;font-size:0.82rem;"><strong>📝 Observação do Pedido:</strong> ${d.observacao}</div>` : ''}`;
-        const tbody = document.getElementById('em-tbody-itens');
-        if (tbody) {
-            const obsUpper = String(d.observacao || '').toUpperCase();
-            tbody.innerHTML = stateEstoqueMinimo.itens.map((it, idx) => {
-                const naObs = it.codigo && obsUpper.includes(String(it.codigo).toUpperCase());
-                const marcar = it.falta > 0 || naObs;
-                const remsHtml = (it.remessas || []).map(rm => {
-                    const movTxt = rm.movimenta_estoque === false ? 'Não mov. estoque' : 'Mov. estoque';
-                    const vTxt = rm.vUnit ? ` | R$ ${Number(rm.vUnit).toFixed(2)}` : '';
-                    return `<button type="button" onclick="document.getElementById('em-ncodrem').value='${rm.nCodRem}'" style="margin:2px 4px 0 0;padding:1px 6px;border-radius:4px;border:1px solid #38bdf8;background:rgba(56,189,248,0.12);color:#38bdf8;font-size:0.68rem;cursor:pointer;" title="Clique para usar nCodRem ${rm.nCodRem} (${movTxt}, sem desconto)">Rem #${rm.numero} (${rm.qtd} un${vTxt} · ${movTxt})</button>`;
-                }).join('');
-                return `
-                <tr>
-                    <td><input type="checkbox" class="em-chk" data-idx="${idx}" ${marcar ? 'checked' : ''}></td>
-                    <td><strong>${it.codigo}</strong>${naObs ? ' <span style="background:rgba(245,158,11,0.2);color:#fbbf24;padding:1px 5px;border-radius:3px;font-size:0.68rem;">📝 Obs</span>' : ''}<br><small style="color:#64748b;">${it.nIdProd || ''}</small></td>
-                    <td>${it.descricao}${remsHtml ? `<div style="margin-top:3px;">${remsHtml}</div>` : ''}</td>
-                    <td>${it.qtd_pedido}</td>
-                    <td>${it.estoque_matriz}</td>
-                    <td style="color:${it.falta > 0 ? '#f87171' : '#34d399'};font-weight:700;">${it.falta}</td>
-                    <td><input type="number" id="em-qtd-${idx}" value="${it.falta > 0 ? it.falta : it.qtd_pedido}" min="1" style="width:70px;padding:4px;border-radius:4px;border:1px solid #334155;background:#0f172a;color:#f8fafc;"></td>
-                </tr>
-            `;}).join('');
-        }
-        const box = document.getElementById('em-resultado-box');
-        if (box) box.style.display = 'block';
-    } catch (e) {
-        if (infoEl) infoEl.textContent = '❌ Erro: ' + e.message;
-    }
-}
-
-async function dispararDevolucaoEstoqueMinimoBg() {
-    const nCodRem = (document.getElementById('em-ncodrem')?.value || '').trim();
-    const modo = document.getElementById('em-modo')?.value || 'total_e_limpar';
-    const chks = Array.from(document.querySelectorAll('.em-chk:checked'));
-    if (!nCodRem) return alert('Informe o nCodRem da remessa.');
-    if (chks.length === 0) return alert('Selecione ao menos 1 item para devolver.');
-    const itens = chks.map(chk => {
-        const idx = parseInt(chk.dataset.idx, 10);
-        const it = stateEstoqueMinimo.itens[idx];
-        const q = parseInt(document.getElementById(`em-qtd-${idx}`)?.value || '0', 10);
-        return { nIdProd: it.nIdProd, nQuant: q, codigo: it.codigo, descricao: it.descricao };
-    }).filter(i => i.nIdProd && i.nQuant > 0);
-    if (itens.length === 0) return alert('Nenhum item válido selecionado.');
-
-    const resumoItens = itens.map(i => `• ${i.codigo} - ${i.descricao}: ${i.nQuant} un (sem desconto)`).join('\n');
-    const okConfirm = confirm(
-        `CONFIRMAÇÃO DE DEVOLUÇÃO PARCIAL (CFOP 1.917)\n\n` +
-        `Remessa (nCodRem): ${nCodRem}\n` +
-        `Modo: ${modo}\n\n` +
-        `Itens a manter na nota de retorno:\n${resumoItens}\n\n` +
-        `Regras aplicadas:\n` +
-        `- Mesmo valor unitário da remessa (SEM desconto).\n` +
-        `- A nota NÃO será concluída automaticamente (ficará pendente para sua conferência).\n` +
-        `- Chamada única (não repetir em timeout).\n\n` +
-        `Deseja gerar a devolução agora?`
-    );
-    if (!okConfirm) return;
-    if (!confirm(`Confirmar devolução (${modo}) de ${itens.length} item(ns) da remessa ${nCodRem} em 2º plano?`)) return;
-    const stEl = document.getElementById('em-job-status');
-    if (stEl) stEl.textContent = '⏳ Iniciando processo em segundo plano...';
-    const r = await fetch('/api/estoque_minimo/devolver_remessa_bg', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ nCodRem: parseInt(nCodRem, 10), nCodCli: stateEstoqueMinimo.nCodCli, itens, modo })
-    });
-    const d = await r.json();
-    if (!d.success) {
-        if (stEl) stEl.textContent = '❌ ' + (d.error || 'Erro ao iniciar.');
-        return;
-    }
-    const timer = setInterval(async () => {
-        const rs = await fetch(`/api/estoque_minimo/job_status?job_id=${encodeURIComponent(d.job_id)}`);
-        const ds = await rs.json();
-        const job = ds.job || {};
-        if (stEl) stEl.textContent = (job.status === 'CONCLUIDO' ? '✅ ' : job.status === 'ERRO' ? '❌ ' : '⏳ ') + (job.mensagem || '');
-        if (job.status === 'CONCLUIDO' || job.status === 'ERRO') clearInterval(timer);
-    }, 3000);
 }
 
 // ============================================================

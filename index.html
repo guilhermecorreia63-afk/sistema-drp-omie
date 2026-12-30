@@ -100,10 +100,6 @@
                         <i class="fa-solid fa-mobile-screen-button"></i>
                         <span>Stand & Eventos (Mobile)</span>
                     </button>
-                    <button class="nav-tab" data-tab="tab-estoque-minimo">
-                        <i class="fa-solid fa-boxes-packing"></i>
-                        <span>Estoque Mínimo (3 Livrarias)</span>
-                    </button>
                     <button class="nav-tab" data-tab="tab-conserto-pedido">
                         <i class="fa-solid fa-screwdriver-wrench"></i>
                         <span>Conserto de Pedido (Falta)</span>
@@ -2333,55 +2329,6 @@
             </section>
 
             <!-- ABA 3: ASSINATURAS PÃO DA VIDA (MÓDULO 3) -->
-            <!-- ABA: ESTOQUE MÍNIMO (3 LIVRARIAS PILOTO) -->
-            <section id="tab-estoque-minimo" class="tab-content">
-                <div class="card" style="padding: 20px; margin-bottom: 18px;">
-                    <h3 style="margin: 0 0 6px 0; color: #f8fafc;">📦 Estoque Mínimo — 3 Livrarias Piloto</h3>
-                    <p style="margin: 0 0 14px 0; color: #94a3b8; font-size: 0.85rem;">Livraria Cest Fortaleza • Livraria Shalom Parquelândia • Livraria Shalom Parangaba — analise o pedido de venda, veja o que falta em estoque e dispare a devolução da remessa em segundo plano sem timeout.</p>
-                    <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end;">
-                        <div>
-                            <label style="display:block;font-size:0.75rem;color:#94a3b8;margin-bottom:4px;">Nº Pedido de Venda Omie</label>
-                            <input id="em-num-pedido" type="text" placeholder="Ex: 19187" style="padding:8px 12px;border-radius:6px;border:1px solid #334155;background:#0f172a;color:#f8fafc;width:180px;">
-                        </div>
-                        <button class="btn btn-primary" onclick="analisarPedidoEstoqueMinimo()"><i class="fa-solid fa-magnifying-glass"></i> Analisar Pedido</button>
-                    </div>
-                    <div id="em-cliente-info" style="margin-top:12px;font-size:0.88rem;color:#38bdf8;"></div>
-                </div>
-                <div id="em-resultado-box" class="card" style="padding: 20px; display: none;">
-                    <div style="overflow-x:auto;">
-                        <table class="data-table" style="width:100%;">
-                            <thead>
-                                <tr>
-                                    <th>Sel.</th>
-                                    <th>SKU</th>
-                                    <th>Produto</th>
-                                    <th>Qtd Pedido</th>
-                                    <th>Est. Matriz</th>
-                                    <th>Falta</th>
-                                    <th>Qtd Devolver</th>
-                                </tr>
-                            </thead>
-                            <tbody id="em-tbody-itens"></tbody>
-                        </table>
-                    </div>
-                    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-top:16px;padding-top:14px;border-top:1px solid #1e293b;">
-                        <div>
-                            <label style="display:block;font-size:0.75rem;color:#94a3b8;margin-bottom:4px;">nCodRem da Remessa de Origem</label>
-                            <input id="em-ncodrem" type="text" placeholder="Ex: 2258120499" style="padding:8px 12px;border-radius:6px;border:1px solid #334155;background:#0f172a;color:#f8fafc;width:190px;">
-                        </div>
-                        <div>
-                            <label style="display:block;font-size:0.75rem;color:#94a3b8;margin-bottom:4px;">Modo</label>
-                            <select id="em-modo" style="padding:8px 12px;border-radius:6px;border:1px solid #334155;background:#0f172a;color:#f8fafc;">
-                                <option value="total_e_limpar">Devolver Completa e Limpar Extras (Recomendado)</option>
-                                <option value="parcial">Devolver Parcial Direto</option>
-                            </select>
-                        </div>
-                        <button id="btn-em-devolver" class="btn btn-success" onclick="dispararDevolucaoEstoqueMinimoBg()"><i class="fa-solid fa-play"></i> Devolver em 2º Plano</button>
-                    </div>
-                    <div id="em-job-status" style="margin-top:12px;font-size:0.88rem;color:#fbbf24;"></div>
-                </div>
-            </section>
-
             <!-- ABA 4 (MÓDULO 2): CONSERTO DE PEDIDO - ITENS EM FALTA -->
             <section id="tab-conserto-pedido" class="tab-content">
                 <div style="margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
