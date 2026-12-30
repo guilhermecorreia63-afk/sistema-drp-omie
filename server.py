@@ -4053,7 +4053,7 @@ class DRPRequestHandler(http.server.SimpleHTTPRequestHandler):
     # =========================================================================
     def handle_api_consignacao_acerto_encerrar(self):
         try:
-            body = self._read_json_body()
+            body = self._read_body()
             acerto_id = body.get("id")
             codigo_acerto = str(body.get("codigo_acerto") or "").strip()
             acao = str(body.get("acao") or "encerrar").lower()
@@ -4068,9 +4068,9 @@ class DRPRequestHandler(http.server.SimpleHTTPRequestHandler):
                     db.executar_query("UPDATE consignacao_acertos SET status = 'CONCLUIDO_OMIE' WHERE id = :id", {"id": int(acerto_id)}, is_select=False)
                 elif codigo_acerto:
                     db.executar_query("UPDATE consignacao_acertos SET status = 'CONCLUIDO_OMIE' WHERE codigo_acerto = :cod", {"cod": codigo_acerto}, is_select=False)
-            self._send_json(200, {"success": True})
+            self._send_json({"success": True}, status=200)
         except Exception as e:
-            self._send_json(500, {"success": False, "error": str(e)})
+            self._send_json({"success": False, "error": str(e)}, status=500)
 
     def handle_api_conserto_pedido_config_get(self):
         try:
