@@ -7483,3 +7483,273 @@ async function imprimirDaceCorreios(idx, btn) {
   }
 }
 window.imprimirDaceCorreios = imprimirDaceCorreios;
+
+
+// =========================================================================
+// REGRAS DE FRETE (REGRAS SIMPLES) — COTADOR PRÓPRIO
+// =========================================================================
+let _regrasFreteCache = [];
+let _rfPassoAtual = 1;
+
+const RF_ACOES_PRECO = [
+  { v: 'ACRESCIMO_VALOR', l: 'Acréscimo no preço do frete (Valor R$)' },
+  { v: 'ACRESCIMO_PCT', l: 'Acréscimo no preço do frete (Percentual %)' },
+  { v: 'DESCONTO_VALOR', l: 'Desconto no preço do frete (Valor R$)' },
+  { v: 'DESCONTO_PCT', l: 'Desconto no preço do frete (Percentual %)' },
+  { v: 'VALOR_FIXO', l: 'Valor fixo no preço do frete' }
+];
+
+const RF_ACOES_PRAZO = [
+  { v: 'ACRESCIMO_DIAS', l: 'Acréscimo no prazo de entrega (dias úteis)' },
+  { v: 'DESCONTO_DIAS', l: 'Redução no prazo de entrega (dias úteis)' },
+  { v: 'PRAZO_FIXO', l: 'Prazo fixo de entrega (dias úteis)' }
+];
+
+function _rfLabelAcao(acaoTipo) {
+  const found = [...RF_ACOES_PRECO, ...RF_ACOES_PRAZO].find(x => x.v === acaoTipo);
+  return found ? found.l : acaoTipo;
+}
+
+function _rfPopularAcoes(tipoRegra, valorSelecionado) {
+  const sel = document.getElementById('rfAcaoTipo');
+  if (!sel) return;
+  const lista = tipoRegra === 'PRAZO' ? RF_ACOES_PRAZO : RF_ACOES_PRECO;
+  sel.innerHTML = lista.map(a => `<option value="${a.v}">${a.l}</option>`).join('');
+  sel.value = valorSelecionado || (tipoRegra === 'PRAZO' ? 'ACRESCIMO_DIAS' : 'VALOR_FIXO');
+  const lbl = document.getElementById('rfLblAcaoValor');
+  const help = document.getElementById('rfHelpAcaoValor');
+  if (tipoRegra === 'PRAZO') {
+    if (lbl) lbl.textContent = 'Quantidade de dias úteis';
+    if (help) help.textContent = 'Ex: Acrescentar 5 dias ao prazo de entrega';
+  } else {
+    if (lbl) lbl.textContent = 'Informe o valor do frete (R$ ou %)';
+    if (help) help.textContent = 'Ex: Frete grátis = 0,00';
+  }
+}
+
+async function carregarRegrasFrete() {
+  const tbody = document.getElementById('tbodyRegrasFrete');
+  try {
+    const res = await fetch('/.netlify/functions/turso-db?action=list_regras_frete');
+    const data = await res.json();
+    if (data && data.sucesso) {
+      _regrasFreteCache = data.regras || [];
+      renderizarTabelaRegrasFrete();
+    } else if (tbody) {
+      tbody.innerHTML = `<tr><td colspan="9" style="text-align:center;color:#f87171;padding:16px;">Erro ao carregar regras.</td></tr>`;
+    }
+  } catch (e) {
+    if (tbody) tbody.innerHTML = `<tr><td colspan="9" style="text-align:center;color:#f87171;padding:16px;">Falha ao conectar: ${e.message}</td></tr>`;
+  }
+}
+
+function renderizarTabelaRegrasFrete() {
+  const tbody = document.getElementById('tbodyRegrasFrete');
+  if (!tbody) return;
+  const termo = (document.getElementById('buscaRegrasFrete')?.value || '').trim().toLowerCase();
+  const filtradas = _regrasFreteCache.filter(r =>
+    !termo || (r.nome || '').toLowerCase().includes(termo) || (r.codigo || '').toLowerCase().includes(termo)
+  );
+  if (!filtradas.length) {
+    tbody.innerHTML = `<tr><td colspan="9" style="text-align:center;color:#64748b;padding:18px;">Nenhuma regra cadastrada. Clique em <b>Regra de Preço</b> ou <b>Regra de Prazo</b> acima para criar.</td></tr>`;
+    return;
+  }
+  tbody.innerHTML = filtradas.map(r => {
+    const det = r.tipo_regra === 'PRAZO'
+      ? `${_rfLabelAcao(r.acao_tipo)} (${r.acao_valor}d)`
+      : `${_rfLabelAcao(r.acao_tipo)} (${String(r.acao_tipo || '').includes('PCT') ? r.acao_valor + '%' : 'R$ ' + Number(r.acao_valor || 0).toFixed(2).replace('.', ',')})`;
+    const unidBadge = r.unidade === 'GERAL'
+      ? '<span style="background:rgba(56,189,248,0.18);color:#38bdf8;padding:2px 8px;border-radius:4px;font-size:0.75rem;font-weight:700;">GERAL</span>'
+      : `<span style="background:rgba(16,185,129,0.18);color:#34d399;padding:2px 8px;border-radius:4px;font-size:0.75rem;font-weight:700;">${r.unidade}</span>`;
+    return `
+      <tr style="border-bottom:1px solid #1e293b;">
+        <td style="padding:9px 8px;color:#94a3b8;">${r.codigo || r.id}</td>
+        <td style="padding:9px 8px;font-weight:600;color:#f8fafc;">${r.nome}</td>
+        <td style="padding:9px 8px;">${unidBadge}</td>
+        <td style="padding:9px 8px;color:#cbd5e1;">${r.inicio_vigencia ? r.inicio_vigencia.replace('T', ' ') : '-'}</td>
+        <td style="padding:9px 8px;color:#cbd5e1;">${r.fim_vigencia ? r.fim_vigencia.replace('T', ' ') : '-'}</td>
+        <td style="padding:9px 8px;color:${r.tipo_regra === 'PRAZO' ? '#4ade80' : '#60a5fa'};font-weight:700;">${r.tipo_regra === 'PRAZO' ? 'Regra de Prazo' : 'Regra de Preço'}</td>
+        <td style="padding:9px 8px;color:#cbd5e1;">${det}</td>
+        <td style="padding:9px 8px;text-align:center;">
+          <input type="checkbox" ${r.habilitado ? 'checked' : ''} onchange="toggleRegraFrete(${r.id}, this.checked)" style="width:16px;height:16px;cursor:pointer;">
+        </td>
+        <td style="padding:9px 8px;white-space:nowrap;">
+          <button type="button" onclick="editarRegraFrete(${r.id})" style="background:#2563eb;color:#fff;border:none;border-radius:5px;padding:4px 8px;cursor:pointer;margin-right:4px;" title="Editar">✏️</button>
+          <button type="button" onclick="excluirRegraFrete(${r.id}, '${(r.nome || '').replace(/'/g, "\\'")}')" style="background:#dc2626;color:#fff;border:none;border-radius:5px;padding:4px 8px;cursor:pointer;" title="Excluir">🗑️</button>
+        </td>
+      </tr>`;
+  }).join('');
+}
+
+function irAbaRegraFrete(step) {
+  _rfPassoAtual = Math.max(1, Math.min(5, step));
+  document.querySelectorAll('.rf-tab-panel').forEach(p => {
+    p.style.display = Number(p.dataset.step) === _rfPassoAtual ? 'block' : 'none';
+  });
+  document.querySelectorAll('.rf-tab-btn').forEach(b => {
+    const ativo = Number(b.dataset.step) === _rfPassoAtual;
+    b.style.background = ativo ? '#2563eb' : 'transparent';
+    b.style.color = ativo ? '#fff' : '#94a3b8';
+  });
+  const btnAnt = document.getElementById('rfBtnAnterior');
+  const btnProx = document.getElementById('rfBtnProximo');
+  const btnSalv = document.getElementById('rfBtnSalvar');
+  if (btnAnt) btnAnt.style.visibility = _rfPassoAtual === 1 ? 'hidden' : 'visible';
+  if (btnProx) btnProx.style.display = _rfPassoAtual < 5 ? 'inline-block' : 'none';
+  if (btnSalv) btnSalv.style.display = _rfPassoAtual === 5 ? 'inline-block' : 'none';
+}
+
+function navegarAbaRegraFrete(delta) {
+  irAbaRegraFrete(_rfPassoAtual + delta);
+}
+
+function aplicarFaixaCepRegra(nome, ini, fim) {
+  document.getElementById('rfRegiaoNome').value = nome;
+  document.getElementById('rfCepInicio').value = ini;
+  document.getElementById('rfCepFim').value = fim;
+}
+
+function atualizarVisibilidadeFiltroRegra() {
+  const modo = document.getElementById('rfFiltroModo')?.value || 'ALL';
+  document.getElementById('rfWrapSkus').style.display = modo === 'SKU' ? 'block' : 'none';
+  document.getElementById('rfWrapCategorias').style.display = modo === 'CATEGORIA' ? 'block' : 'none';
+}
+
+function abrirModalRegraFrete(tipo) {
+  document.getElementById('rfId').value = '';
+  document.getElementById('rfTipoRegra').value = tipo;
+  document.getElementById('rfModalTitulo').textContent = tipo === 'PRAZO' ? 'Nova Regra de Prazo' : 'Nova Regra de Preço';
+  document.getElementById('rfNome').value = '';
+  document.getElementById('rfDescricao').value = '';
+  document.getElementById('rfUnidade').value = 'GERAL';
+  document.getElementById('rfInicio').value = '';
+  document.getElementById('rfFim').value = '';
+  document.getElementById('rfHabilitado').checked = true;
+  aplicarFaixaCepRegra('Brasil Todo', '00000-001', '99999-999');
+  document.querySelectorAll('.rf-srv-chk').forEach(c => c.checked = false);
+  document.getElementById('rfFiltroModo').value = 'ALL';
+  document.getElementById('rfSkus').value = '';
+  document.getElementById('rfCategorias').value = '';
+  atualizarVisibilidadeFiltroRegra();
+  document.getElementById('rfValorMin').value = '0.00';
+  document.getElementById('rfAcaoValor').value = '0.00';
+  _rfPopularAcoes(tipo);
+  irAbaRegraFrete(1);
+  document.getElementById('modalRegraFrete').style.display = 'flex';
+}
+
+function editarRegraFrete(id) {
+  const r = _regrasFreteCache.find(x => x.id === id);
+  if (!r) return;
+  document.getElementById('rfId').value = r.id;
+  document.getElementById('rfTipoRegra').value = r.tipo_regra;
+  document.getElementById('rfModalTitulo').textContent = `Editar Regra — ${r.nome}`;
+  document.getElementById('rfNome').value = r.nome || '';
+  document.getElementById('rfDescricao').value = r.descricao || '';
+  document.getElementById('rfUnidade').value = r.unidade || 'GERAL';
+  document.getElementById('rfInicio').value = (r.inicio_vigencia || '').slice(0, 16);
+  document.getElementById('rfFim').value = (r.fim_vigencia || '').slice(0, 16);
+  document.getElementById('rfHabilitado').checked = !!r.habilitado;
+  document.getElementById('rfRegiaoNome').value = r.regiao_nome || 'Personalizada';
+  document.getElementById('rfCepInicio').value = r.cep_inicio || '00000-001';
+  document.getElementById('rfCepFim').value = r.cep_fim || '99999-999';
+  const srvs = new Set(r.servicos || []);
+  document.querySelectorAll('.rf-srv-chk').forEach(c => c.checked = srvs.has(c.value));
+  document.getElementById('rfFiltroModo').value = r.filtro_modo || 'ALL';
+  document.getElementById('rfSkus').value = r.skus || '';
+  document.getElementById('rfCategorias').value = r.categorias || '';
+  atualizarVisibilidadeFiltroRegra();
+  document.getElementById('rfValorMin').value = Number(r.valor_minimo_carrinho || 0).toFixed(2);
+  _rfPopularAcoes(r.tipo_regra, r.acao_tipo);
+  document.getElementById('rfAcaoValor').value = Number(r.acao_valor || 0).toFixed(2);
+  irAbaRegraFrete(1);
+  document.getElementById('modalRegraFrete').style.display = 'flex';
+}
+
+function fecharModalRegraFrete() {
+  document.getElementById('modalRegraFrete').style.display = 'none';
+}
+
+async function salvarRegraFrete() {
+  const nome = (document.getElementById('rfNome').value || '').trim();
+  if (!nome) {
+    alert('Informe o nome da regra na aba DADOS GERAIS.');
+    irAbaRegraFrete(1);
+    return;
+  }
+  const payload = {
+    id: document.getElementById('rfId').value || null,
+    nome,
+    descricao: document.getElementById('rfDescricao').value || '',
+    tipo_regra: document.getElementById('rfTipoRegra').value || 'PRECO',
+    unidade: document.getElementById('rfUnidade').value || 'GERAL',
+    inicio_vigencia: document.getElementById('rfInicio').value || '',
+    fim_vigencia: document.getElementById('rfFim').value || '',
+    habilitado: document.getElementById('rfHabilitado').checked,
+    regiao_nome: document.getElementById('rfRegiaoNome').value || 'Brasil Todo',
+    cep_inicio: document.getElementById('rfCepInicio').value || '00000001',
+    cep_fim: document.getElementById('rfCepFim').value || '99999999',
+    servicos: Array.from(document.querySelectorAll('.rf-srv-chk:checked')).map(c => c.value),
+    filtro_modo: document.getElementById('rfFiltroModo').value || 'ALL',
+    skus: document.getElementById('rfSkus').value || '',
+    categorias: document.getElementById('rfCategorias').value || '',
+    valor_minimo_carrinho: parseFloat(document.getElementById('rfValorMin').value || '0') || 0,
+    acao_tipo: document.getElementById('rfAcaoTipo').value,
+    acao_valor: parseFloat(document.getElementById('rfAcaoValor').value || '0') || 0
+  };
+  try {
+    const res = await fetch('/.netlify/functions/turso-db?action=save_regra_frete', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    if (res.ok && data.sucesso) {
+      fecharModalRegraFrete();
+      await carregarRegrasFrete();
+    } else {
+      alert('Erro ao salvar regra: ' + (data.erro || 'Falha'));
+    }
+  } catch (e) {
+    alert('Erro de conexão: ' + e.message);
+  }
+}
+
+async function toggleRegraFrete(id, habilitado) {
+  await fetch('/.netlify/functions/turso-db?action=toggle_regra_frete', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id, habilitado })
+  });
+  const r = _regrasFreteCache.find(x => x.id === id);
+  if (r) r.habilitado = habilitado;
+}
+
+async function excluirRegraFrete(id, nome) {
+  if (!confirm(`Excluir a regra "${nome}"?`)) return;
+  await fetch('/.netlify/functions/turso-db?action=delete_regra_frete', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id })
+  });
+  await carregarRegrasFrete();
+}
+
+window.carregarRegrasFrete = carregarRegrasFrete;
+window.renderizarTabelaRegrasFrete = renderizarTabelaRegrasFrete;
+window.abrirModalRegraFrete = abrirModalRegraFrete;
+window.editarRegraFrete = editarRegraFrete;
+window.fecharModalRegraFrete = fecharModalRegraFrete;
+window.irAbaRegraFrete = irAbaRegraFrete;
+window.navegarAbaRegraFrete = navegarAbaRegraFrete;
+window.aplicarFaixaCepRegra = aplicarFaixaCepRegra;
+window.atualizarVisibilidadeFiltroRegra = atualizarVisibilidadeFiltroRegra;
+window.salvarRegraFrete = salvarRegraFrete;
+window.toggleRegraFrete = toggleRegraFrete;
+window.excluirRegraFrete = excluirRegraFrete;
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', () => carregarRegrasFrete());
+} else {
+  carregarRegrasFrete();
+}

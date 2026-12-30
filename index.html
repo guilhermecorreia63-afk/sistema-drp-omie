@@ -626,6 +626,214 @@
                         <p style="color: #64748b; text-align: center; padding: 24px;">Informe o CEP e o Peso acima para comparar os fretes sem depender da Frenet.</p>
                     </div>
                 </div>
+
+                <!-- PAINEL DE REGRAS DE FRETE (REGRAS SIMPLES) -->
+                <div class="card" style="background: #0f172a; border: 1px solid #334155; border-radius: 12px; padding: 24px; margin-top: 20px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 12px;">
+                        <div>
+                            <h3 style="margin: 0; color: #f8fafc; font-size: 1.15rem;">📋 Regras de Frete — Regras Simples</h3>
+                            <p style="margin: 4px 0 0 0; color: #94a3b8; font-size: 0.84rem;">Gerencie regras de preço (ex.: frete grátis, desconto, acréscimo) e prazo aplicadas automaticamente no Cotador Próprio.</p>
+                        </div>
+                        <button type="button" onclick="carregarRegrasFrete()" class="btn btn-secondary" style="padding: 7px 14px; font-size: 0.85rem;">🔄 Atualizar Regras</button>
+                    </div>
+
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin-bottom: 20px;">
+                        <button type="button" onclick="abrirModalRegraFrete('PRECO')" style="text-align: left; border: none; border-radius: 10px; overflow: hidden; cursor: pointer; background: linear-gradient(135deg, #2563eb, #0284c7); color: #fff; padding: 0;">
+                            <div style="padding: 18px 20px; display: flex; justify-content: space-between; align-items: center;">
+                                <span style="font-size: 2.2rem; font-weight: 800; opacity: 0.9;">$</span>
+                                <div style="text-align: right;">
+                                    <div style="font-size: 1.25rem; font-weight: 700;">Regra de Preço</div>
+                                    <div style="font-size: 0.8rem; opacity: 0.9;">Ex: Frete grátis para o Brasil (Impresso Módico)</div>
+                                </div>
+                            </div>
+                            <div style="background: rgba(0,0,0,0.22); padding: 8px 16px; font-size: 0.82rem; display: flex; justify-content: space-between; align-items: center;">
+                                <span>Criar regra com assistente</span><span>➔</span>
+                            </div>
+                        </button>
+                        <button type="button" onclick="abrirModalRegraFrete('PRAZO')" style="text-align: left; border: none; border-radius: 10px; overflow: hidden; cursor: pointer; background: linear-gradient(135deg, #16a34a, #22c55e); color: #fff; padding: 0;">
+                            <div style="padding: 18px 20px; display: flex; justify-content: space-between; align-items: center;">
+                                <span style="font-size: 2.2rem; font-weight: 800; opacity: 0.9;">📅</span>
+                                <div style="text-align: right;">
+                                    <div style="font-size: 1.25rem; font-weight: 700;">Regra de Prazo</div>
+                                    <div style="font-size: 0.8rem; opacity: 0.9;">Ex: Acrescente 5 dias ao prazo dos Correios</div>
+                                </div>
+                            </div>
+                            <div style="background: rgba(0,0,0,0.22); padding: 8px 16px; font-size: 0.82rem; display: flex; justify-content: space-between; align-items: center;">
+                                <span>Criar regra com assistente</span><span>➔</span>
+                            </div>
+                        </button>
+                    </div>
+
+                    <div style="margin-bottom: 12px;">
+                        <input type="text" id="buscaRegrasFrete" oninput="renderizarTabelaRegrasFrete()" placeholder="Buscar Regra de Frete Cadastrada..." style="width: 100%; max-width: 420px; padding: 9px 12px; border-radius: 6px; border: 1px solid #475569; background: #1e293b; color: #f8fafc;">
+                    </div>
+
+                    <div style="overflow-x: auto;">
+                        <table class="data-table" style="width: 100%; border-collapse: collapse; font-size: 0.84rem;">
+                            <thead>
+                                <tr style="background: #1e293b; color: #cbd5e1;">
+                                    <th style="padding: 10px 8px;">Código</th>
+                                    <th style="padding: 10px 8px;">Regra de Frete</th>
+                                    <th style="padding: 10px 8px;">Unidade</th>
+                                    <th style="padding: 10px 8px;">Início</th>
+                                    <th style="padding: 10px 8px;">Término</th>
+                                    <th style="padding: 10px 8px;">Tipo</th>
+                                    <th style="padding: 10px 8px;">Detalhe</th>
+                                    <th style="padding: 10px 8px;">Habilitado</th>
+                                    <th style="padding: 10px 8px;">Ações</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tbodyRegrasFrete">
+                                <tr><td colspan="9" style="text-align: center; padding: 18px; color: #64748b;">Carregando regras...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- MODAL ASSISTENTE 5 ABAS: REGRA DE FRETE -->
+                <div id="modalRegraFrete" class="modal" style="display: none; position: fixed; inset: 0; background: rgba(2,6,23,0.82); z-index: 9999; align-items: center; justify-content: center; padding: 16px;">
+                    <div style="background: #0f172a; border: 1px solid #334155; border-radius: 12px; width: 100%; max-width: 760px; max-height: 92vh; overflow-y: auto; padding: 20px; color: #f8fafc;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
+                            <h3 id="rfModalTitulo" style="margin: 0; font-size: 1.15rem;">Nova Regra de Frete</h3>
+                            <button type="button" onclick="fecharModalRegraFrete()" style="background: none; border: none; color: #94a3b8; font-size: 1.4rem; cursor: pointer;">&times;</button>
+                        </div>
+                        <input type="hidden" id="rfId" value="">
+                        <input type="hidden" id="rfTipoRegra" value="PRECO">
+
+                        <div style="display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin-bottom: 18px; background: #1e293b; padding: 4px; border-radius: 8px;">
+                            <button type="button" class="rf-tab-btn" data-step="1" onclick="irAbaRegraFrete(1)" style="padding: 8px 4px; border: none; border-radius: 6px; font-size: 0.74rem; font-weight: 700; cursor: pointer; background: #2563eb; color: #fff;">DADOS GERAIS</button>
+                            <button type="button" class="rf-tab-btn" data-step="2" onclick="irAbaRegraFrete(2)" style="padding: 8px 4px; border: none; border-radius: 6px; font-size: 0.74rem; font-weight: 700; cursor: pointer; background: transparent; color: #94a3b8;">REGIÃO</button>
+                            <button type="button" class="rf-tab-btn" data-step="3" onclick="irAbaRegraFrete(3)" style="padding: 8px 4px; border: none; border-radius: 6px; font-size: 0.74rem; font-weight: 700; cursor: pointer; background: transparent; color: #94a3b8;">SERVIÇOS</button>
+                            <button type="button" class="rf-tab-btn" data-step="4" onclick="irAbaRegraFrete(4)" style="padding: 8px 4px; border: none; border-radius: 6px; font-size: 0.74rem; font-weight: 700; cursor: pointer; background: transparent; color: #94a3b8;">FILTROS</button>
+                            <button type="button" class="rf-tab-btn" data-step="5" onclick="irAbaRegraFrete(5)" style="padding: 8px 4px; border: none; border-radius: 6px; font-size: 0.74rem; font-weight: 700; cursor: pointer; background: transparent; color: #94a3b8;">CONDIÇÕES</button>
+                        </div>
+
+                        <!-- Aba 1: Dados Gerais -->
+                        <div class="rf-tab-panel" data-step="1">
+                            <div style="display: grid; gap: 12px;">
+                                <div>
+                                    <label style="display: block; font-size: 0.8rem; color: #cbd5e1; margin-bottom: 4px;">Nome da Regra *</label>
+                                    <input type="text" id="rfNome" placeholder="Ex: Ação do dia 9 / Frete Grátis Brasil - Impresso Módico" style="width: 100%; padding: 9px 12px; border-radius: 6px; border: 1px solid #475569; background: #1e293b; color: #fff;">
+                                </div>
+                                <div>
+                                    <label style="display: block; font-size: 0.8rem; color: #cbd5e1; margin-bottom: 4px;">Descrição da Regra</label>
+                                    <input type="text" id="rfDescricao" placeholder="Descrição opcional" style="width: 100%; padding: 9px 12px; border-radius: 6px; border: 1px solid #475569; background: #1e293b; color: #fff;">
+                                </div>
+                                <div>
+                                    <label style="display: block; font-size: 0.8rem; color: #cbd5e1; margin-bottom: 4px;">Aplicar em qual unidade?</label>
+                                    <select id="rfUnidade" style="width: 100%; padding: 9px 12px; border-radius: 6px; border: 1px solid #475569; background: #1e293b; color: #fff;">
+                                        <option value="GERAL">GERAL (Matriz + CD_SP)</option>
+                                        <option value="MATRIZ">Apenas MATRIZ (CE)</option>
+                                        <option value="CD_SP">Apenas CD_SP (SP)</option>
+                                    </select>
+                                </div>
+                                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+                                    <div>
+                                        <label style="display: block; font-size: 0.8rem; color: #cbd5e1; margin-bottom: 4px;">Início da Vigência</label>
+                                        <input type="datetime-local" id="rfInicio" style="width: 100%; padding: 9px 12px; border-radius: 6px; border: 1px solid #475569; background: #1e293b; color: #fff;">
+                                    </div>
+                                    <div>
+                                        <label style="display: block; font-size: 0.8rem; color: #cbd5e1; margin-bottom: 4px;">Final da Vigência (opcional)</label>
+                                        <input type="datetime-local" id="rfFim" style="width: 100%; padding: 9px 12px; border-radius: 6px; border: 1px solid #475569; background: #1e293b; color: #fff;">
+                                    </div>
+                                </div>
+                                <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 600;">
+                                    <input type="checkbox" id="rfHabilitado" checked style="width: 16px; height: 16px;"> Regra Habilitada
+                                </label>
+                            </div>
+                        </div>
+
+                        <!-- Aba 2: Região -->
+                        <div class="rf-tab-panel" data-step="2" style="display: none;">
+                            <p style="margin: 0 0 10px 0; font-size: 0.82rem; color: #94a3b8;">Principais faixas pré-definidas (clique para preencher):</p>
+                            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; margin-bottom: 16px;">
+                                <button type="button" onclick="aplicarFaixaCepRegra('Brasil Todo','00000-001','99999-999')" class="btn btn-secondary" style="font-size: 0.8rem; padding: 7px;">Brasil Todo</button>
+                                <button type="button" onclick="aplicarFaixaCepRegra('Região Sudeste','01000-000','39999-999')" class="btn btn-secondary" style="font-size: 0.8rem; padding: 7px;">Região Sudeste</button>
+                                <button type="button" onclick="aplicarFaixaCepRegra('Região Nordeste','40000-000','65999-999')" class="btn btn-secondary" style="font-size: 0.8rem; padding: 7px;">Região Nordeste</button>
+                                <button type="button" onclick="aplicarFaixaCepRegra('Região Sul','80000-000','99999-999')" class="btn btn-secondary" style="font-size: 0.8rem; padding: 7px;">Região Sul</button>
+                                <button type="button" onclick="aplicarFaixaCepRegra('Região Norte 1','66000-000','69999-999')" class="btn btn-secondary" style="font-size: 0.8rem; padding: 7px;">Região Norte 1</button>
+                                <button type="button" onclick="aplicarFaixaCepRegra('Região Norte 2 (RO, TO)','76800-000','77999-999')" class="btn btn-secondary" style="font-size: 0.8rem; padding: 7px;">Região Norte 2 (RO, TO)</button>
+                                <button type="button" onclick="aplicarFaixaCepRegra('Região Centro-Oeste 1','70000-000','76799-999')" class="btn btn-secondary" style="font-size: 0.8rem; padding: 7px;">Região Centro-Oeste 1</button>
+                                <button type="button" onclick="aplicarFaixaCepRegra('Região Centro-Oeste 2 (MS, MT)','78000-000','79999-999')" class="btn btn-secondary" style="font-size: 0.8rem; padding: 7px;">Região Centro-Oeste 2 (MS, MT)</button>
+                            </div>
+                            <input type="hidden" id="rfRegiaoNome" value="Brasil Todo">
+                            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+                                <div>
+                                    <label style="display: block; font-size: 0.8rem; color: #cbd5e1; margin-bottom: 4px;">CEP Inicial</label>
+                                    <input type="text" id="rfCepInicio" value="00000-001" maxlength="9" style="width: 100%; padding: 9px 12px; border-radius: 6px; border: 1px solid #475569; background: #1e293b; color: #fff;">
+                                </div>
+                                <div>
+                                    <label style="display: block; font-size: 0.8rem; color: #cbd5e1; margin-bottom: 4px;">CEP Final</label>
+                                    <input type="text" id="rfCepFim" value="99999-999" maxlength="9" style="width: 100%; padding: 9px 12px; border-radius: 6px; border: 1px solid #475569; background: #1e293b; color: #fff;">
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Aba 3: Serviços -->
+                        <div class="rf-tab-panel" data-step="3" style="display: none;">
+                            <p style="margin: 0 0 10px 0; font-size: 0.82rem; color: #94a3b8;">Selecione os serviços aos quais a regra se aplica (nenhum marcado = aplica em todos):</p>
+                            <div style="display: grid; gap: 8px;">
+                                <label style="display: flex; align-items: center; gap: 10px; padding: 9px 12px; background: #1e293b; border-radius: 6px; cursor: pointer;"><input type="checkbox" class="rf-srv-chk" value="IMPRESSO_MODICO"> <span><b>Correios</b> — Impresso Módico</span></label>
+                                <label style="display: flex; align-items: center; gap: 10px; padding: 9px 12px; background: #1e293b; border-radius: 6px; cursor: pointer;"><input type="checkbox" class="rf-srv-chk" value="CORREIOS_PAC"> <span><b>Correios</b> — PAC</span></label>
+                                <label style="display: flex; align-items: center; gap: 10px; padding: 9px 12px; background: #1e293b; border-radius: 6px; cursor: pointer;"><input type="checkbox" class="rf-srv-chk" value="CORREIOS_SEDEX"> <span><b>Correios</b> — SEDEX</span></label>
+                                <label style="display: flex; align-items: center; gap: 10px; padding: 9px 12px; background: #1e293b; border-radius: 6px; cursor: pointer;"><input type="checkbox" class="rf-srv-chk" value="CORREIOS_MINI"> <span><b>Correios</b> — Mini Envios</span></label>
+                                <label style="display: flex; align-items: center; gap: 10px; padding: 9px 12px; background: #1e293b; border-radius: 6px; cursor: pointer;"><input type="checkbox" class="rf-srv-chk" value="TOTAL_EXPRESS"> <span><b>Total Express</b> — Expresso (EXP)</span></label>
+                                <label style="display: flex; align-items: center; gap: 10px; padding: 9px 12px; background: #1e293b; border-radius: 6px; cursor: pointer;"><input type="checkbox" class="rf-srv-chk" value="JT_EXPRESS"> <span><b>J&amp;T Express</b> — Standard</span></label>
+                                <label style="display: flex; align-items: center; gap: 10px; padding: 9px 12px; background: #1e293b; border-radius: 6px; cursor: pointer;"><input type="checkbox" class="rf-srv-chk" value="SOUZA"> <span><b>Entrega Própria</b> — Roberto Souza (Matriz) / 3C (CD_SP)</span></label>
+                            </div>
+                        </div>
+
+                        <!-- Aba 4: Filtros -->
+                        <div class="rf-tab-panel" data-step="4" style="display: none;">
+                            <div style="display: grid; gap: 12px;">
+                                <div>
+                                    <label style="display: block; font-size: 0.8rem; color: #cbd5e1; margin-bottom: 4px;">Aplicar para quais produtos?</label>
+                                    <select id="rfFiltroModo" onchange="atualizarVisibilidadeFiltroRegra()" style="width: 100%; padding: 9px 12px; border-radius: 6px; border: 1px solid #475569; background: #1e293b; color: #fff;">
+                                        <option value="ALL">Todos os produtos (ALL)</option>
+                                        <option value="SKU">Apenas SKUs específicos</option>
+                                        <option value="CATEGORIA">Apenas Categorias / Famílias</option>
+                                    </select>
+                                </div>
+                                <div id="rfWrapSkus" style="display: none;">
+                                    <label style="display: block; font-size: 0.8rem; color: #cbd5e1; margin-bottom: 4px;">Informe a lista de SKUs (separados por |)</label>
+                                    <input type="text" id="rfSkus" placeholder="Ex: PRD00927|PRD00561|" style="width: 100%; padding: 9px 12px; border-radius: 6px; border: 1px solid #475569; background: #1e293b; color: #fff;">
+                                </div>
+                                <div id="rfWrapCategorias" style="display: none;">
+                                    <label style="display: block; font-size: 0.8rem; color: #cbd5e1; margin-bottom: 4px;">Informe a lista de Categorias / Famílias (separadas por |)</label>
+                                    <input type="text" id="rfCategorias" placeholder="Ex: BIBLIAS|LITURGIA|ICONES|" style="width: 100%; padding: 9px 12px; border-radius: 6px; border: 1px solid #475569; background: #1e293b; color: #fff;">
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Aba 5: Condições -->
+                        <div class="rf-tab-panel" data-step="5" style="display: none;">
+                            <div style="display: grid; gap: 12px;">
+                                <div>
+                                    <label style="display: block; font-size: 0.8rem; color: #cbd5e1; margin-bottom: 4px;">Informe o valor mínimo do carrinho (R$)</label>
+                                    <input type="number" id="rfValorMin" value="0.00" step="0.01" min="0" placeholder="Ex: 200.00" style="width: 100%; padding: 9px 12px; border-radius: 6px; border: 1px solid #475569; background: #1e293b; color: #fff;">
+                                    <small style="color: #94a3b8;">Ex: Regra válida para compras acima de R$ 200,00 (0 = sem valor mínimo).</small>
+                                </div>
+                                <div>
+                                    <label style="display: block; font-size: 0.8rem; color: #cbd5e1; margin-bottom: 4px;">Tipo de Regra / Ação</label>
+                                    <select id="rfAcaoTipo" style="width: 100%; padding: 9px 12px; border-radius: 6px; border: 1px solid #475569; background: #1e293b; color: #fff;"></select>
+                                </div>
+                                <div>
+                                    <label id="rfLblAcaoValor" style="display: block; font-size: 0.8rem; color: #cbd5e1; margin-bottom: 4px;">Informe o valor do frete (R$)</label>
+                                    <input type="number" id="rfAcaoValor" value="0.00" step="0.01" min="0" style="width: 100%; padding: 9px 12px; border-radius: 6px; border: 1px solid #475569; background: #1e293b; color: #fff;">
+                                    <small id="rfHelpAcaoValor" style="color: #94a3b8;">Ex: Frete grátis = 0,00</small>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div style="display: flex; justify-content: space-between; margin-top: 20px; padding-top: 14px; border-top: 1px solid #1e293b;">
+                            <button type="button" id="rfBtnAnterior" onclick="navegarAbaRegraFrete(-1)" class="btn btn-secondary">ANTERIOR</button>
+                            <div style="display: flex; gap: 8px;">
+                                <button type="button" id="rfBtnProximo" onclick="navegarAbaRegraFrete(1)" class="btn btn-primary">PRÓXIMO</button>
+                                <button type="button" id="rfBtnSalvar" onclick="salvarRegraFrete()" class="btn" style="display: none; background: #10b981; color: #fff; font-weight: 700; padding: 8px 18px; border: none; border-radius: 6px; cursor: pointer;">SALVAR</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
             </section>
 
             <section id="tab-tarefas-ia" class="tab-content">

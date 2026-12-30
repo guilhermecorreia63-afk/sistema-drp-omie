@@ -2381,8 +2381,253 @@ class CorreiosHubService:
                     except Exception as e_jad:
                         logger.warning(f"[{unidade}] Erro ao cotar Jadlog: {e_jad}")
 
+                # Aplicar Regras Simples de Frete cadastradas no Turso DB
+                try:
+                    q_reg = execute_turso_query(
+                        "SELECT nome, tipo_regra, acao_tipo, acao_valor, unidade, inicio_vigencia, fim_vigencia, "
+                        "cep_inicio, cep_fim, servicos_json, filtro_modo, skus, categorias, valor_minimo_carrinho "
+                        "FROM frete_regras_simples WHERE habilitado = 1 ORDER BY id ASC"
+                    )
+                    rows_reg = (q_reg or {}).get("rows") or []
+                    if rows_reg:
+                        agora_dt = datetime.now()
+                        cep_dest_num = re.sub(r"\D", "", str(cep_dest or "")).zfill(8)
+                        val_carr = float(b.get("valor_carrinho") or b.get("valor_nf") or val_nf or 0.0)
+                        req_skus = {s.strip().upper() for s in (b.get("skus") or []) if str(s).strip()}
+                        if isinstance(b.get("skus"), str):
+                            req_skus = {s.strip().upper() for s in re.split(r"[|,;\s]+", b.get("skus")) if s.strip()}
+                        req_cats = {c.strip().upper() for c in (b.get("categorias") or []) if str(c).strip()}
+                        if isinstance(b.get("categorias"), str):
+                            req_cats = {c.strip().upper() for c in re.split(r"[|,;]+", b.get("categorias")) if c.strip()}
+
+                        for rr in rows_reg:
+                            r_nome = str(_cell_val(rr[0]) or "Regra")
+                            r_tipo = str(_cell_val(rr[1]) or "PRECO").upper()
+                            r_acao = str(_cell_val(rr[2]) or "VALOR_FIXO").upper()
+                            r_val = float(_cell_val(rr[3]) or 0.0)
+                            r_unid = str(_cell_val(rr[4]) or "GERAL").upper()
+                            r_ini = str(_cell_val(rr[5]) or "").strip()
+                            r_fim = str(_cell_val(rr[6]) or "").strip()
+                            r_cepi = re.sub(r"\D", "", str(_cell_val(rr[7]) or "00000001")).zfill(8)
+                            r_cepf = re.sub(r"\D", "", str(_cell_val(rr[8]) or "99999999")).zfill(8)
+                            r_srv_raw = _cell_val(rr[9]) or "[]"
+                            r_fmodo = str(_cell_val(rr[10]) or "ALL").upper()
+                            r_skus_raw = str(_cell_val(rr[11]) or "")
+                            r_cats_raw = str(_cell_val(rr[12]) or "")
+                            r_vmin = float(_cell_val(rr[13]) or 0.0)
+
+                            if r_unid != "GERAL" and r_unid != unidade:
+                                continue
+                            if r_ini:
+                                try:
+                                    dt_ini = datetime.fromisoformat(r_ini.replace(" ", "T")[:16])
+                                    if agora_dt < dt_ini:
+                                        continue
+                                except Exception:
+                                    pass
+                            if r_fim:
+                                try:
+                                    dt_fim = datetime.fromisoformat(r_fim.replace(" ", "T")[:16])
+                                    if agora_dt > dt_fim:
+                                        continue
+                                except Exception:
+                                    pass
+                            if len(cep_dest_num) == 8 and not (r_cepi <= cep_dest_num <= r_cepf):
+                                continue
+                            if r_vmin > 0 and val_carr < r_vmin:
+                                continue
+                            if r_fmodo == "SKU":
+                                skus_reg = {x.strip().upper() for x in re.split(r"[|,;\s]+", r_skus_raw) if x.strip()}
+                                if skus_reg and not (req_skus & skus_reg):
+                                    continue
+                            elif r_fmodo == "CATEGORIA":
+                                cats_reg = {x.strip().upper() for x in re.split(r"[|,;]+", r_cats_raw) if x.strip()}
+                                if cats_reg and not (req_cats & cats_reg):
+                                    continue
+
+                            try:
+                                srvs_reg = [str(s).upper() for s in json.loads(str(r_srv_raw))] if r_srv_raw else []
+                            except Exception:
+                                srvs_reg = []
+
+                            for cot_it in cotacoes:
+                                chave_srv = f"{cot_it.get('transportadora', '')} {cot_it.get('servico', '')}".upper()
+                                if srvs_reg:
+                                    bate_srv = False
+                                    for sr in srvs_reg:
+                                        if sr == "IMPRESSO_MODICO" and "MODICO" in chave_srv.replace("Ó", "O"):
+                                            bate_srv = True
+                                        elif sr == "CORREIOS_PAC" and "CORREIOS" in chave_srv and "PAC" in chave_srv:
+                                            bate_srv = True
+                                        elif sr == "CORREIOS_SEDEX" and "CORREIOS" in chave_srv and "SEDEX" in chave_srv:
+                                            bate_srv = True
+                                        elif sr == "CORREIOS_MINI" and "MINI" in chave_srv:
+                                            bate_srv = True
+                                        elif sr == "TOTAL_EXPRESS" and "TOTAL" in chave_srv:
+                                            bate_srv = True
+                                        elif sr == "JT_EXPRESS" and ("J&T" in chave_srv or "JT" in chave_srv):
+                                            bate_srv = True
+                                        elif sr == "SOUZA" and ("SOUZA" in chave_srv or "PROPR" in chave_srv or "FORTALEZA" in chave_srv):
+                                            bate_srv = True
+                                    if not bate_srv:
+                                        continue
+
+                                if r_tipo == "PRECO":
+                                    v_old = float(cot_it.get("valor") or 0.0)
+                                    if r_acao == "VALOR_FIXO":
+                                        v_new = max(0.0, r_val)
+                                    elif r_acao == "DESCONTO_VALOR":
+                                        v_new = max(0.0, v_old - r_val)
+                                    elif r_acao == "DESCONTO_PCT":
+                                        v_new = max(0.0, v_old * (1.0 - r_val / 100.0))
+                                    elif r_acao == "ACRESCIMO_VALOR":
+                                        v_new = max(0.0, v_old + r_val)
+                                    elif r_acao == "ACRESCIMO_PCT":
+                                        v_new = max(0.0, v_old * (1.0 + r_val / 100.0))
+                                    else:
+                                        v_new = v_old
+                                    cot_it["valor_original"] = round(v_old, 2)
+                                    cot_it["valor"] = round(v_new, 2)
+                                elif r_tipo == "PRAZO":
+                                    p_old = int(cot_it.get("prazo_dias") or 0)
+                                    if r_acao == "ACRESCIMO_DIAS":
+                                        p_new = max(1, p_old + int(r_val))
+                                    elif r_acao == "DESCONTO_DIAS":
+                                        p_new = max(1, p_old - int(r_val))
+                                    elif r_acao == "PRAZO_FIXO":
+                                        p_new = max(1, int(r_val))
+                                    else:
+                                        p_new = p_old
+                                    cot_it["prazo_dias"] = p_new
+                                cot_it.setdefault("regras_aplicadas", []).append(r_nome)
+                except Exception as e_reg:
+                    logger.warning(f"Erro ao aplicar regras de frete: {e_reg}")
+
                 cotacoes.sort(key=lambda x: x["valor"])
                 return 200, {"sucesso": True, "unidade": unidade, "cep_origem": cep_orig, "cep": cep_dest, "peso": peso_kg, "formato": formato, "cotacoes": cotacoes}
+
+            # --- ACTION: list_regras_frete / save_regra_frete / toggle_regra_frete / delete_regra_frete ---
+            if action in ("list_regras_frete", "save_regra_frete", "toggle_regra_frete", "delete_regra_frete"):
+                execute_turso_query("""
+                    CREATE TABLE IF NOT EXISTS frete_regras_simples (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        codigo TEXT UNIQUE,
+                        nome TEXT NOT NULL,
+                        descricao TEXT DEFAULT '',
+                        tipo_regra TEXT NOT NULL DEFAULT 'PRECO',
+                        acao_tipo TEXT NOT NULL DEFAULT 'VALOR_FIXO',
+                        acao_valor REAL NOT NULL DEFAULT 0,
+                        unidade TEXT NOT NULL DEFAULT 'GERAL',
+                        inicio_vigencia TEXT DEFAULT '',
+                        fim_vigencia TEXT DEFAULT '',
+                        habilitado INTEGER NOT NULL DEFAULT 1,
+                        cep_inicio TEXT DEFAULT '00000001',
+                        cep_fim TEXT DEFAULT '99999999',
+                        regiao_nome TEXT DEFAULT 'Brasil Todo',
+                        servicos_json TEXT DEFAULT '[]',
+                        filtro_modo TEXT NOT NULL DEFAULT 'ALL',
+                        skus TEXT DEFAULT '',
+                        categorias TEXT DEFAULT '',
+                        valor_minimo_carrinho REAL NOT NULL DEFAULT 0,
+                        created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                        updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+                    )
+                """)
+                if action == "list_regras_frete":
+                    q_lr = execute_turso_query(
+                        "SELECT id, codigo, nome, descricao, tipo_regra, acao_tipo, acao_valor, unidade, "
+                        "inicio_vigencia, fim_vigencia, habilitado, cep_inicio, cep_fim, regiao_nome, "
+                        "servicos_json, filtro_modo, skus, categorias, valor_minimo_carrinho, created_at, updated_at "
+                        "FROM frete_regras_simples ORDER BY id DESC"
+                    )
+                    regras = []
+                    for rr in ((q_lr or {}).get("rows") or []):
+                        try:
+                            srvs = json.loads(str(_cell_val(rr[14]) or "[]"))
+                        except Exception:
+                            srvs = []
+                        regras.append({
+                            "id": int(_cell_val(rr[0]) or 0),
+                            "codigo": str(_cell_val(rr[1]) or ""),
+                            "nome": str(_cell_val(rr[2]) or ""),
+                            "descricao": str(_cell_val(rr[3]) or ""),
+                            "tipo_regra": str(_cell_val(rr[4]) or "PRECO"),
+                            "acao_tipo": str(_cell_val(rr[5]) or "VALOR_FIXO"),
+                            "acao_valor": float(_cell_val(rr[6]) or 0.0),
+                            "unidade": str(_cell_val(rr[7]) or "GERAL"),
+                            "inicio_vigencia": str(_cell_val(rr[8]) or ""),
+                            "fim_vigencia": str(_cell_val(rr[9]) or ""),
+                            "habilitado": bool(int(_cell_val(rr[10]) or 0)),
+                            "cep_inicio": str(_cell_val(rr[11]) or "00000001"),
+                            "cep_fim": str(_cell_val(rr[12]) or "99999999"),
+                            "regiao_nome": str(_cell_val(rr[13]) or "Brasil Todo"),
+                            "servicos": srvs,
+                            "filtro_modo": str(_cell_val(rr[15]) or "ALL"),
+                            "skus": str(_cell_val(rr[16]) or ""),
+                            "categorias": str(_cell_val(rr[17]) or ""),
+                            "valor_minimo_carrinho": float(_cell_val(rr[18]) or 0.0),
+                            "created_at": str(_cell_val(rr[19]) or ""),
+                            "updated_at": str(_cell_val(rr[20]) or ""),
+                        })
+                    return 200, {"sucesso": True, "regras": regras}
+
+                if action == "save_regra_frete":
+                    rid = b.get("id")
+                    nome_r = str(b.get("nome") or "").strip()
+                    if not nome_r:
+                        return 400, {"sucesso": False, "erro": "Nome da regra é obrigatório."}
+                    cod_r = str(b.get("codigo") or f"RF{int(time.time()) % 1000000}").strip()
+                    desc_r = str(b.get("descricao") or "").strip()
+                    tipo_r = str(b.get("tipo_regra") or "PRECO").upper()
+                    acao_t = str(b.get("acao_tipo") or ("VALOR_FIXO" if tipo_r == "PRECO" else "ACRESCIMO_DIAS")).upper()
+                    acao_v = float(b.get("acao_valor") or 0.0)
+                    unid_r = str(b.get("unidade") or "GERAL").upper()
+                    ini_v = str(b.get("inicio_vigencia") or "").strip()
+                    fim_v = str(b.get("fim_vigencia") or "").strip()
+                    hab_r = 1 if b.get("habilitado", True) else 0
+                    cep_i = re.sub(r"\D", "", str(b.get("cep_inicio") or "00000001")).zfill(8)
+                    cep_f = re.sub(r"\D", "", str(b.get("cep_fim") or "99999999")).zfill(8)
+                    reg_n = str(b.get("regiao_nome") or "Personalizada").strip()
+                    srvs_j = json.dumps(b.get("servicos") or [], ensure_ascii=False)
+                    f_modo = str(b.get("filtro_modo") or "ALL").upper()
+                    skus_r = str(b.get("skus") or "").strip()
+                    cats_r = str(b.get("categorias") or "").strip()
+                    v_min = float(b.get("valor_minimo_carrinho") or 0.0)
+                    if rid:
+                        execute_turso_query(
+                            """
+                            UPDATE frete_regras_simples SET
+                                nome=?, descricao=?, tipo_regra=?, acao_tipo=?, acao_valor=?, unidade=?,
+                                inicio_vigencia=?, fim_vigencia=?, habilitado=?, cep_inicio=?, cep_fim=?,
+                                regiao_nome=?, servicos_json=?, filtro_modo=?, skus=?, categorias=?,
+                                valor_minimo_carrinho=?, updated_at=CURRENT_TIMESTAMP
+                            WHERE id=?
+                            """,
+                            [nome_r, desc_r, tipo_r, acao_t, acao_v, unid_r, ini_v, fim_v, hab_r, cep_i, cep_f, reg_n, srvs_j, f_modo, skus_r, cats_r, v_min, int(rid)]
+                        )
+                    else:
+                        execute_turso_query(
+                            """
+                            INSERT INTO frete_regras_simples (
+                                codigo, nome, descricao, tipo_regra, acao_tipo, acao_valor, unidade,
+                                inicio_vigencia, fim_vigencia, habilitado, cep_inicio, cep_fim,
+                                regiao_nome, servicos_json, filtro_modo, skus, categorias, valor_minimo_carrinho
+                            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                            """,
+                            [cod_r, nome_r, desc_r, tipo_r, acao_t, acao_v, unid_r, ini_v, fim_v, hab_r, cep_i, cep_f, reg_n, srvs_j, f_modo, skus_r, cats_r, v_min]
+                        )
+                    return 200, {"sucesso": True, "mensagem": "Regra salva com sucesso."}
+
+                if action == "toggle_regra_frete":
+                    rid = int(b.get("id") or 0)
+                    hab = 1 if b.get("habilitado") else 0
+                    execute_turso_query("UPDATE frete_regras_simples SET habilitado = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?", [hab, rid])
+                    return 200, {"sucesso": True}
+
+                if action == "delete_regra_frete":
+                    rid = int(b.get("id") or (query_params.get("id", ["0"])[0]) or 0)
+                    execute_turso_query("DELETE FROM frete_regras_simples WHERE id = ?", [rid])
+                    return 200, {"sucesso": True}
 
             # --- ACTION: list_tarefas / save_tarefa / delete_tarefa / ia_assistente ---
             if action in ("list_tarefas", "save_tarefa", "delete_tarefa", "ia_assistente"):
